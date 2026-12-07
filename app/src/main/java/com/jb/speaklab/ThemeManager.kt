@@ -31,20 +31,48 @@ data class AppTheme(
 )
 
 /**
- * 상용 스피킹 앱(스픽·토스·ELSA·말해보카) 기준 3종 디자인 테마 시스템.
- * - 기본값(0): 클린 라이트 (스픽·토스 스타일)
- * - 1: 퓨어 미니멀 다크 (ChatGPT 보이스·ELSA 스타일)
- * - 2: 웜 오프화이트 (말해보카 스타일)
+ * 상용 스피킹 앱 기준 3종 디자인 테마 시스템.
+ * - 기본값(0): 웜 오프화이트 (말해보카 스타일 · 부드러운 아이보리)
+ * - 1: 클린 라이트 (스픽·토스 스타일)
+ * - 2: 퓨어 미니멀 다크 (ChatGPT 보이스·ELSA 스타일)
  */
 object ThemeRegistry {
 
     private fun c(hex: String): Int = Color.parseColor(hex)
 
     val themes: List<AppTheme> = listOf(
-        // 0. 클린 라이트 (기본 · 추천)
+        // 0. 웜 오프화이트 (기본)
         AppTheme(
             id = 0,
-            title = "클린 라이트 (추천)",
+            title = "웜 오프화이트 (기본)",
+            description = "말해보카 스타일의 부드러운 아이보리 화면",
+            isDark = false,
+            bg = c("#FAF7F2"),
+            cardBg = c("#FFFFFF"),
+            surfaceMuted = c("#F1EBE1"),
+            navBg = c("#FFFFFF"),
+            divider = c("#E8E0D4"),
+            textPrimary = c("#1C1917"),
+            textSecondary = c("#57534E"),
+            textTertiary = c("#A8A29E"),
+            accent = c("#C2651A"),
+            accentSoft = c("#FEF3E7"),
+            accentText = c("#9A4D10"),
+            onAccent = c("#FFFFFF"),
+            partnerBubbleBg = c("#F3ECE1"),
+            success = c("#15803D"),
+            successSoft = c("#F0FDF4"),
+            warning = c("#B45309"),
+            danger = c("#DC2626"),
+            dangerSoft = c("#FEF2F2"),
+            wordGreen = c("#15803D"),
+            wordYellow = c("#B45309"),
+            wordRed = c("#DC2626")
+        ),
+        // 1. 클린 라이트
+        AppTheme(
+            id = 1,
+            title = "클린 라이트",
             description = "스픽·토스 스타일의 깔끔한 라이트 화면",
             isDark = false,
             bg = c("#F5F7FA"),
@@ -69,9 +97,9 @@ object ThemeRegistry {
             wordYellow = c("#B45309"),
             wordRed = c("#DC2626")
         ),
-        // 1. 퓨어 미니멀 다크
+        // 2. 퓨어 미니멀 다크
         AppTheme(
-            id = 1,
+            id = 2,
             title = "퓨어 미니멀 다크",
             description = "ChatGPT·ELSA 스타일의 눈이 편한 다크 화면",
             isDark = true,
@@ -96,40 +124,15 @@ object ThemeRegistry {
             wordGreen = c("#34D399"),
             wordYellow = c("#FBBF24"),
             wordRed = c("#F87171")
-        ),
-        // 2. 웜 오프화이트
-        AppTheme(
-            id = 2,
-            title = "웜 오프화이트",
-            description = "말해보카 스타일의 부드러운 아이보리 화면",
-            isDark = false,
-            bg = c("#FAF7F2"),
-            cardBg = c("#FFFFFF"),
-            surfaceMuted = c("#F1EBE1"),
-            navBg = c("#FFFFFF"),
-            divider = c("#E8E0D4"),
-            textPrimary = c("#1C1917"),
-            textSecondary = c("#57534E"),
-            textTertiary = c("#A8A29E"),
-            accent = c("#C2651A"),
-            accentSoft = c("#FEF3E7"),
-            accentText = c("#9A4D10"),
-            onAccent = c("#FFFFFF"),
-            partnerBubbleBg = c("#F3ECE1"),
-            success = c("#15803D"),
-            successSoft = c("#F0FDF4"),
-            warning = c("#B45309"),
-            danger = c("#DC2626"),
-            dangerSoft = c("#FEF2F2"),
-            wordGreen = c("#15803D"),
-            wordYellow = c("#B45309"),
-            wordRed = c("#DC2626")
         )
     )
 
     fun get(index: Int): AppTheme = themes[index.coerceIn(0, themes.lastIndex)]
 
     fun envIconRes(env: String): Int = when {
+        env.contains("개인연습") || env.contains("개인") || env.contains("스피킹연습") -> R.drawable.ic_env_personal
+        env.contains("기능안전") || env.contains("26262") || env.contains("fusa", true) || env.contains("안전") -> R.drawable.ic_env_safety
+        env.contains("사이버") || env.contains("보안") || env.contains("21434") || env.contains("cyber", true) -> R.drawable.ic_env_shield
         env.contains("공항") || env.contains("비행") -> R.drawable.ic_env_flight
         env.contains("호텔") || env.contains("숙박") -> R.drawable.ic_env_hotel
         env.contains("식당") || env.contains("카페") -> R.drawable.ic_env_cafe
@@ -139,7 +142,6 @@ object ThemeRegistry {
         env.contains("집") || env.contains("일상") -> R.drawable.ic_env_home
         env.contains("친구") || env.contains("모임") -> R.drawable.ic_env_party
         env.contains("학교") || env.contains("학원") -> R.drawable.ic_env_school
-        env.contains("사이버") || env.contains("보안") -> R.drawable.ic_env_shield
         else -> R.drawable.ic_folder
     }
 
@@ -153,6 +155,9 @@ object ThemeRegistry {
         "집·일상" -> "생활 · 배달 · 계획"
         "친구집·모임" -> "초대 · 수다 · 약속"
         "학교·학원" -> "수업 · 과제 · 스터디"
+        "기능안전" -> "ISO 26262 · HARA · HIL · 심사"
+        "사이버보안" -> "ISO/SAE 21434 · TARA · 침투테스트"
+        "개인연습" -> "날짜별 영어 말하기 연습 기록"
         else -> "맞춤 문장 연습"
     }
 }
