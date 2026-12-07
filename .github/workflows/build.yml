@@ -48,29 +48,26 @@ jobs:
               -dname "CN=JB, OU=SpeakingTrainer, O=JB, L=Seoul, ST=Seoul, C=KR"
             echo "key_mode=temporary" >> "$GITHUB_OUTPUT"
             echo "artifact_name=SpeakingTrainer-v1.0-release-TEMPKEY" >> "$GITHUB_OUTPUT"
-            echo "::warning::GitHub Secrets(KEYSTORE_BASE64 등)가 미등록 상태여서 임시 키로 서명된 배포용 APK를 빌드합니다. 추후 덮어쓰기 업데이트를 위해 영구 키스토어를 Secrets에 등록해 주세요."
+            echo "::warning::GitHub Secrets가 미등록 상태여서 임시 키로 서명된 배포용 APK를 빌드합니다."
           fi
 
-      - name: Build Signed Release APK & AAB
+      - name: Build Signed Release APK
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/release.jks
           KEYSTORE_PASSWORD: ${{ steps.ks.outputs.key_mode == 'permanent' && secrets.KEYSTORE_PASSWORD || 'TempRelease123!' }}
           KEY_ALIAS: ${{ steps.ks.outputs.key_mode == 'permanent' && secrets.KEY_ALIAS || 'speaklab' }}
           KEY_PASSWORD: ${{ steps.ks.outputs.key_mode == 'permanent' && secrets.KEY_PASSWORD || 'TempRelease123!' }}
         run: |
-          gradle assembleRelease bundleRelease
+          gradle assembleRelease
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/SpeakingTrainer-v1.0-release.apk
-          cp app/build/outputs/bundle/release/app-release.aab dist/SpeakingTrainer-v1.0-release.aab
 
       - name: Cleanup Keystore
         if: always()
         run: rm -f "${{ github.workspace }}/release.jks"
 
-      - name: Upload Release Artifacts
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.ks.outputs.artifact_name }}
-          path: |
-            dist/SpeakingTrainer-v1.0-release.apk
-            dist/SpeakingTrainer-v1.0-release.aab
+          path: dist/SpeakingTrainer-v1.0-release.apk
