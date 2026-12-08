@@ -30,6 +30,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.text.Editable
+import android.text.InputType
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.TextPaint
@@ -42,6 +43,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
@@ -348,6 +350,8 @@ class MainActivity : AppCompatActivity() {
     private var activeMissingTtsDialog: AlertDialog? = null
     private var activeQuickVoiceDialog: AlertDialog? = null
     private var activeVoicePickerDialog: AlertDialog? = null
+    private var activeDirectAddDialog: AlertDialog? = null
+    private var activeEditSentenceDialog: AlertDialog? = null
     private var activeVoicePickerRefresh: (() -> Unit)? = null
     private var activeSettingsVoiceRefresh: (() -> Unit)? = null
     private var speechRecognizer: SpeechRecognizer? = null
@@ -545,7 +549,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isAiPartnerTurn(item: DialogueItem): Boolean {
-        if (selectedIsCustom && !customSetHasDialogue(item.env, item.category)) return false
+        val isCustomItem = selectedIsCustom || customItems.any { it === item }
+        if (isCustomItem && !customSetHasDialogue(item.env, item.category)) return false
         val origIsPartner = item.speaker.equals("Partner", ignoreCase = true)
         return if (isTikiTakaActiveContext() && isRoleSwapped) !origIsPartner else origIsPartner
     }
@@ -612,9 +617,10 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackPressHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (isRecording || isSttListening || isShadowing || isHandsFree || isPartnerSpeaking) {
+                if (isRecording || isSttListening || isShadowing || isHandsFree || isPartnerSpeaking || isWrongWordLooping) {
                     stopAllAudio(keepRecording = false)
                     if (currentScreen == AppScreen.PRACTICE) renderPractice()
+                    else if (currentScreen == AppScreen.HOME && activeHomeTab == TAB_REVIEW) renderHomeBody()
                     Toast.makeText(this@MainActivity, "재생/녹음을 중지했습니다.", Toast.LENGTH_SHORT).show()
                     return
                 }
@@ -679,10 +685,12 @@ class MainActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            homeRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
-            subcatRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
-            focusListRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
-            practiceRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomPad = max(sysBars.bottom, ime.bottom)
+            homeRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
+            subcatRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
+            focusListRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
+            practiceRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
             insets
         }
 
@@ -1717,13 +1725,11 @@ class MainActivity : AppCompatActivity() {
         homeBody.addView(btnUpload)
         homeBody.addView(spaceV(10))
 
-        // Secondary clean tonal row
+        // Secondary clean tonal row (직접 추가 | 내보내기)
         val secRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        secRow.addView(makeTonalBtn("텍스트 붙여넣기", 1f) { showCustomPasteDialog() })
+        secRow.addView(makeTonalBtn("직접 추가", 1.15f) { showDirectAddDialogueDialog() })
         secRow.addView(space(8))
-        secRow.addView(makeTonalBtn("1문장 추가", 0.85f) { showAddOrEditCustomSentenceDialog(null) })
-        secRow.addView(space(8))
-        secRow.addView(makeTonalBtn("내보내기", 0.75f) {
+        secRow.addView(makeTonalBtn("내보내기", 0.85f) {
             if (customItems.isEmpty()) Toast.makeText(this, "내보낼 사용자 지정 문장이 없습니다.", Toast.LENGTH_SHORT).show()
             else { exportCustomMode = true; exportCsvLauncher.launch("custom_speaking.csv") }
         })
@@ -1744,7 +1750,7 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(t.textSecondary); textSize = 14.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
             })
             emptyCard.addView(TextView(this).apply {
-                text = "대분류·소분류 CSV(대분류, 소분류, Speaker, KR, EN, Tip)를 올리면\n기능안전·사이버보안 등 대분류별로 티키타카와 선택 집중 모두 연습할 수 있습니다."
+                text = "[직접 추가]로 상대방·내 대화를 이어서 만들거나,\nCSV 파일을 불러와 대분류·소분류별로 티키타카와 선택 집중을 연습할 수 있습니다."
                 setTextColor(t.textTertiary); textSize = 12.5f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0)
             })
             homeBody.addView(emptyCard)
@@ -1957,10 +1963,13 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
+            val isCustomItem = selectedIsCustom || customItems.any { it === item }
             val metaLine = buildString {
                 append(String.format(Locale.US, "%02d", idx + 1))
-                if (!selectedIsCustom || customSetHasDialogue(item.env, item.category)) {
+                if (!isCustomItem || customSetHasDialogue(item.env, item.category)) {
                     append(if (item.speaker.equals("Partner", true)) " · 상대" else " · 나")
+                } else {
+                    append(" · 내 자료")
                 }
                 if (item.bookmarked) append(" · 북마크")
                 if (itemKey(item) in weakSet) append(" · 약점")
@@ -2068,7 +2077,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         val item = list[currentIndex]
-        val isCustomMode = selectedIsCustom
         val tikiVisual = isTikiTakaVisualActive()
         val isAiTurn = isAiPartnerTurn(item)
 
@@ -2152,7 +2160,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             else -> {
-                val showSpeakerRole = !isCustomMode || customSetHasDialogue(mainCardItem.env, mainCardItem.category)
+                val isCustomItem = selectedIsCustom || customItems.any { it === mainCardItem }
+                val showSpeakerRole = !isCustomItem || customSetHasDialogue(mainCardItem.env, mainCardItem.category)
                 val baseTag = if (!showSpeakerRole) "내 자료" else if (mainCardItem.speaker.equals("Partner", true)) "상대방 문장" else "내 문장"
                 tvCardBadge.text = if (mainCardIsWeak) "$baseTag · 약점" else baseTag
                 tvCardBadge.setTextColor(if (mainCardIsWeak) t.danger else t.accentText)
@@ -2291,7 +2300,7 @@ class MainActivity : AppCompatActivity() {
                     "핸즈프리 따라말하기 중지" -> stopAutoLoops()
                     "녹음 및 억양(Pitch) 분석" -> showPitchAnalysisDialog()
                     "틀린 단어 모아보기 (${wrongWords.size})" -> showWrongWordsDialog()
-                    "현재 문장 수정 / 삭제" -> editableCustomTarget?.let { showAddOrEditCustomSentenceDialog(it) }
+                    "현재 문장 수정 / 삭제" -> editableCustomTarget?.let { showEditCustomSentenceDialog(it) }
                 }
             }
             .show()
@@ -2566,7 +2575,13 @@ class MainActivity : AppCompatActivity() {
         val word = wrongWords[wrongWordLoopIndex]
         setWrongWordBanner("연속 듣기 (${wrongWordLoopIndex + 1}/${wrongWords.size}): $word")
         applyVoiceSlot(effectiveExampleVoiceSlot(), rate = 1.0f)
-        tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "WRONG_WORD_LOOP")
+        val res = tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "WRONG_WORD_LOOP") ?: TextToSpeech.ERROR
+        if (res != TextToSpeech.SUCCESS) {
+            stopWrongWordLoop()
+            setWrongWordBanner("음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.")
+            activeWrongWordsRefresh?.invoke()
+            if (currentScreen == AppScreen.HOME) renderHomeBody()
+        }
     }
 
     private fun startSingleWordDrillStt(word: String) {
@@ -2659,9 +2674,16 @@ class MainActivity : AppCompatActivity() {
         val cur = list.getOrNull(currentIndex)
         if (isTikiTakaActiveContext() && !dialogueFinishedFlag && cur != null && isAiPartnerTurn(cur)) {
             isPartnerSpeaking = true; renderPractice()
-            tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "TIKITAKA_PARTNER")
+            val res = tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "TIKITAKA_PARTNER") ?: TextToSpeech.ERROR
+            if (res != TextToSpeech.SUCCESS) {
+                isPartnerSpeaking = false; renderPractice()
+                Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
+            }
         } else {
-            tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "PARTNER_REPLAY")
+            val res = tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "PARTNER_REPLAY") ?: TextToSpeech.ERROR
+            if (res != TextToSpeech.SUCCESS) {
+                Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -3039,6 +3061,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = roundedBgInt(t.accentSoft, 10)
             setOnClickListener {
+                if (ttsInitializing) {
+                    Toast.makeText(this@MainActivity, "음성 목록을 불러오는 중입니다...", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
                 if (ttsReady) {
                     resolveGenderVoices()
                     activeVoicePickerRefresh?.invoke()
@@ -4314,7 +4340,7 @@ class MainActivity : AppCompatActivity() {
         val topWords = buildExpandedTokenSet(expandAndNormalize(topSpoken))
         val allCandidateWords = candidates.flatMap { buildExpandedTokenSet(expandAndNormalize(it)) }.toSet()
 
-        val targetTokens = item.en.split(Regex("\\s+"))
+        val targetTokens = item.en.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val builder = SpannableStringBuilder()
         var weightedScore = 0.0; var greenCount = 0; var yellowCount = 0; var addedWrongCount = 0
 
@@ -4347,6 +4373,7 @@ class MainActivity : AppCompatActivity() {
 
         val score = if (targetTokens.isNotEmpty()) ((weightedScore / targetTokens.size) * 100.0).toInt().coerceIn(0, 100) else 0
         val key = itemKey(item)
+        val clearedWeakItem = weakOnly && score >= 80 && key in weakSet
         if (score < 80) weakSet.add(key) else weakSet.remove(key)
 
         updateDailyStatsData(); todayPracticeCount++; todayScoreSum += score; savePrefs()
@@ -4378,7 +4405,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             val yellowPart = if (yellowCount > 0) " · 주의 $yellowCount" else ""
             val note = if (addedWrongCount > 0) " · 틀린 단어 저장됨" else ""
-            headerText = "정확도 ${score}% (정확 $greenCount$yellowPart / ${targetTokens.size}$note)"
+            val prefix = if (clearedWeakItem) "약점 해결 · " else ""
+            headerText = "${prefix}정확도 ${score}% (정확 $greenCount$yellowPart / ${targetTokens.size}$note)"
             headerColor = if (score >= 80) t.success else t.warning
         }
 
@@ -4497,18 +4525,272 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ==================== CSV DATA MANAGEMENT ====================
-    private fun showAddOrEditCustomSentenceDialog(editTarget: DialogueItem?) {
+    private class DirectTurnFields(
+        val tvTitle: TextView,
+        val btnRemove: TextView,
+        val etPartnerKr: EditText,
+        val etPartnerEn: EditText,
+        val etMeKr: EditText,
+        val etMeEn: EditText,
+        val etTip: EditText
+    )
+
+    private fun showDirectAddDialogueDialog() {
+        if (activeDirectAddDialog?.isShowing == true) return
+        stopAllAudio(false)
+        val t = uiTheme
+        val todayTag = todayDateTag()
+        // 내 자료 탭에서 새 대화를 만들 때는 항상 깔끔하게 개인연습 · 오늘 날짜 기본값 적용
+        val defaultGroup = "개인연습"
+        val defaultCat = todayTag
+
+        fun makeStyledEt(
+            hintStr: String,
+            initVal: String = "",
+            singleLineField: Boolean = false,
+            capitalizeSentence: Boolean = false
+        ): EditText = EditText(this).apply {
+            hint = hintStr; setText(initVal)
+            setTextColor(t.textPrimary); setHintTextColor(t.textTertiary); textSize = 13.5f
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = borderedBg(t.cardBg, t.divider, 10)
+            inputType = if (capitalizeSentence) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            } else {
+                InputType.TYPE_CLASS_TEXT
+            }
+            imeOptions = EditorInfo.IME_ACTION_NEXT
+            if (singleLineField) {
+                isSingleLine = true
+            } else {
+                setHorizontallyScrolling(false)
+                maxLines = 3
+            }
+        }
+
+        val scroll = ScrollView(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+        }
+        scroll.addView(root)
+
+        // 1. 공통 분류 입력 (대분류 · 소분류)
+        root.addView(TextView(this).apply {
+            text = "분류 설정"
+            setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
+            setPadding(dp(2), 0, 0, dp(6))
+        })
+        val etGroup = makeStyledEt("대분류 (예: 개인연습, 기능안전, 사이버보안)", defaultGroup, singleLineField = true)
+        val etCat = makeStyledEt("소분류 (예: $todayTag, HARA·안전목표)", defaultCat, singleLineField = true)
+        root.addView(etGroup); root.addView(spaceV(6)); root.addView(etCat)
+        root.addView(spaceV(12))
+
+        root.addView(TextView(this).apply {
+            text = "상대방 말과 내 말을 한 세트로 입력하세요. 한쪽만 입력해도 저장됩니다."
+            setTextColor(t.textSecondary); textSize = 11.5f; setPadding(dp(2), 0, 0, dp(8))
+        })
+
+        // 2. 동적 대화 턴 카드 컨테이너
+        val turnsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val turnRows = mutableListOf<DirectTurnFields>()
+        root.addView(turnsContainer)
+
+        fun refreshTurnHeaders() {
+            turnRows.forEachIndexed { idx, row ->
+                row.tvTitle.text = "대화 ${idx + 1}"
+                row.btnRemove.visibility = if (turnRows.size > 1) View.VISIBLE else View.GONE
+            }
+        }
+
+        fun addTurnCard(focusNew: Boolean = false) {
+            if (turnRows.size >= 20) {
+                Toast.makeText(this, "한 번에 최대 20개 대화(40문장)까지 추가할 수 있습니다.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(11), dp(12), dp(12))
+                background = borderedBg(t.surfaceMuted, t.divider, 12)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) }
+            }
+
+            val headRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            }
+            val tvTitle = TextView(this).apply {
+                setTextColor(t.textPrimary); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val btnRemove = TextView(this).apply {
+                text = "삭제"; setTextColor(t.danger); textSize = 12f; setTypeface(null, Typeface.BOLD)
+                setPadding(dp(8), dp(2), dp(2), dp(2))
+            }
+            headRow.addView(tvTitle); headRow.addView(btnRemove)
+            card.addView(headRow)
+            card.addView(spaceV(8))
+
+            // 상대방 (Partner) 입력 영역
+            card.addView(TextView(this).apply {
+                text = "상대방 말 (Partner)"
+                setTextColor(t.textSecondary); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
+                setPadding(dp(2), 0, 0, dp(4))
+            })
+            val etPartnerKr = makeStyledEt("상대방 한글 (예: 어떻게 도와드릴까요?)")
+            val etPartnerEn = makeStyledEt("상대방 영어 (예: How can I help you?)", capitalizeSentence = true)
+            card.addView(etPartnerKr); card.addView(spaceV(5)); card.addView(etPartnerEn)
+            card.addView(spaceV(10))
+
+            // 내 말 (Me) 입력 영역
+            card.addView(TextView(this).apply {
+                text = "내 말 (Me)"
+                setTextColor(t.accentText); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
+                setPadding(dp(2), 0, 0, dp(4))
+            })
+            val etMeKr = makeStyledEt("내 한글 (예: 아메리카노 한 잔 주세요.)")
+            val etMeEn = makeStyledEt("내 영어 (예: I'd like an Americano, please.)", capitalizeSentence = true)
+            val etTip = makeStyledEt("발음·표현 팁 (선택)")
+            card.addView(etMeKr); card.addView(spaceV(5)); card.addView(etMeEn); card.addView(spaceV(5)); card.addView(etTip)
+
+            val tf = DirectTurnFields(tvTitle, btnRemove, etPartnerKr, etPartnerEn, etMeKr, etMeEn, etTip)
+            btnRemove.setOnClickListener {
+                if (turnRows.size > 1) {
+                    turnRows.remove(tf)
+                    turnsContainer.removeView(card)
+                    refreshTurnHeaders()
+                }
+            }
+            turnRows.add(tf)
+            turnsContainer.addView(card)
+            refreshTurnHeaders()
+
+            if (focusNew) {
+                scroll.post {
+                    scroll.smoothScrollTo(0, card.top)
+                    etPartnerKr.requestFocus()
+                }
+            }
+        }
+
+        // 기본 1세트 생성
+        addTurnCard(focusNew = false)
+
+        // 3. 다음 대화 이어서 추가 버튼
+        val btnAddNextTurn = Button(this).apply {
+            text = "+ 다음 대화 추가"
+            setTextColor(t.accentText); textSize = 13.5f; setTypeface(null, Typeface.BOLD); isAllCaps = false
+            background = borderedBg(t.accentSoft, t.accent, 11)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+            setOnClickListener { addTurnCard(focusNew = true) }
+        }
+        root.addView(btnAddNextTurn)
+
+        val dlg = dialogBuilder()
+            .setTitle("대화 직접 추가")
+            .setView(scroll)
+            .setPositiveButton("저장", null)
+            .setNegativeButton("취소", null)
+            .setOnDismissListener { hideKeyboard(); activeDirectAddDialog = null }
+            .create()
+        // 바깥 영역 오터치로 작성 중인 대화가 날아가는 사고 방지
+        dlg.setCanceledOnTouchOutside(false)
+
+        activeDirectAddDialog = dlg
+        dlg.show()
+
+        // 유효성 검사 실패 시 창이 닫혀 입력 내용이 사라지지 않도록 커스텀 클릭 핸들러 연결
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            val rawGrp = sanitizeTextField(etGroup.text.toString(), 60)
+            val grp = if (rawGrp.isBlank() || rawGrp == ENV_CUSTOM || rawGrp == ENV_ALL) "개인연습" else rawGrp
+            val rawCat = sanitizeTextField(etCat.text.toString(), 80)
+            val cat = if (rawCat.isBlank() || rawCat == "전체") todayTag else rawCat
+            val built = mutableListOf<DialogueItem>()
+
+            for ((idx, row) in turnRows.withIndex()) {
+                val pKr = sanitizeTextField(row.etPartnerKr.text.toString(), 500)
+                val pEn = sanitizeTextField(row.etPartnerEn.text.toString(), 500)
+                val mKr = sanitizeTextField(row.etMeKr.text.toString(), 500)
+                val mEn = sanitizeTextField(row.etMeEn.text.toString(), 500)
+                val tip = sanitizeTextField(row.etTip.text.toString(), 500)
+
+                val pHasAny = pKr.isNotBlank() || pEn.isNotBlank()
+                val mHasAny = mKr.isNotBlank() || mEn.isNotBlank()
+
+                if (pHasAny && (pKr.isBlank() || pEn.isBlank())) {
+                    Toast.makeText(this, "대화 ${idx + 1}의 상대방 한글과 영어를 모두 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                    if (pKr.isBlank()) row.etPartnerKr.requestFocus() else row.etPartnerEn.requestFocus()
+                    return@setOnClickListener
+                }
+                if (mHasAny && (mKr.isBlank() || mEn.isBlank())) {
+                    Toast.makeText(this, "대화 ${idx + 1}의 내 한글과 영어를 모두 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                    if (mKr.isBlank()) row.etMeKr.requestFocus() else row.etMeEn.requestFocus()
+                    return@setOnClickListener
+                }
+                if (pHasAny) {
+                    val pTip = if (!mHasAny) tip else ""
+                    built.add(DialogueItem(grp, cat, "Partner", pKr, pEn, pTip, false))
+                }
+                if (mHasAny) {
+                    built.add(DialogueItem(grp, cat, "Me", mKr, mEn, tip, false))
+                }
+            }
+
+            if (built.isEmpty()) {
+                Toast.makeText(this, "최소 1개 이상의 문장을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val remain = (MAX_CUSTOM_TOTAL_ROWS - customItems.size).coerceAtLeast(0)
+            if (remain == 0) {
+                Toast.makeText(this, "최대 ${MAX_CUSTOM_TOTAL_ROWS}문장까지 저장할 수 있습니다.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            val toAdd = built.take(remain)
+            customItems.addAll(toAdd)
+            saveCustomDataToLocal()
+            dlg.dismiss()
+
+            val launchTiki = customSetHasDialogue(grp, cat) && isTikiTakaMode
+            enterCategory(isCustom = true, env = grp, category = cat, useTikiTaka = launchTiki, openFocusListFirst = !launchTiki)
+            val capSuffix = if (toAdd.size < built.size) " (최대 ${MAX_CUSTOM_TOTAL_ROWS}문장 제한)" else ""
+            Toast.makeText(this, "${toAdd.size}개 문장 저장 완료 ($grp · $cat)$capSuffix", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showEditCustomSentenceDialog(editTarget: DialogueItem) {
+        if (activeEditSentenceDialog?.isShowing == true) return
+        stopAllAudio(false)
         val t = uiTheme
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), dp(4)) }
         val todayTag = todayDateTag()
-        val defaultGroup = editTarget?.env ?: (if (selectedIsCustom && selectedEnv != ENV_ALL) selectedEnv else "개인연습")
-        val defaultCat = editTarget?.category ?: (if (selectedIsCustom && selectedCategory != "전체") selectedCategory else todayTag)
-        fun makeEt(hintStr: String, initVal: String, lines: Int = 1) = EditText(this).apply {
-            hint = hintStr; setText(initVal); minLines = lines
+        fun makeEt(
+            hintStr: String,
+            initVal: String,
+            singleLineField: Boolean = false,
+            capitalizeSentence: Boolean = false
+        ) = EditText(this).apply {
+            hint = hintStr; setText(initVal)
             setTextColor(t.textPrimary); setHintTextColor(t.textTertiary); textSize = 14f
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = borderedBg(t.cardBg, t.divider, 10)
+            inputType = if (capitalizeSentence) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            } else {
+                InputType.TYPE_CLASS_TEXT
+            }
+            imeOptions = EditorInfo.IME_ACTION_NEXT
+            if (singleLineField) {
+                isSingleLine = true
+            } else {
+                setHorizontallyScrolling(false)
+                maxLines = 3
+            }
         }
-        val etGroup = makeEt("대분류 (예: 개인연습, 기능안전, 사이버보안)", defaultGroup)
-        val etCat = makeEt("소분류 (예: $todayTag, HARA·안전목표)", defaultCat)
+        val etGroup = makeEt("대분류 (예: 개인연습, 기능안전, 사이버보안)", editTarget.env, singleLineField = true)
+        val etCat = makeEt("소분류 (예: $todayTag, HARA·안전목표)", editTarget.category, singleLineField = true)
         val rgSpeaker = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val rbSpkMe = RadioButton(this).apply {
             id = View.generateViewId(); text = "나 (Me)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(4), 0, dp(16), 0)
@@ -4517,51 +4799,62 @@ class MainActivity : AppCompatActivity() {
             id = View.generateViewId(); text = "상대방 (Partner)"; setTextColor(t.textPrimary); textSize = 13f
         }
         rgSpeaker.addView(rbSpkMe); rgSpeaker.addView(rbSpkPartner)
-        rgSpeaker.check(if (editTarget?.speaker.equals("Partner", true)) rbSpkPartner.id else rbSpkMe.id)
+        rgSpeaker.check(if (editTarget.speaker.equals("Partner", true)) rbSpkPartner.id else rbSpkMe.id)
 
-        val etKr = makeEt("한글 상황 / 문장", editTarget?.kr.orEmpty())
-        val etEn = makeEt("영어 문장", editTarget?.en.orEmpty())
-        val etTip = makeEt("발음·표현 팁 (선택)", editTarget?.tip.orEmpty())
+        val etKr = makeEt("한글 상황 / 문장", editTarget.kr)
+        val etEn = makeEt("영어 문장", editTarget.en, capitalizeSentence = true)
+        val etTip = makeEt("발음·표현 팁 (선택)", editTarget.tip)
         layout.addView(etGroup); layout.addView(spaceV(6)); layout.addView(etCat); layout.addView(spaceV(6))
         layout.addView(rgSpeaker); layout.addView(spaceV(6))
         layout.addView(etKr); layout.addView(spaceV(8)); layout.addView(etEn); layout.addView(spaceV(8)); layout.addView(etTip)
 
         val scroll = ScrollView(this).apply { addView(layout) }
-        val builder = dialogBuilder()
-            .setTitle(if (editTarget == null) "문장 추가" else "문장 수정")
+        val dlg = dialogBuilder()
+            .setTitle("문장 수정")
             .setView(scroll)
-            .setPositiveButton("저장") { _, _ ->
-                val grp = sanitizeTextField(etGroup.text.toString(), 60).ifBlank { "개인연습" }
-                val cat = sanitizeTextField(etCat.text.toString(), 80).ifBlank { todayTag }
-                val speaker = if (rgSpeaker.checkedRadioButtonId == rbSpkPartner.id) "Partner" else "Me"
-                val kr = sanitizeTextField(etKr.text.toString(), 500)
-                val en = sanitizeTextField(etEn.text.toString(), 500)
-                val tip = sanitizeTextField(etTip.text.toString(), 500)
-                if (kr.isBlank() || en.isBlank()) { Toast.makeText(this, "한글과 영어 문장을 모두 입력해 주세요.", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                val newItem = DialogueItem(grp, cat, speaker, kr, en, tip, editTarget?.bookmarked ?: false)
-                if (editTarget != null) {
-                    val idx = customItems.indexOfFirst { it === editTarget }.takeIf { it >= 0 } ?: customItems.indexOf(editTarget)
-                    if (idx >= 0) customItems[idx] = newItem
-                    pruneOrphanWeakKeys()
-                } else {
-                    customItems.add(newItem)
-                }
-                saveCustomDataToLocal()
-                val launchTiki = customSetHasDialogue(grp, cat) && isTikiTakaMode
-                enterCategory(isCustom = true, env = grp, category = cat, useTikiTaka = launchTiki, openFocusListFirst = !launchTiki)
-            }
-            .setNegativeButton("취소", null)
-        if (editTarget != null) {
-            builder.setNeutralButton("삭제") { _, _ ->
-                customItems.remove(editTarget)
+            .setPositiveButton("저장", null)
+            .setNeutralButton("삭제") { _, _ ->
+                val rmIdx = customItems.indexOfFirst { it === editTarget }.takeIf { it >= 0 } ?: customItems.indexOf(editTarget)
+                if (rmIdx >= 0) customItems.removeAt(rmIdx)
                 pruneOrphanWeakKeys()
                 saveCustomDataToLocal()
-                if (currentIndex > 0) currentIndex--
-                if (getActiveList().isEmpty()) { activeHomeTab = TAB_MY_DATA; showScreen(AppScreen.HOME) }
-                else showScreen(AppScreen.FOCUS_LIST)
+                val remaining = getActiveList()
+                if (remaining.isEmpty()) {
+                    currentIndex = 0; activeHomeTab = TAB_MY_DATA; savePrefs(); showScreen(AppScreen.HOME)
+                } else {
+                    currentIndex = currentIndex.coerceIn(0, remaining.lastIndex); savePrefs(); showScreen(AppScreen.FOCUS_LIST)
+                }
             }
+            .setNegativeButton("취소", null)
+            .setOnDismissListener { hideKeyboard(); activeEditSentenceDialog = null }
+            .create()
+        dlg.setCanceledOnTouchOutside(false)
+        activeEditSentenceDialog = dlg
+        dlg.show()
+
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            val rawGrp = sanitizeTextField(etGroup.text.toString(), 60)
+            val grp = if (rawGrp.isBlank() || rawGrp == ENV_CUSTOM || rawGrp == ENV_ALL) "개인연습" else rawGrp
+            val rawCat = sanitizeTextField(etCat.text.toString(), 80)
+            val cat = if (rawCat.isBlank() || rawCat == "전체") todayTag else rawCat
+            val speaker = if (rgSpeaker.checkedRadioButtonId == rbSpkPartner.id) "Partner" else "Me"
+            val kr = sanitizeTextField(etKr.text.toString(), 500)
+            val en = sanitizeTextField(etEn.text.toString(), 500)
+            val tip = sanitizeTextField(etTip.text.toString(), 500)
+            if (kr.isBlank() || en.isBlank()) {
+                Toast.makeText(this, "한글과 영어 문장을 모두 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                if (kr.isBlank()) etKr.requestFocus() else etEn.requestFocus()
+                return@setOnClickListener
+            }
+            val newItem = DialogueItem(grp, cat, speaker, kr, en, tip, editTarget.bookmarked)
+            val idx = customItems.indexOfFirst { it === editTarget }.takeIf { it >= 0 } ?: customItems.indexOf(editTarget)
+            if (idx >= 0) customItems[idx] = newItem
+            pruneOrphanWeakKeys()
+            saveCustomDataToLocal()
+            dlg.dismiss()
+            val launchTiki = customSetHasDialogue(grp, cat) && isTikiTakaMode
+            enterCategory(isCustom = true, env = grp, category = cat, useTikiTaka = launchTiki, openFocusListFirst = !launchTiki)
         }
-        builder.show()
     }
 
     private fun confirmDeleteCustomGroup(groupName: String) {
@@ -4570,7 +4863,11 @@ class MainActivity : AppCompatActivity() {
             .setTitle("대분류 삭제")
             .setMessage("'$groupName' 대분류 전체(${count}문장)를 삭제할까요?")
             .setPositiveButton("삭제") { _, _ ->
-                customItems.removeAll { it.env == groupName }; pruneOrphanWeakKeys(); saveCustomDataToLocal()
+                customItems.removeAll { it.env == groupName }
+                if (selectedIsCustom && selectedEnv == groupName) {
+                    selectedIsCustom = false; selectedEnv = ENV_ALL; selectedCategory = "전체"; currentIndex = 0; savePrefs()
+                }
+                pruneOrphanWeakKeys(); saveCustomDataToLocal()
                 activeHomeTab = TAB_MY_DATA
                 if (currentScreen == AppScreen.HOME) renderHomeBody() else showScreen(AppScreen.HOME)
                 Toast.makeText(this, "'$groupName' 대분류가 삭제되었습니다.", Toast.LENGTH_SHORT).show()
@@ -4585,7 +4882,11 @@ class MainActivity : AppCompatActivity() {
             .setTitle("소분류 삭제")
             .setMessage("'$groupName > $catName' (${count}문장)를 삭제할까요?")
             .setPositiveButton("삭제") { _, _ ->
-                customItems.removeAll { it.env == groupName && it.category == catName }; pruneOrphanWeakKeys(); saveCustomDataToLocal()
+                customItems.removeAll { it.env == groupName && it.category == catName }
+                if (selectedIsCustom && selectedEnv == groupName && selectedCategory == catName) {
+                    selectedCategory = "전체"; currentIndex = 0; savePrefs()
+                }
+                pruneOrphanWeakKeys(); saveCustomDataToLocal()
                 if (customItems.none { it.env == groupName }) {
                     activeHomeTab = TAB_MY_DATA; showScreen(AppScreen.HOME)
                 } else {
@@ -4598,29 +4899,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun todayDateTag(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-
-    private fun showCustomPasteDialog() {
-        val t = uiTheme
-        val todayTag = todayDateTag()
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), dp(4)) }
-        val etGroup = EditText(this).apply { hint = "기본 대분류 (CSV에 없을 때)"; setText("개인연습"); setTextColor(t.textPrimary); setHintTextColor(t.textTertiary) }
-        val etSub = EditText(this).apply { hint = "기본 소분류 · 날짜 (CSV에 없을 때)"; setText(todayTag); setTextColor(t.textPrimary); setHintTextColor(t.textTertiary) }
-        val etCsv = EditText(this).apply { hint = "대분류,소분류(날짜),Partner/Me,한글,영어,팁"; minLines = 6; setTextColor(t.textPrimary); setHintTextColor(t.textTertiary) }
-        layout.addView(etGroup); layout.addView(spaceV(6)); layout.addView(etSub); layout.addView(spaceV(10)); layout.addView(etCsv)
-        val scroll = ScrollView(this).apply { addView(layout) }
-        dialogBuilder()
-            .setTitle("CSV 텍스트 붙여넣기")
-            .setView(scroll)
-            .setPositiveButton("추가") { _, _ ->
-                val grp = sanitizeTextField(etGroup.text.toString(), 60).ifBlank { "개인연습" }
-                val sub = sanitizeTextField(etSub.text.toString(), 80).ifBlank { todayTag }
-                val parsed = parseCustomCsvLines(etCsv.text.toString().lines(), grp, sub)
-                if (parsed.isEmpty()) Toast.makeText(this, "유효한 CSV 줄을 찾지 못했습니다.", Toast.LENGTH_SHORT).show()
-                else mergeCustomItems(parsed)
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
 
     private fun decodeCsvBytesSmart(bytes: ByteArray): String {
         if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
@@ -4684,13 +4962,13 @@ class MainActivity : AppCompatActivity() {
         activeHomeTab = TAB_MY_DATA
         val distinctGroups = parsed.map { it.env }.distinct()
         val distinctSubCats = parsed.map { "${it.env}|${it.category}" }.distinct()
-        if (distinctGroups.size > 1) {
-            showScreen(AppScreen.HOME)
-        } else {
-            val grp = distinctGroups.first()
+        val singleGrp = distinctGroups.singleOrNull()
+        if (singleGrp != null && customItems.any { it.env == singleGrp }) {
             browsingIsCustom = true
-            browsingEnv = grp
+            browsingEnv = singleGrp
             showScreen(AppScreen.SUBCATS)
+        } else {
+            showScreen(AppScreen.HOME)
         }
         val msg = when {
             cappedCount > 0 -> "새 문장 ${addedCount}개 추가됨 (최대 ${MAX_CUSTOM_TOTAL_ROWS}문장 제한)"
@@ -4851,12 +5129,12 @@ class MainActivity : AppCompatActivity() {
         val g = sanitizeTextField(rawGroup, 60)
         val s = sanitizeTextField(rawSub, 80)
         val safeSubFallback = fallbackSub.ifBlank { todayDateTag() }
-        val isLegacyGeneric = g.isBlank() || g == ENV_CUSTOM || g.contains("사용자 지정")
+        val isLegacyGeneric = g.isBlank() || g == ENV_CUSTOM || g == ENV_ALL || g.contains("사용자 지정")
         if (!isLegacyGeneric) {
-            if (looksLikeDateLabel(g) && (s.isBlank() || s == "일반")) {
+            if (looksLikeDateLabel(g) && (s.isBlank() || s == "일반" || s == "전체")) {
                 return "개인연습" to dateSortKey(g)
             }
-            val finalSub = if (s.isBlank() || s == "일반") safeSubFallback else if (looksLikeDateLabel(s)) dateSortKey(s) else s
+            val finalSub = if (s.isBlank() || s == "일반" || s == "전체") safeSubFallback else if (looksLikeDateLabel(s)) dateSortKey(s) else s
             return g to finalSub
         }
         // 기존 "사이버보안·주간현황/취약점", "개인연습·2026-12-07", "기능안전 > HARA" 자동 2단계 분리
@@ -4876,8 +5154,8 @@ class MainActivity : AppCompatActivity() {
         if (looksLikeDateLabel(fallbackGroup) && (s.isBlank() || s == "일반")) {
             return "개인연습" to dateSortKey(fallbackGroup)
         }
-        val finalGroup = fallbackGroup.ifBlank { "개인연습" }
-        val finalSub = if (s.isBlank() || s == "일반") safeSubFallback else s
+        val finalGroup = if (fallbackGroup.isBlank() || fallbackGroup == ENV_ALL || fallbackGroup == ENV_CUSTOM) "개인연습" else fallbackGroup
+        val finalSub = if (s.isBlank() || s == "일반" || s == "전체") safeSubFallback else s
         return finalGroup to finalSub
     }
 
@@ -5150,7 +5428,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        super.onPause(); stopAllAudio(false); savePrefs()
+        super.onPause()
+        ttsReloadRetryRunnable?.let { handler.removeCallbacks(it) }; ttsReloadRetryRunnable = null
+        stopAllAudio(false); savePrefs()
     }
 
     private fun cleanupTempAudioFiles() {
@@ -5163,11 +5443,13 @@ class MainActivity : AppCompatActivity() {
         try { activePitchDialog?.dismiss() } catch (_: Exception) {}
         try { activeWrongWordsDialog?.dismiss() } catch (_: Exception) {}
         try { activeVoicePickerDialog?.dismiss() } catch (_: Exception) {}
+        try { activeDirectAddDialog?.dismiss() } catch (_: Exception) {}
+        try { activeEditSentenceDialog?.dismiss() } catch (_: Exception) {}
         try { activeQuickVoiceDialog?.dismiss() } catch (_: Exception) {}
         try { activeMissingTtsDialog?.dismiss() } catch (_: Exception) {}
         try { activeSettingsDialog?.dismiss() } catch (_: Exception) {}
         activePitchDialog = null; activePitchGraphView = null; activePitchSummaryView = null; activePitchRecBtn = null
-        activeWrongWordsDialog = null; activeVoicePickerDialog = null; activeQuickVoiceDialog = null; activeSettingsDialog = null; activeMissingTtsDialog = null
+        activeWrongWordsDialog = null; activeVoicePickerDialog = null; activeDirectAddDialog = null; activeEditSentenceDialog = null; activeQuickVoiceDialog = null; activeSettingsDialog = null; activeMissingTtsDialog = null
         activeWrongWordsRefresh = null; activeWrongWordBannerUpdate = null
         activeVoicePickerRefresh = null; activeSettingsVoiceRefresh = null
         stopAllAudio(false); handler.removeCallbacksAndMessages(null); cleanupTempAudioFiles()
