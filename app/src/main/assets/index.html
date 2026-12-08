@@ -1,0 +1,3964 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" id="metaThemeColor" content="#FAF7F2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SpeakLab" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>Speaking Trainer</title>
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --card: #FFFFFF;
+      --muted: #F1EBE1;
+      --nav: #FFFFFF;
+      --divider: #E8E0D4;
+      --text: #1C1917;
+      --text2: #57534E;
+      --text3: #A8A29E;
+      --accent: #C2651A;
+      --accent-soft: #FEF3E7;
+      --accent-text: #9A4D10;
+      --on-accent: #FFFFFF;
+      --partner-bg: #F3ECE1;
+      --success: #15803D;
+      --success-soft: #F0FDF4;
+      --warning: #B45309;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --word-g: #15803D;
+      --word-y: #B45309;
+      --word-r: #DC2626;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.09);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    body { overflow: hidden; }
+    button, input, textarea { font-family: inherit; }
+    button { border: none; background: none; padding: 0; cursor: pointer; user-select: none; -webkit-user-select: none; }
+    .app-root {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      background: var(--bg);
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      max-width: 680px; margin: 0 auto;
+    }
+    .screen { display: none; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
+    .screen.active { display: flex; }
+
+    /* Top Bars */
+    .topbar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 12px 8px 14px; flex-shrink: 0;
+    }
+    .topbar-home { padding: 12px 12px 10px 20px; }
+    .topbar-title {
+      flex: 1; font-size: 19px; font-weight: 800; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .topbar-title.sub { font-size: 17px; padding-left: 4px; }
+    .topbar-title.center { text-align: center; font-size: 15px; }
+    .topbar-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 4px; }
+    .topbar-sub { font-size: 11.5px; color: var(--text3); margin-top: 1px; }
+    .topbar-count { font-size: 12px; color: var(--text2); padding: 0 6px; flex-shrink: 0; }
+
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--text2);
+    }
+    .icon-btn:active { background: var(--muted); }
+    .icon-btn.sm { width: 34px; height: 34px; border-radius: 10px; }
+    .icon-btn.xs { width: 28px; height: 28px; border-radius: 8px; }
+    .icon-btn.primary { color: var(--text); }
+    .icon-btn.accent { color: var(--accent); }
+    .icon-btn svg { width: 21px; height: 21px; fill: currentColor; }
+    .icon-btn.sm svg { width: 19px; height: 19px; }
+    .icon-btn.xs svg { width: 17px; height: 17px; }
+
+    /* Search */
+    .search-wrap { padding: 0 18px 10px; flex-shrink: 0; display: none; }
+    .search-wrap.open { display: block; }
+    .search-input {
+      width: 100%; border: none; outline: none;
+      background: var(--muted); color: var(--text);
+      font-size: 14px; padding: 10px 14px; border-radius: 12px;
+    }
+    .search-input::placeholder { color: var(--text3); }
+
+    /* Scroll Body */
+    .scroll-body {
+      flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 4px 18px 24px;
+    }
+    .scroll-body.tight { padding: 4px 16px 24px; }
+
+    /* Bottom Navigation */
+    .bottom-divider { height: 1px; background: var(--divider); flex-shrink: 0; }
+    .bottom-nav {
+      display: flex; height: 60px; background: var(--nav); flex-shrink: 0;
+      padding: 4px 8px 6px;
+    }
+    .nav-tab {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: var(--text3); font-size: 11px; font-weight: 500;
+    }
+    .nav-tab svg { width: 22px; height: 22px; fill: currentColor; }
+    .nav-tab.active { color: var(--accent); font-weight: 700; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--card); border-radius: 14px; padding: 15px 16px;
+      box-shadow: var(--shadow-sm); border: 1px solid transparent;
+    }
+    body.dark .card { box-shadow: none; border-color: var(--divider); }
+    .card.clickable:active { opacity: 0.85; transform: scale(0.992); }
+    .card.highlight { border-color: var(--accent); }
+    .card.accent-soft { background: var(--accent-soft); border-color: var(--accent); }
+    .card.success-soft { background: var(--success-soft); border-color: var(--success); }
+
+    .section-label {
+      font-size: 13px; font-weight: 700; color: var(--text2);
+      padding: 0 2px 10px;
+    }
+    .env-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .env-card { padding: 15px; display: flex; flex-direction: column; }
+    .icon-badge {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--accent-soft); color: var(--accent);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .icon-badge svg { width: 20px; height: 20px; fill: currentColor; }
+    .env-title { font-size: 15px; font-weight: 700; color: var(--text); margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .env-sub { font-size: 11.5px; color: var(--text2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .env-cnt { font-size: 11px; color: var(--text3); margin-top: 6px; }
+
+    .row { display: flex; align-items: center; }
+    .row.gap-8 { gap: 8px; }
+    .row.gap-10 { gap: 10px; }
+    .row.gap-12 { gap: 12px; }
+    .col { display: flex; flex-direction: column; min-width: 0; }
+    .flex-1 { flex: 1; min-width: 0; }
+
+    .pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 6px 11px; border-radius: 20px; font-size: 12px; font-weight: 700;
+      background: var(--accent-soft); color: var(--accent-text); flex-shrink: 0;
+    }
+    .pill.danger { background: var(--danger-soft); color: var(--danger); }
+    .pill.success { background: var(--success-soft); color: var(--success); }
+    .pill.muted { background: var(--muted); color: var(--text2); }
+
+    .btn-primary {
+      width: 100%; height: 48px; border-radius: 14px;
+      background: var(--accent); color: var(--on-accent);
+      font-size: 14.5px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .btn-primary:active { opacity: 0.9; }
+    .btn-tonal {
+      height: 40px; border-radius: 11px; padding: 0 12px;
+      background: var(--muted); color: var(--text);
+      font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn-tonal:active { opacity: 0.85; }
+    .btn-outline-accent {
+      width: 100%; height: 44px; border-radius: 11px;
+      background: var(--accent-soft); color: var(--accent-text);
+      border: 1px solid var(--accent); font-size: 13.5px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Segmented Control */
+    .seg-wrap {
+      display: flex; gap: 4px; padding: 4px;
+      background: var(--muted); border-radius: 13px; margin-bottom: 14px;
+    }
+    .seg-btn {
+      flex: 1; height: 38px; border-radius: 10px; font-size: 13.5px;
+      color: var(--text2); font-weight: 500;
+    }
+    .seg-btn.active {
+      background: var(--card); color: var(--text); font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Practice Screen */
+    .progress-track {
+      height: 3px; background: var(--muted); border-radius: 2px;
+      margin: 2px 18px 4px; overflow: hidden; flex-shrink: 0;
+    }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.2s ease; }
+
+    .practice-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      display: flex; flex-direction: column;
+    }
+    .practice-stage {
+      flex: 1; display: flex; flex-direction: column; justify-content: center;
+      padding: 12px 20px; gap: 12px;
+    }
+    .mode-pill {
+      align-self: center; padding: 5px 13px; border-radius: 20px;
+      background: var(--accent-soft); color: var(--accent-text);
+      font-size: 12px; font-weight: 700;
+    }
+    .partner-bubble {
+      background: var(--partner-bg); border-radius: 16px; padding: 14px 16px;
+    }
+    .partner-meta { font-size: 11.5px; font-weight: 700; color: var(--text2); }
+    .partner-en { font-size: 15.5px; font-weight: 700; color: var(--text); line-height: 1.35; margin-top: 4px; }
+    .partner-kr { font-size: 12.5px; color: var(--text2); margin-top: 5px; }
+
+    .main-card {
+      background: var(--card); border-radius: 18px; padding: 18px 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); border: 1px solid transparent;
+    }
+    body.dark .main-card { box-shadow: none; border-color: var(--divider); }
+    .card-badge {
+      font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 8px;
+      background: var(--accent-soft); color: var(--accent-text);
+    }
+    .card-badge.danger { background: var(--danger-soft); color: var(--danger); }
+    .card-badge.success { background: var(--success-soft); color: var(--success); }
+    .card-badge.muted { background: var(--muted); color: var(--text2); }
+    .card-kr { font-size: 14.5px; color: var(--text2); line-height: 1.35; margin-top: 14px; }
+    .card-en { font-size: 20px; font-weight: 800; color: var(--text); line-height: 1.38; margin-top: 12px; }
+    .card-en.large { font-size: 23px; }
+    .card-kr.large { font-size: 17px; }
+    .card-en.masked { color: var(--accent); cursor: pointer; }
+    .card-tip { font-size: 12px; color: var(--text3); line-height: 1.35; margin-top: 12px; }
+
+    .word-tap { cursor: pointer; border-radius: 4px; }
+    .word-tap:active { background: var(--accent-soft); }
+
+    /* Floating Result Sheet */
+    .result-sheet {
+      margin: 0 16px 10px; padding: 12px 14px 12px 16px;
+      background: var(--card); border: 1px solid var(--divider); border-radius: 14px;
+      box-shadow: var(--shadow-md); flex-shrink: 0; display: none;
+    }
+    .result-sheet.open { display: block; }
+    .result-head { font-size: 12.5px; font-weight: 700; }
+    .result-body { font-size: 13.5px; color: var(--text2); line-height: 1.4; margin-top: 5px; word-break: break-word; }
+
+    /* Bottom Practice Dock */
+    .practice-dock {
+      background: var(--nav); padding: 12px 16px 14px;
+      display: flex; flex-direction: column; align-items: center; flex-shrink: 0;
+    }
+    .dock-row {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 16px;
+    }
+    .dock-circle {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: var(--muted); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12.5px; font-weight: 700; flex-shrink: 0;
+    }
+    .dock-circle svg { width: 22px; height: 22px; fill: currentColor; }
+    .dock-mic {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: var(--accent); color: var(--on-accent);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+    }
+    .dock-mic.listening { background: var(--success); color: #FFFFFF; transform: scale(1.06); }
+    .dock-mic svg { width: 30px; height: 30px; fill: currentColor; }
+    .dock-manual {
+      width: 100%; display: none; gap: 10px; height: 52px; align-items: center;
+    }
+    .dock-manual.open { display: flex; }
+    .dock-caption { font-size: 11.5px; color: var(--text3); margin-top: 8px; text-align: center; }
+
+    /* Modal / Dialog System */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0, 0, 0, 0.48);
+      display: none; align-items: center; justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 460px; max-height: 86vh;
+      background: var(--card); color: var(--text);
+      border-radius: 18px; overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--divider);
+    }
+    .modal-header {
+      padding: 16px 18px 10px; font-size: 16.5px; font-weight: 800; color: var(--text);
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .modal-body {
+      padding: 4px 18px 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1;
+    }
+    .modal-footer {
+      padding: 10px 18px 14px; display: flex; justify-content: flex-end; gap: 8px;
+      border-top: 1px solid var(--divider); flex-shrink: 0;
+    }
+    .modal-btn {
+      padding: 9px 16px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+      color: var(--text2); background: var(--muted);
+    }
+    .modal-btn.primary { background: var(--accent); color: var(--on-accent); }
+    .modal-btn.danger { background: var(--danger-soft); color: var(--danger); }
+
+    .field-input {
+      width: 100%; border: 1px solid var(--divider); outline: none;
+      background: var(--card); color: var(--text);
+      font-size: 13.5px; padding: 9px 11px; border-radius: 10px;
+    }
+    .field-input:focus { border-color: var(--accent); }
+    .field-input::placeholder { color: var(--text3); }
+
+    .radio-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 8px 4px; cursor: pointer; font-size: 13px; color: var(--text);
+    }
+    .radio-item input { margin-top: 2px; accent-color: var(--accent); width: 17px; height: 17px; flex-shrink: 0; }
+    .radio-desc { font-size: 11.5px; color: var(--text2); margin-top: 2px; }
+    .sec-title {
+      font-size: 12.5px; font-weight: 800; color: var(--accent-text);
+      margin: 14px 0 6px;
+    }
+    .sec-title:first-child { margin-top: 2px; }
+
+    .menu-item {
+      width: 100%; text-align: left; padding: 13px 10px;
+      font-size: 14px; font-weight: 600; color: var(--text);
+      border-bottom: 1px solid var(--divider);
+    }
+    .menu-item:last-child { border-bottom: none; }
+    .menu-item:active { background: var(--muted); border-radius: 8px; }
+
+    .turn-card {
+      background: var(--muted); border: 1px solid var(--divider);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    }
+    .pitch-canvas {
+      width: 100%; height: 140px; border-radius: 12px; display: block;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(76px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(14px);
+      background: rgba(24, 24, 27, 0.92); color: #FFFFFF;
+      padding: 10px 16px; border-radius: 22px; font-size: 12.5px; font-weight: 600;
+      max-width: 86vw; text-align: center; pointer-events: none;
+      opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 250;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .empty-box {
+      background: var(--card); border-radius: 14px; padding: 28px 18px;
+      text-align: center; box-shadow: var(--shadow-sm);
+    }
+    body.dark .empty-box { box-shadow: none; border: 1px solid var(--divider); }
+    .footer-credit { text-align: center; font-size: 11.5px; color: var(--text3); padding: 14px 0 4px; }
+    .pwa-tip {
+      background: var(--accent-soft); color: var(--accent-text);
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.4;
+      display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-root" id="appRoot">
+    <!-- SCREEN 1: HOME -->
+    <div class="screen active" id="screenHome">
+      <div class="topbar topbar-home">
+        <div class="topbar-title" id="homeHeaderTitle">Speaking Trainer</div>
+        <button class="icon-btn" id="btnHomeSearch" aria-label="검색"></button>
+        <button class="icon-btn" id="btnHomeSettings" aria-label="설정"></button>
+      </div>
+      <div class="search-wrap" id="homeSearchWrap">
+        <input class="search-input" id="homeSearchInput" type="search" placeholder="영어·한글 문장 또는 주제 검색" autocomplete="off" />
+      </div>
+      <div class="scroll-body" id="homeBody"></div>
+      <div class="bottom-divider"></div>
+      <div class="bottom-nav">
+        <button class="nav-tab active" id="navTab0" data-tab="0"></button>
+        <button class="nav-tab" id="navTab1" data-tab="1"></button>
+        <button class="nav-tab" id="navTab2" data-tab="2"></button>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: SUBCATEGORIES -->
+    <div class="screen" id="screenSubcats">
+      <div class="topbar">
+        <button class="icon-btn primary" id="btnSubcatBack" aria-label="뒤로"></button>
+        <div class="topbar-title sub" id="subcatTitle"></div>
+        <button class="icon-btn" id="btnSubcatSettings" aria-label="설정"></button>
+      </div>
+      <div class="scroll-body" id="subcatBody"></div>
+    </div>
+
+    <!-- SCREEN 3: FOCUS LIST -->
+    <div class="screen" id="screenFocus">
+      <div class="topbar">
+        <button class="icon-btn primary" id="btnFocusBack" aria-label="뒤로"></button>
+        <div class="topbar-title sub" id="focusTitle"></div>
+        <div class="topbar-count" id="focusCount"></div>
+        <button class="icon-btn" id="btnFocusSettings" aria-label="설정"></button>
+      </div>
+      <div class="scroll-body tight" id="focusBody"></div>
+    </div>
+
+    <!-- SCREEN 4: PRACTICE -->
+    <div class="screen" id="screenPractice">
+      <div class="topbar">
+        <button class="icon-btn primary" id="btnPracticeBack" aria-label="뒤로"></button>
+        <div class="topbar-stack">
+          <div class="topbar-title center" id="practiceTitle"></div>
+          <div class="topbar-sub" id="practiceProgressText">0 / 0</div>
+        </div>
+        <button class="icon-btn" id="btnPracticeMore" aria-label="연습 도구"></button>
+        <button class="icon-btn" id="btnPracticeSettings" aria-label="설정"></button>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="practiceProgressFill" style="width:0%"></div></div>
+      <div class="practice-scroll">
+        <div class="practice-stage">
+          <button class="mode-pill" id="practiceModePill"></button>
+          <div class="partner-bubble" id="partnerBubble" style="display:none">
+            <div class="row">
+              <div class="partner-meta flex-1" id="partnerMeta"></div>
+              <button class="icon-btn sm accent" id="btnPartnerPlay" aria-label="상대방 대사 듣기"></button>
+            </div>
+            <div class="partner-en" id="partnerEn"></div>
+            <div class="partner-kr" id="partnerKr"></div>
+          </div>
+          <div class="main-card">
+            <div class="row">
+              <span class="card-badge" id="cardBadge"></span>
+              <div class="flex-1"></div>
+              <button class="icon-btn sm" id="btnCardHideEn" aria-label="영어 숨기기"></button>
+              <button class="icon-btn sm" id="btnCardBookmark" aria-label="북마크"></button>
+            </div>
+            <div class="card-kr" id="cardKr"></div>
+            <div class="card-en" id="cardEn"></div>
+            <div class="card-tip" id="cardTip"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-sheet" id="resultSheet">
+        <div class="row">
+          <div class="result-head flex-1" id="resultHeader"></div>
+          <button class="icon-btn xs" id="btnResultClose" aria-label="닫기"></button>
+        </div>
+        <div class="result-body" id="resultBody"></div>
+      </div>
+
+      <div class="bottom-divider"></div>
+      <div class="practice-dock">
+        <div class="dock-row" id="dockPttRow">
+          <button class="icon-btn" id="btnDockPrev" aria-label="이전"></button>
+          <button class="dock-circle" id="btnDockSpeaker" aria-label="예시 발음 듣기"></button>
+          <button class="dock-mic" id="btnDockMic" aria-label="말하기"></button>
+          <button class="dock-circle" id="btnDockSpeed" aria-label="재생 속도">1.0x</button>
+          <button class="icon-btn" id="btnDockNext" aria-label="다음"></button>
+        </div>
+        <div class="dock-manual" id="dockManualRow">
+          <button class="btn-primary" style="flex:1.8;background:var(--success)" id="btnManualFinish">말하기 완료 · 채점</button>
+          <button class="btn-tonal" style="flex:0.7;height:48px;border-radius:14px" id="btnManualCancel">취소</button>
+        </div>
+        <div class="dock-caption" id="dockCaption">꾹 눌러서 말하기</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Modal Host -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-box" id="modalBox">
+      <div class="modal-header">
+        <span id="modalTitle"></span>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for Web/iOS CSV Import -->
+  <input type="file" id="webCsvFileInput" accept=".csv,text/csv,text/plain,*/*" style="display:none" />
+  <div class="toast" id="toastEl"></div>
+  <script>
+  (function () {
+    'use strict';
+
+    // ==================== ENVIRONMENT DETECTION (window.Android vs Web/iOS PWA) ====================
+    const IS_NATIVE = !!(window.Android && typeof window.Android.isNative === 'function');
+    const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    const ENV_ALL = '전체';
+    const ENV_CUSTOM = '사용자 지정';
+    const VOICE_FEMALE = 1;
+    const VOICE_MALE = 2;
+    const VOICE_CUSTOM_3 = 3;
+    const VOICE_CUSTOM_4 = 4;
+    const EXAMPLE_VOICE_AUTO = 0;
+
+    const STT_MODE_PTT = 0;
+    const STT_MODE_MANUAL = 1;
+    const STT_MODE_AUTO = 2;
+
+    const TAB_LEARN = 0;
+    const TAB_REVIEW = 1;
+    const TAB_MY_DATA = 2;
+
+    const MAX_CUSTOM_TOTAL_ROWS = 5000;
+    const MAX_WRONG_WORDS = 500;
+    const LS_PREFS = 'speaklab_prefs_v1';
+    const LS_CUSTOM = 'speaklab_custom_v1';
+    const LS_BOOKMARKS = 'speaklab_default_bm_v1';
+    const LS_PWA_TIP_DISMISSED = 'speaklab_pwa_tip_off_v1';
+
+    // ==================== INLINE SVG ICONS ====================
+    const SVG = {
+      home: '<svg viewBox="0 0 24 24"><path d="M12 3L4 9v12h5v-7h6v7h5V9z"/></svg>',
+      review: '<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>',
+      folder: '<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>',
+      search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
+      settings: '<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>',
+      back: '<svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>',
+      more: '<svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>',
+      prev: '<svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>',
+      next: '<svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>',
+      speaker: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
+      mic: '<svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21h2v-3.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>',
+      stop: '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>',
+      close: '<svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+      eye: '<svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>',
+      eyeOff: '<svg viewBox="0 0 24 24"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2z"/></svg>',
+      bmOut: '<svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z"/></svg>',
+      bmFill: '<svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>',
+      trash: '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
+      refresh: '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>',
+      download: '<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>',
+      flight: '<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>',
+      hotel: '<svg viewBox="0 0 24 24"><path d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z"/></svg>',
+      cafe: '<svg viewBox="0 0 24 24"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/></svg>',
+      transit: '<svg viewBox="0 0 24 24"><path d="M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-4-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z"/></svg>',
+      shop: '<svg viewBox="0 0 24 24"><path d="M18 6h-2c0-2.21-1.79-4-4-4S8 3.79 8 6H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6-2c1.1 0 2 .9 2 2h-4c0-1.1.9-2 2-2zm6 16H6V8h2v2c0 .55.45 1 1 1s1-.45 1-1V8h4v2c0 .55.45 1 1 1s1-.45 1-1V8h2v12z"/></svg>',
+      office: '<svg viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg>',
+      party: '<svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>',
+      school: '<svg viewBox="0 0 24 24"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>',
+      safety: '<svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>',
+      shield: '<svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>',
+      personal: '<svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'
+    };
+
+    const THEMES = [
+      {
+        id: 0, title: '웜 오프화이트 (기본)', description: '말해보카 스타일의 부드러운 아이보리 화면', isDark: false,
+        bg: '#FAF7F2', card: '#FFFFFF', muted: '#F1EBE1', nav: '#FFFFFF', divider: '#E8E0D4',
+        text: '#1C1917', text2: '#57534E', text3: '#A8A29E',
+        accent: '#C2651A', accentSoft: '#FEF3E7', accentText: '#9A4D10', onAccent: '#FFFFFF',
+        partnerBg: '#F3ECE1', success: '#15803D', successSoft: '#F0FDF4', warning: '#B45309',
+        danger: '#DC2626', dangerSoft: '#FEF2F2', wordG: '#15803D', wordY: '#B45309', wordR: '#DC2626'
+      },
+      {
+        id: 1, title: '클린 라이트', description: '스픽·토스 스타일의 깔끔한 라이트 화면', isDark: false,
+        bg: '#F5F7FA', card: '#FFFFFF', muted: '#ECEFF4', nav: '#FFFFFF', divider: '#E5E7EB',
+        text: '#111827', text2: '#4B5563', text3: '#9CA3AF',
+        accent: '#2563EB', accentSoft: '#EFF6FF', accentText: '#1D4ED8', onAccent: '#FFFFFF',
+        partnerBg: '#EAEFF7', success: '#059669', successSoft: '#ECFDF5', warning: '#D97706',
+        danger: '#DC2626', dangerSoft: '#FEF2F2', wordG: '#059669', wordY: '#B45309', wordR: '#DC2626'
+      },
+      {
+        id: 2, title: '퓨어 미니멀 다크', description: 'ChatGPT·ELSA 스타일의 눈이 편한 다크 화면', isDark: true,
+        bg: '#0E1015', card: '#171A22', muted: '#222632', nav: '#14171F', divider: '#262B38',
+        text: '#F9FAFB', text2: '#A1A9B8', text3: '#6B7280',
+        accent: '#3B82F6', accentSoft: '#1A263D', accentText: '#93C5FD', onAccent: '#FFFFFF',
+        partnerBg: '#1E222D', success: '#10B981', successSoft: '#102921', warning: '#F59E0B',
+        danger: '#F87171', dangerSoft: '#2D161A', wordG: '#34D399', wordY: '#FBBF24', wordR: '#F87171'
+      }
+    ];
+
+    function envIconSvg(env) {
+      const s = String(env || '').toLowerCase();
+      if (s.includes('개인연습') || s.includes('개인') || s.includes('스피킹연습')) return SVG.personal;
+      if (s.includes('기능안전') || s.includes('26262') || s.includes('fusa') || s.includes('안전')) return SVG.safety;
+      if (s.includes('사이버') || s.includes('보안') || s.includes('21434') || s.includes('cyber')) return SVG.shield;
+      if (s.includes('공항') || s.includes('비행')) return SVG.flight;
+      if (s.includes('호텔') || s.includes('숙박')) return SVG.hotel;
+      if (s.includes('식당') || s.includes('카페')) return SVG.cafe;
+      if (s.includes('교통') || s.includes('길찾기')) return SVG.transit;
+      if (s.includes('쇼핑') || s.includes('편의')) return SVG.shop;
+      if (s.includes('사무실') || s.includes('업무')) return SVG.office;
+      if (s.includes('집') || s.includes('일상')) return SVG.home;
+      if (s.includes('친구') || s.includes('모임')) return SVG.party;
+      if (s.includes('학교') || s.includes('학원')) return SVG.school;
+      return SVG.folder;
+    }
+
+    function envSubtitle(env) {
+      const map = {
+        '공항·비행': '체크인 · 보안 · 기내',
+        '호텔·숙박': '예약 · 어메니티 · 문의',
+        '식당·카페': '주문 · 추천 · 계산',
+        '교통·길찾기': '지하철 · 택시 · 렌터카',
+        '쇼핑·편의': '사이즈 · 교환 · 약국',
+        '사무실·업무': '회의 · 일정 · 협업',
+        '집·일상': '생활 · 배달 · 계획',
+        '친구집·모임': '초대 · 수다 · 약속',
+        '학교·학원': '수업 · 과제 · 스터디',
+        '기능안전': 'ISO 26262 · HARA · HIL · 심사',
+        '사이버보안': 'ISO/SAE 21434 · TARA · 침투테스트',
+        '개인연습': '날짜별 영어 말하기 연습 기록'
+      };
+      return map[env] || '맞춤 문장 연습';
+    }
+
+    // ==================== APP STATE ====================
+    let defaultItems = [];
+    let customItems = [];
+    let weakSet = new Set();
+    let wrongWords = [];
+
+    let prefs = {
+      appThemeIndex: 0,
+      isTikiTakaMode: true,
+      isRoleSwapped: false,
+      sttInputMode: STT_MODE_PTT,
+      tikiTakaPassThreshold: 70,
+      autoMicAfterPartner: false,
+      isLargeFont: false,
+      speechRate: 1.0,
+      partnerVoiceSlot: VOICE_FEMALE,
+      voice3Id: '',
+      voice3Label: '',
+      voice4Id: '',
+      voice4Label: '',
+      exampleVoiceMode: EXAMPLE_VOICE_AUTO,
+      hideEnglish: false,
+      todayDateStr: '',
+      todayPracticeCount: 0,
+      todayScoreSum: 0
+    };
+
+    let currentScreen = 'HOME';
+    let activeHomeTab = TAB_LEARN;
+    let browsingIsCustom = false;
+    let browsingEnv = ENV_ALL;
+    let selectedIsCustom = false;
+    let selectedEnv = ENV_ALL;
+    let selectedCategory = '전체';
+    let searchQuery = '';
+    let showHomeSearch = false;
+    let bookmarkOnly = false;
+    let weakOnly = false;
+    let currentIndex = 0;
+
+    // Runtime states
+    let isShadowing = false;
+    let isHandsFree = false;
+    let isPartnerSpeaking = false;
+    let dialogueFinishedFlag = false;
+    let revealTemp = false;
+    let resultCardVisible = false;
+    let isSttTransientBanner = false;
+    let isSttListening = false;
+    let isPttHolding = false;
+    let pttPressStartMs = 0;
+    let pendingPartnerSpeak = false;
+
+    // Wrong word loop & drill
+    let drillTargetWord = null;
+    let passedDrillWords = new Set();
+    let isWrongWordLooping = false;
+    let wrongWordLoopIndex = 0;
+    let lastWrongWordBannerMsg = '';
+    let activeWrongWordBannerUpdater = null;
+    let activeWrongWordsModalRefresh = null;
+
+    // Timers
+    let handsFreeTimer = null;
+    let tikiTakaAdvanceTimer = null;
+    let autoMicTimer = null;
+    let wrongWordLoopTimer = null;
+    let toastTimer = null;
+    let webTtsWatchdog = null;
+    let abCompareTimer = null;
+    let webTtsGen = 0;
+    let nativeSttHasSpeech = false;
+
+    // TTS voices state (unified across Android Native & Web SpeechSynthesis)
+    let ttsState = {
+      ready: false,
+      initializing: true,
+      hasEnglish: false,
+      usCount: 0,
+      totalCount: 0,
+      voices: []
+    };
+    let webVoiceMap = new Map();
+    let webFemaleVoice = null;
+    let webMaleVoice = null;
+    let webHasDistinctGender = false;
+    let activeVoiceModalRefresh = null;
+    let activeSettingsVoiceRefresh = null;
+    let activeModalId = null;
+
+    // Web STT state (non-Android)
+    let webRecognition = null;
+    let webSttTopChunks = [];
+    let webSttAllCandidates = [];
+    let webSttPartial = '';
+    let webSttFinishRequested = false;
+    let webSttStartMs = 0;
+    let webSttSegments = 0;
+    let webSttRestartTimer = null;
+    let webSttFallbackTimer = null;
+
+    // Pitch / Recording state
+    let isRecording = false;
+    let activePitchCanvas = null;
+    let activePitchSummary = null;
+    let activePitchRecBtn = null;
+    let lastPitchRef = [];
+    let lastPitchUser = [];
+    let webMediaRecorder = null;
+    let webMediaStream = null;
+    let webRecChunks = [];
+    let webRecBlob = null;
+    let webRecItemKey = null;
+    let webAudioEl = null;
+
+    // ==================== HELPERS ====================
+    const $ = (id) => document.getElementById(id);
+    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    function showToast(msg) {
+      if (IS_NATIVE && window.Android.showToast) {
+        window.Android.showToast(String(msg));
+        return;
+      }
+      const el = $('toastEl');
+      el.textContent = String(msg);
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function todayDateTag() {
+      const d = new Date();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${m}-${day}`;
+    }
+
+    function sanitizeTextField(raw, maxLen) {
+      return String(raw || '').replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069\u200E\u200F]/g, '').trim().slice(0, maxLen);
+    }
+
+    function itemKey(item) {
+      return `${item.env}|${item.category}|${item.en}`;
+    }
+
+    function pruneOrphanWeakKeys() {
+      if (!weakSet.size) return;
+      const valid = new Set();
+      defaultItems.forEach((it) => valid.add(itemKey(it)));
+      customItems.forEach((it) => valid.add(itemKey(it)));
+      let changed = false;
+      for (const k of Array.from(weakSet)) {
+        if (!valid.has(k)) { weakSet.delete(k); changed = true; }
+      }
+      if (changed) savePrefs();
+    }
+
+    function customSetHasDialogue(env, category = '전체') {
+      const pool = customItems.filter((it) => (env === ENV_ALL || it.env === env) && (category === '전체' || it.category === category));
+      return pool.some((it) => /^partner$/i.test(it.speaker)) && pool.some((it) => !/^partner$/i.test(it.speaker));
+    }
+
+    function supportsTikiTakaFor(isCustom, env, category, bmOnly, wkOnly, query) {
+      if (bmOnly || wkOnly || (query && query.trim())) return false;
+      return isCustom ? customSetHasDialogue(env, category) : true;
+    }
+
+    function isTikiTakaActiveContext() {
+      return prefs.isTikiTakaMode && supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery);
+    }
+
+    function isTikiTakaVisualActive() {
+      return isTikiTakaActiveContext() && !isShadowing && !isHandsFree;
+    }
+
+    function isAiPartnerTurn(item) {
+      const isCustomItem = selectedIsCustom || customItems.includes(item);
+      if (isCustomItem && !customSetHasDialogue(item.env, item.category)) return false;
+      const origPartner = /^partner$/i.test(item.speaker);
+      return (isTikiTakaActiveContext() && prefs.isRoleSwapped) ? !origPartner : origPartner;
+    }
+
+    function getActiveList() {
+      const unifiedFilter = !selectedIsCustom && selectedEnv === ENV_ALL && (bookmarkOnly || weakOnly || searchQuery.trim() !== '');
+      const baseList = unifiedFilter ? defaultItems.concat(customItems) : (selectedIsCustom ? customItems : defaultItems);
+      const q = searchQuery.trim().toLowerCase();
+      return baseList.filter((item) => {
+        const envOk = (selectedEnv === ENV_ALL) || (item.env === selectedEnv);
+        const catOk = (selectedCategory === '전체') || (item.category === selectedCategory);
+        const bmOk = !bookmarkOnly || !!item.bookmarked;
+        const wkOk = !weakOnly || weakSet.has(itemKey(item));
+        const qOk = !q || item.kr.toLowerCase().includes(q) || item.en.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) || item.env.toLowerCase().includes(q);
+        return envOk && catOk && bmOk && wkOk && qOk;
+      });
+    }
+
+    function getActivePracticeTargetItem() {
+      const list = getActiveList();
+      const item = list[currentIndex];
+      if (!item) return null;
+      if (isTikiTakaActiveContext() && isAiPartnerTurn(item)) {
+        const next = list[currentIndex + 1];
+        if (next && next.env === item.env && next.category === item.category && !isAiPartnerTurn(next)) return next;
+      }
+      return item;
+    }
+
+    // ==================== PERSISTENCE ====================
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(LS_PREFS);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          Object.assign(prefs, obj.prefs || {});
+          prefs.appThemeIndex = Math.max(0, Math.min(THEMES.length - 1, Number(prefs.appThemeIndex) || 0));
+          prefs.sttInputMode = Math.max(0, Math.min(2, Number(prefs.sttInputMode) || 0));
+          prefs.tikiTakaPassThreshold = [60, 70, 80].includes(Number(prefs.tikiTakaPassThreshold)) ? Number(prefs.tikiTakaPassThreshold) : 70;
+          prefs.speechRate = [0.8, 1.0, 1.2].includes(Number(prefs.speechRate)) ? Number(prefs.speechRate) : 1.0;
+          weakSet = new Set(Array.isArray(obj.weakSet) ? obj.weakSet : []);
+          wrongWords = Array.isArray(obj.wrongWords) ? obj.wrongWords.slice(0, MAX_WRONG_WORDS) : [];
+        }
+      } catch (_) {}
+      try {
+        const cRaw = localStorage.getItem(LS_CUSTOM);
+        if (cRaw) {
+          const arr = JSON.parse(cRaw);
+          if (Array.isArray(arr)) customItems = arr;
+        }
+      } catch (_) {}
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(LS_PREFS, JSON.stringify({
+          prefs,
+          weakSet: Array.from(weakSet),
+          wrongWords
+        }));
+      } catch (_) {}
+    }
+
+    function saveCustomItems() {
+      try { localStorage.setItem(LS_CUSTOM, JSON.stringify(customItems)); } catch (_) {}
+    }
+
+    function saveDefaultBookmarks() {
+      try {
+        const bmKeys = defaultItems.filter((it) => it.bookmarked).map((it) => itemKey(it));
+        localStorage.setItem(LS_BOOKMARKS, JSON.stringify(bmKeys));
+      } catch (_) {}
+    }
+
+    function applySavedDefaultBookmarks() {
+      try {
+        const raw = localStorage.getItem(LS_BOOKMARKS);
+        if (!raw) return;
+        const set = new Set(JSON.parse(raw));
+        defaultItems.forEach((it) => { if (set.has(itemKey(it))) it.bookmarked = true; });
+      } catch (_) {}
+    }
+
+    function updateDailyStatsData() {
+      const today = todayDateTag();
+      if (prefs.todayDateStr !== today) {
+        prefs.todayDateStr = today;
+        prefs.todayPracticeCount = 0;
+        prefs.todayScoreSum = 0;
+        savePrefs();
+      }
+      const avg = prefs.todayPracticeCount > 0 ? Math.floor(prefs.todayScoreSum / prefs.todayPracticeCount) : 0;
+      return { count: prefs.todayPracticeCount, avg };
+    }
+
+    // ==================== THEME APPLICATION ====================
+    function currentTheme() {
+      return THEMES[prefs.appThemeIndex] || THEMES[0];
+    }
+
+    function applyTheme() {
+      const t = currentTheme();
+      const s = document.documentElement.style;
+      s.setProperty('--bg', t.bg);
+      s.setProperty('--card', t.card);
+      s.setProperty('--muted', t.muted);
+      s.setProperty('--nav', t.nav);
+      s.setProperty('--divider', t.divider);
+      s.setProperty('--text', t.text);
+      s.setProperty('--text2', t.text2);
+      s.setProperty('--text3', t.text3);
+      s.setProperty('--accent', t.accent);
+      s.setProperty('--accent-soft', t.accentSoft);
+      s.setProperty('--accent-text', t.accentText);
+      s.setProperty('--on-accent', t.onAccent);
+      s.setProperty('--partner-bg', t.partnerBg);
+      s.setProperty('--success', t.success);
+      s.setProperty('--success-soft', t.successSoft);
+      s.setProperty('--warning', t.warning);
+      s.setProperty('--danger', t.danger);
+      s.setProperty('--danger-soft', t.dangerSoft);
+      s.setProperty('--word-g', t.wordG);
+      s.setProperty('--word-y', t.wordY);
+      s.setProperty('--word-r', t.wordR);
+      document.body.classList.toggle('dark', t.isDark);
+      const meta = $('metaThemeColor');
+      if (meta) meta.setAttribute('content', t.bg);
+      if (IS_NATIVE && window.Android.setSystemBarColors) {
+        const navColor = (currentScreen === 'HOME' || currentScreen === 'PRACTICE') ? t.nav : t.bg;
+        window.Android.setSystemBarColors(t.bg, navColor, t.isDark);
+      }
+    }
+
+    // ==================== CSV PARSER & EXPORTER ====================
+    function splitCsvRow(line) {
+      const res = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"' && inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = !inQ;
+        else if (ch === ',' && !inQ) { res.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function isHeaderRow(cols) {
+      const keys = new Set(['env','group','maincategory','main_category','subcategory','sub_category','category','speaker','kr','en','korean','english','prompt_kr','target_en','date','topic','tip','대분류','소분류','날짜','화자','한글','한국어','영어','카테고리','상황','환경','주제','팁','번호','no']);
+      const c0 = (cols[0] || '').toLowerCase().trim();
+      const c1 = (cols[1] || '').toLowerCase().trim();
+      const c2 = (cols[2] || '').toLowerCase().trim();
+      return keys.has(c0) || (keys.has(c1) && keys.has(c2));
+    }
+
+    function isSpeakerToken(raw) {
+      const v = String(raw || '').trim().toLowerCase();
+      return ['partner','상대','상대방','a','ai','oem','customer','assessor','coach','tutor','teacher','interviewer','reviewer','manager','client','lead','코치','강사','면접관','고객','심사원','평가자','me','나','본인','b','user','engineer','learner','student','엔지니어'].includes(v);
+    }
+
+    function normalizeSpeaker(raw) {
+      const v = String(raw || '').trim().toLowerCase();
+      return ['partner','상대','상대방','a','ai','oem','customer','assessor','coach','tutor','teacher','interviewer','reviewer','manager','client','lead','코치','강사','면접관','고객','심사원','평가자'].includes(v) ? 'Partner' : 'Me';
+    }
+
+    function looksLikeDateLabel(s) {
+      return /^20\d{2}[-./_]?\d{2}[-./_]?\d{2}(?:\b|[^\d]).*/.test(String(s || '').trim());
+    }
+
+    function dateSortKey(s) {
+      const m = String(s || '').trim().match(/^(20\d{2})[-./_]?(\d{2})[-./_]?(\d{2})(.*)$/);
+      return m ? `${m[1]}-${m[2]}-${m[3]}${m[4]}` : String(s || '').trim();
+    }
+
+    function looksLikeEnglishSentence(s) {
+      const latin = (String(s).match(/[A-Za-z]/g) || []).length;
+      const hangul = (String(s).match(/[\uAC00-\uD7A3]/g) || []).length;
+      return latin >= 3 && latin > hangul;
+    }
+
+    function splitGroupAndSub(rawGroup, rawSub, fallbackGroup, fallbackSub) {
+      const g = sanitizeTextField(rawGroup, 60);
+      const s = sanitizeTextField(rawSub, 80);
+      const safeSubFallback = fallbackSub || todayDateTag();
+      const isLegacy = !g || g === ENV_CUSTOM || g === ENV_ALL || g.includes('사용자 지정');
+      if (!isLegacy) {
+        if (looksLikeDateLabel(g) && (!s || s === '일반' || s === '전체')) return ['개인연습', dateSortKey(g)];
+        const finalSub = (!s || s === '일반' || s === '전체') ? safeSubFallback : (looksLikeDateLabel(s) ? dateSortKey(s) : s);
+        return [g, finalSub];
+      }
+      for (const sep of ['>', '·', '|']) {
+        if (s.includes(sep)) {
+          const idx = s.indexOf(sep);
+          const left = s.slice(0, idx).trim();
+          const right = s.slice(idx + 1).trim();
+          if (left && right) return [left, looksLikeDateLabel(right) ? dateSortKey(right) : right];
+        }
+      }
+      if (looksLikeDateLabel(s)) {
+        const tgt = (!fallbackGroup || fallbackGroup === ENV_CUSTOM || fallbackGroup === ENV_ALL || looksLikeDateLabel(fallbackGroup)) ? '개인연습' : fallbackGroup;
+        return [tgt, dateSortKey(s)];
+      }
+      if (looksLikeDateLabel(fallbackGroup) && (!s || s === '일반')) return ['개인연습', dateSortKey(fallbackGroup)];
+      const fg = (!fallbackGroup || fallbackGroup === ENV_ALL || fallbackGroup === ENV_CUSTOM) ? '개인연습' : fallbackGroup;
+      const fs = (!s || s === '일반' || s === '전체') ? safeSubFallback : s;
+      return [fg, fs];
+    }
+
+    function deriveGroupAndSubFromFileName(fileName) {
+      const clean = sanitizeTextField(fileName, 80);
+      const today = todayDateTag();
+      if (!clean) return ['개인연습', today];
+      if (looksLikeDateLabel(clean)) return ['개인연습', dateSortKey(clean)];
+      const m = clean.match(/(20\d{2})[-./_]?(\d{2})[-./_]?(\d{2})/);
+      if (m) {
+        const fd = `${m[1]}-${m[2]}-${m[3]}`;
+        const prefix = clean.slice(0, m.index).replace(/^[\s_\-·]+|[\s_\-·]+$/g, '');
+        const suffix = clean.slice(m.index + m[0].length).replace(/^[\s_\-·]+|[\s_\-·]+$/g, '');
+        return [prefix || '개인연습', suffix ? `${fd}_${suffix}` : fd];
+      }
+      return [clean, today];
+    }
+
+    function parseDefaultCsvText(text) {
+      const out = [];
+      let seen = false;
+      for (const raw of String(text || '').split(/\r?\n/)) {
+        const clean = raw.replace(/^\uFEFF/, '');
+        if (!clean.trim()) continue;
+        const cols = splitCsvRow(clean);
+        if (!seen) { seen = true; if (isHeaderRow(cols)) continue; }
+        if (cols.length >= 5) {
+          out.push({
+            env: cols[0] || '기타',
+            category: cols[1] || '일반',
+            speaker: cols[2] || 'Me',
+            kr: cols[3],
+            en: cols[4],
+            tip: cols[5] || '',
+            bookmarked: String(cols[6] || '').toLowerCase() === 'true'
+          });
+        }
+      }
+      return out;
+    }
+
+    function parseCustomCsvText(text, defGroup, defSub) {
+      const out = [];
+      const safeDefGrp = sanitizeTextField(defGroup, 60) || '개인연습';
+      const safeDefSub = sanitizeTextField(defSub, 80) || todayDateTag();
+      let seen = false;
+      for (const raw of String(text || '').split(/\r?\n/)) {
+        if (out.length >= 3000) break;
+        const clean = raw.replace(/^\uFEFF/, '').replace(/[“”]/g, '"');
+        if (!clean.trim()) continue;
+        const cols = clean.includes('\t') ? clean.split('\t').map((c) => c.trim().replace(/^"|"$/g, '')) : splitCsvRow(clean);
+        if (!seen) { seen = true; if (isHeaderRow(cols)) continue; }
+        let grp = safeDefGrp, sub = safeDefSub, spk = 'Me', kr = '', en = '', tip = '', bm = false;
+        if (cols.length >= 6) {
+          [grp, sub] = splitGroupAndSub(cols[0], cols[1], safeDefGrp, safeDefSub);
+          spk = isSpeakerToken(cols[2]) ? normalizeSpeaker(cols[2]) : 'Me';
+          kr = sanitizeTextField(cols[3], 500);
+          en = sanitizeTextField(cols[4], 500);
+          tip = sanitizeTextField(cols[5] || '', 500);
+          bm = String(cols[6] || '').toLowerCase() === 'true';
+        } else if (cols.length === 5) {
+          if (isSpeakerToken(cols[1])) {
+            [grp, sub] = splitGroupAndSub('', cols[0], safeDefGrp, safeDefSub);
+            spk = normalizeSpeaker(cols[1]); kr = sanitizeTextField(cols[2], 500); en = sanitizeTextField(cols[3], 500); tip = sanitizeTextField(cols[4], 500);
+          } else if (isSpeakerToken(cols[2])) {
+            [grp, sub] = splitGroupAndSub(cols[0], cols[1], safeDefGrp, safeDefSub);
+            spk = normalizeSpeaker(cols[2]); kr = sanitizeTextField(cols[3], 500); en = sanitizeTextField(cols[4], 500);
+          } else {
+            [grp, sub] = splitGroupAndSub(cols[0], cols[1], safeDefGrp, safeDefSub);
+            kr = sanitizeTextField(cols[2], 500); en = sanitizeTextField(cols[3], 500); tip = sanitizeTextField(cols[4], 500);
+          }
+        } else if (cols.length === 4) {
+          if (isSpeakerToken(cols[1])) {
+            [grp, sub] = splitGroupAndSub('', cols[0], safeDefGrp, safeDefSub);
+            spk = normalizeSpeaker(cols[1]); kr = sanitizeTextField(cols[2], 500); en = sanitizeTextField(cols[3], 500);
+          } else if (isSpeakerToken(cols[0])) {
+            spk = normalizeSpeaker(cols[0]); kr = sanitizeTextField(cols[1], 500); en = sanitizeTextField(cols[2], 500); tip = sanitizeTextField(cols[3], 500);
+          } else {
+            [grp, sub] = splitGroupAndSub('', cols[0], safeDefGrp, safeDefSub);
+            kr = sanitizeTextField(cols[1], 500); en = sanitizeTextField(cols[2], 500); tip = sanitizeTextField(cols[3], 500);
+          }
+        } else if (cols.length === 3) {
+          if (isSpeakerToken(cols[0])) {
+            spk = normalizeSpeaker(cols[0]); kr = sanitizeTextField(cols[1], 500); en = sanitizeTextField(cols[2], 500);
+          } else if (looksLikeEnglishSentence(cols[1]) && !looksLikeEnglishSentence(cols[2])) {
+            kr = sanitizeTextField(cols[0], 500); en = sanitizeTextField(cols[1], 500); tip = sanitizeTextField(cols[2], 500);
+          } else {
+            [grp, sub] = splitGroupAndSub('', cols[0], safeDefGrp, safeDefSub);
+            kr = sanitizeTextField(cols[1], 500); en = sanitizeTextField(cols[2], 500);
+          }
+        } else if (cols.length === 2) {
+          const swap = looksLikeEnglishSentence(cols[0]) && !looksLikeEnglishSentence(cols[1]);
+          kr = sanitizeTextField(swap ? cols[1] : cols[0], 500);
+          en = sanitizeTextField(swap ? cols[0] : cols[1], 500);
+        }
+        if (kr && en) out.push({ env: grp, category: sub, speaker: spk, kr, en, tip, bookmarked: bm });
+      }
+      return out;
+    }
+
+    function buildCsvText(items) {
+      const escCell = (raw) => {
+        const s = String(raw || '');
+        const safe = /^[=+\-@\t\r]/.test(s.trimStart()) ? "'" + s : s;
+        return safe.replace(/"/g, '""');
+      };
+      let out = 'Env,Category,Speaker,KR,EN,Tip,Bookmarked\n';
+      for (const it of items) {
+        out += `"${escCell(it.env)}","${escCell(it.category)}","${escCell(it.speaker)}","${escCell(it.kr)}","${escCell(it.en)}","${escCell(it.tip)}",${!!it.bookmarked}\n`;
+      }
+      return out;
+    }
+
+    function mergeCustomItems(parsed) {
+      if (!parsed || !parsed.length) return;
+      const existing = new Set(customItems.map((it) => `${it.env}|${it.category}|${it.speaker}|${it.en.toLowerCase().trim()}`));
+      let added = 0, skipped = 0, capped = 0;
+      for (const item of parsed) {
+        if (customItems.length >= MAX_CUSTOM_TOTAL_ROWS) { capped++; continue; }
+        const dk = `${item.env}|${item.category}|${item.speaker}|${item.en.toLowerCase().trim()}`;
+        if (existing.has(dk)) skipped++;
+        else { existing.add(dk); customItems.push(item); added++; }
+      }
+      saveCustomItems();
+      activeHomeTab = TAB_MY_DATA;
+      const groups = [...new Set(parsed.map((it) => it.env))];
+      const subCats = [...new Set(parsed.map((it) => `${it.env}|${it.category}`))];
+      if (groups.length === 1 && customItems.some((it) => it.env === groups[0])) {
+        browsingIsCustom = true;
+        browsingEnv = groups[0];
+        showScreen('SUBCATS');
+      } else {
+        showScreen('HOME');
+      }
+      const msg = capped > 0
+        ? `새 문장 ${added}개 추가됨 (최대 ${MAX_CUSTOM_TOTAL_ROWS}문장 제한)`
+        : (skipped > 0 ? `새 문장 ${added}개 추가됨 (중복 ${skipped}개 건너뜀)` : `${added}개 문장 등록 완료 (${groups.length}개 대분류 · ${subCats.length}개 소분류)`);
+      showToast(msg);
+    }
+
+    // ==================== PRONUNCIATION GRADING ENGINE ====================
+    function numberToWords(n) {
+      const ones = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+      const tens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+      if (n < 0) return '';
+      if (n < 20) return ones[n];
+      if (n < 100) return n % 10 === 0 ? tens[Math.floor(n / 10)] : `${tens[Math.floor(n / 10)]} ${ones[n % 10]}`;
+      return String(n);
+    }
+
+    function expandAndNormalize(s) {
+      let text = String(s || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').toLowerCase();
+      const contractions = {
+        "i'm":"i am","you're":"you are","we're":"we are","they're":"they are","he's":"he is","she's":"she is","it's":"it is",
+        "that's":"that is","there's":"there is","here's":"here is","what's":"what is","who's":"who is","where's":"where is",
+        "how's":"how is","let's":"let us","don't":"do not","doesn't":"does not","didn't":"did not","isn't":"is not","aren't":"are not",
+        "wasn't":"was not","weren't":"were not","can't":"can not","cannot":"can not","won't":"will not","wouldn't":"would not",
+        "couldn't":"could not","shouldn't":"should not","haven't":"have not","hasn't":"has not","i'll":"i will","we'll":"we will",
+        "you'll":"you will","they'll":"they will","he'll":"he will","she'll":"she will","it'll":"it will","that'll":"that will",
+        "i've":"i have","we've":"we have","you've":"you have","they've":"they have","could've":"could have","would've":"would have",
+        "should've":"should have","o'clock":"oclock"
+      };
+      for (const [k, v] of Object.entries(contractions)) text = text.replace(new RegExp(`\\b${k.replace(/'/g, "'")}\\b`, 'g'), v);
+      const ord = {'1st':'first','2nd':'second','3rd':'third','4th':'fourth','5th':'fifth','6th':'sixth','7th':'seventh','8th':'eighth','9th':'ninth','10th':'tenth','11th':'eleventh','12th':'twelfth'};
+      for (const [k, v] of Object.entries(ord)) text = text.replace(new RegExp(`\\b${k}\\b`, 'g'), v);
+      const tech = {'s/w':'software','h/w':'hardware','sw':'software','hw':'hardware','iso/sae':'iso sae','bus-off':'bus off','carry-on':'carry on','hil':'hill','hils':'hills'};
+      for (const [k, v] of Object.entries(tech)) text = text.replace(new RegExp(`\\b${k.replace('/', '\\/')}\\b`, 'g'), v);
+      text = text.replace(/(\d{1,2}):(\d{2})/g, (_, h, m) => {
+        const hv = numberToWords(parseInt(h, 10) || 0), mv = parseInt(m, 10) || 0;
+        return mv === 0 ? hv : `${hv} ${numberToWords(mv)}`;
+      });
+      text = text.replace(/\$(\d+)\.(\d{2})/g, (_, d, c) => `${numberToWords(parseInt(d, 10) || 0)} ${numberToWords(parseInt(c, 10) || 0)}`);
+      text = text.replace(/\b\d{1,2}\b/g, (m) => numberToWords(parseInt(m, 10) || 0));
+      return text.replace(/'/g, '').replace(/-/g, ' ').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function buildExpandedTokenSet(normalized) {
+      const raw = normalized.split(/\s+/).filter(Boolean);
+      const out = new Set(raw);
+      for (let i = 0; i < raw.length; i++) {
+        let acc = raw[i];
+        for (let len = 2; len <= 4 && i + len <= raw.length; len++) {
+          acc += raw[i + len - 1];
+          out.add(acc);
+        }
+      }
+      return out;
+    }
+
+    function levenshtein(a, b) {
+      const s1 = a.length <= b.length ? a : b, s2 = a.length <= b.length ? b : a;
+      let prev = Array.from({ length: s1.length + 1 }, (_, i) => i);
+      let curr = new Array(s1.length + 1);
+      for (let i = 1; i <= s2.length; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= s1.length; j++) {
+          const cost = s2[i - 1] === s1[j - 1] ? 0 : 1;
+          curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        }
+        const tmp = prev; prev = curr; curr = tmp;
+      }
+      return prev[s1.length];
+    }
+
+    function isPhoneticallyClose(targetWord, spokenSet) {
+      if (targetWord.length < 3 || targetWord.length > 40) return false;
+      const targetCons = targetWord.replace(/[aeiouy]/g, '');
+      for (const sw of spokenSet) {
+        if (sw.length > 40 || Math.abs(sw.length - targetWord.length) > 2) continue;
+        if (1 - levenshtein(targetWord, sw) / Math.max(targetWord.length, sw.length) >= 0.72) return true;
+        if (targetCons.length >= 2 && targetCons === sw.replace(/[aeiouy]/g, '')) return true;
+      }
+      return false;
+    }
+
+    function extractCleanWordForWrongList(rawToken) {
+      const cleaned = String(rawToken || '').replace(/’/g, "'").replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '');
+      if (cleaned.length < 2 || cleaned.length > 40) return '';
+      if ((cleaned.match(/[A-Za-z]/g) || []).length < 2) return '';
+      const uppers = (cleaned.match(/[A-Z]/g) || []).length;
+      const hasInnerUpper = /[A-Z]/.test(cleaned.slice(1));
+      return (uppers >= 2 || hasInnerUpper) ? cleaned : cleaned.toLowerCase();
+    }
+
+    function recordWrongWord(rawToken) {
+      const w = extractCleanWordForWrongList(rawToken);
+      if (!w) return;
+      wrongWords = wrongWords.filter((x) => x.toLowerCase() !== w.toLowerCase());
+      wrongWords.unshift(w);
+      if (wrongWords.length > MAX_WRONG_WORDS) wrongWords.length = MAX_WRONG_WORDS;
+    }
+
+    function removeWrongWord(word) {
+      wrongWords = wrongWords.filter((x) => x.toLowerCase() !== word.toLowerCase());
+      passedDrillWords.delete(word.toLowerCase());
+      savePrefs();
+      if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+      if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+    }
+
+    // ==================== UNIFIED TTS ENGINE (window.Android vs Web/iOS) ====================
+    function isCustomSlotInstalled(slot) {
+      const id = slot === VOICE_CUSTOM_3 ? prefs.voice3Id : (slot === VOICE_CUSTOM_4 ? prefs.voice4Id : '');
+      if (slot !== VOICE_CUSTOM_3 && slot !== VOICE_CUSTOM_4) return true;
+      return !!id && ttsState.voices.some((v) => v.id === id);
+    }
+
+    function effectivePartnerVoiceSlot() {
+      if (prefs.partnerVoiceSlot === VOICE_CUSTOM_3) return isCustomSlotInstalled(VOICE_CUSTOM_3) ? VOICE_CUSTOM_3 : VOICE_FEMALE;
+      if (prefs.partnerVoiceSlot === VOICE_CUSTOM_4) return isCustomSlotInstalled(VOICE_CUSTOM_4) ? VOICE_CUSTOM_4 : VOICE_FEMALE;
+      return prefs.partnerVoiceSlot === VOICE_MALE ? VOICE_MALE : VOICE_FEMALE;
+    }
+
+    function voiceSlotDisplayLabel(slot) {
+      if (slot === VOICE_MALE) return '미국 남성';
+      if (slot === VOICE_CUSTOM_3) return isCustomSlotInstalled(VOICE_CUSTOM_3) ? `음성 3 · ${prefs.voice3Label || '추가'}` : '미국 여성';
+      if (slot === VOICE_CUSTOM_4) return isCustomSlotInstalled(VOICE_CUSTOM_4) ? `음성 4 · ${prefs.voice4Label || '추가'}` : '미국 여성';
+      return '미국 여성';
+    }
+
+    function isEffectivePartnerFemale() {
+      const s = effectivePartnerVoiceSlot();
+      if (s === VOICE_FEMALE) return true;
+      if (s === VOICE_MALE) return false;
+      const id = s === VOICE_CUSTOM_3 ? prefs.voice3Id : prefs.voice4Id;
+      const found = ttsState.voices.find((v) => v.id === id);
+      return found ? found.gender !== '남성' : true;
+    }
+
+    function effectiveExampleVoiceSlot() {
+      const m = prefs.exampleVoiceMode;
+      if (m === VOICE_FEMALE || m === VOICE_MALE) return m;
+      if (m === VOICE_CUSTOM_3) return isCustomSlotInstalled(VOICE_CUSTOM_3) ? VOICE_CUSTOM_3 : (isEffectivePartnerFemale() ? VOICE_MALE : VOICE_FEMALE);
+      if (m === VOICE_CUSTOM_4) return isCustomSlotInstalled(VOICE_CUSTOM_4) ? VOICE_CUSTOM_4 : (isEffectivePartnerFemale() ? VOICE_MALE : VOICE_FEMALE);
+      return isEffectivePartnerFemale() ? VOICE_MALE : VOICE_FEMALE;
+    }
+
+    function detectWebVoiceGender(v) {
+      const s = `${v.name || ''} ${v.voiceURI || ''}`.toLowerCase();
+      if (/(samantha|ava|allison|nicky|karen|victoria|moira|tessa|serena|martha|kathy|susan|jenny|aria|zira|female|woman|\bf\b)/.test(s)) return '여성';
+      if (/(alex|aaron|daniel|fred|arthur|oliver|gordon|rishi|albert|ralph|david|mark|guy|male|man|\bm\b)/.test(s)) return '남성';
+      return '기본';
+    }
+
+    function countryLabelFromTag(tag) {
+      const p = String(tag || '').toUpperCase().replace('_', '-').split('-');
+      const c = p[1] || '';
+      const map = { US:'미국', GB:'영국', UK:'영국', AU:'호주', CA:'캐나다', IN:'인도', IE:'아일랜드', NZ:'뉴질랜드', ZA:'남아공' };
+      return map[c] || '영어';
+    }
+
+    function initWebTtsVoices() {
+      if (IS_NATIVE || !('speechSynthesis' in window)) {
+        if (!IS_NATIVE) {
+          ttsState = { ready: false, initializing: false, hasEnglish: false, usCount: 0, totalCount: 0, voices: [] };
+        }
+        return;
+      }
+      const load = () => {
+        const all = window.speechSynthesis.getVoices() || [];
+        const en = all.filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
+        const rankCtry = (tag) => {
+          const c = (String(tag || '').toUpperCase().replace('_', '-').split('-')[1] || '');
+          return ({ US: 0, GB: 1, UK: 1, AU: 2, CA: 3, IN: 4, IE: 5 }[c] ?? 9);
+        };
+        en.sort((a, b) => rankCtry(a.lang) - rankCtry(b.lang) || (a.localService === b.localService ? 0 : (a.localService ? -1 : 1)) || (a.name || '').localeCompare(b.name || ''));
+        webVoiceMap.clear();
+        const opts = en.map((v) => {
+          const id = v.voiceURI || v.name;
+          const gender = detectWebVoiceGender(v);
+          const normTag = (v.lang || 'en-US').replace('_', '-');
+          webVoiceMap.set(id, v);
+          return { id, label: `${countryLabelFromTag(normTag)} · ${v.name}`, localeTag: normTag, gender };
+        });
+        const usList = en.filter((v) => /^en[-_]us/i.test(v.lang || ''));
+        const pool = usList.length ? usList : en;
+        const fMatch = pool.find((v) => detectWebVoiceGender(v) === '여성');
+        const mMatch = pool.find((v) => v !== fMatch && detectWebVoiceGender(v) === '남성');
+        if (fMatch && mMatch) {
+          webFemaleVoice = fMatch; webMaleVoice = mMatch; webHasDistinctGender = true;
+        } else if (pool.length >= 2) {
+          webFemaleVoice = fMatch || pool[0];
+          webMaleVoice = mMatch || pool.find((v) => v !== webFemaleVoice) || pool[1];
+          webHasDistinctGender = false;
+        } else {
+          webFemaleVoice = pool[0] || null; webMaleVoice = pool[0] || null; webHasDistinctGender = false;
+        }
+        ttsState = {
+          ready: true,
+          initializing: false,
+          hasEnglish: true, // Web speechSynthesis can always attempt en-US even before getVoices populates
+          usCount: usList.length,
+          totalCount: opts.length,
+          voices: opts
+        };
+        if (prefs.voice3Id) { const f = opts.find((o) => o.id === prefs.voice3Id); if (f) prefs.voice3Label = f.label; }
+        if (prefs.voice4Id) { const f = opts.find((o) => o.id === prefs.voice4Id); if (f) prefs.voice4Label = f.label; }
+        if (activeVoiceModalRefresh) activeVoiceModalRefresh();
+        if (activeSettingsVoiceRefresh) activeSettingsVoiceRefresh();
+      };
+      load();
+      window.speechSynthesis.onvoiceschanged = load;
+    }
+
+    function ensureEnglishTtsReadyOrPrompt() {
+      if (!IS_NATIVE) return true;
+      if (ttsState.hasEnglish) return true;
+      if (ttsState.initializing) {
+        showToast('음성 엔진 준비 중입니다. 잠시 후 다시 눌러 주세요.');
+        return false;
+      }
+      showMissingEnglishTtsModal();
+      return false;
+    }
+
+    function ttsSpeak(text, slot, rate, utteranceId) {
+      if (!text) return false;
+      if (IS_NATIVE) {
+        if (!ensureEnglishTtsReadyOrPrompt()) return false;
+        return !!window.Android.speak(text, slot, prefs.voice3Id || '', prefs.voice4Id || '', rate, utteranceId);
+      }
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저에서는 음성 합성을 지원하지 않습니다.');
+        return false;
+      }
+      const myGen = ++webTtsGen;
+      clearTimeout(webTtsWatchdog);
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.lang = 'en-US';
+      utt.rate = rate;
+      let targetVoice = null;
+      if (slot === VOICE_CUSTOM_3 && prefs.voice3Id && webVoiceMap.has(prefs.voice3Id)) targetVoice = webVoiceMap.get(prefs.voice3Id);
+      else if (slot === VOICE_CUSTOM_4 && prefs.voice4Id && webVoiceMap.has(prefs.voice4Id)) targetVoice = webVoiceMap.get(prefs.voice4Id);
+      else targetVoice = (slot === VOICE_MALE) ? webMaleVoice : webFemaleVoice;
+      if (targetVoice) utt.voice = targetVoice;
+      utt.pitch = (slot === VOICE_CUSTOM_3 || slot === VOICE_CUSTOM_4)
+        ? 1.0
+        : (webHasDistinctGender ? (slot === VOICE_MALE ? 0.96 : 1.02) : (slot === VOICE_MALE ? 0.85 : 1.12));
+
+      let finished = false;
+      const doneOnce = (isErr) => {
+        if (finished || myGen !== webTtsGen) return;
+        finished = true;
+        clearTimeout(webTtsWatchdog);
+        if (isErr) handleTtsUtteranceError(utteranceId);
+        else handleTtsUtteranceDone(utteranceId);
+      };
+      utt.onend = () => doneOnce(false);
+      utt.onerror = () => doneOnce(true);
+
+      // Watchdog for iOS Safari speechSynthesis onend drop bug
+      const estMs = Math.max(4500, Math.min(20000, (text.length / Math.max(0.6, rate)) * 125 + 3200));
+      webTtsWatchdog = setTimeout(() => doneOnce(false), estMs);
+      try {
+        window.speechSynthesis.speak(utt);
+        return true;
+      } catch (_) {
+        clearTimeout(webTtsWatchdog);
+        return false;
+      }
+    }
+
+    function ttsStop() {
+      webTtsGen++;
+      clearTimeout(webTtsWatchdog);
+      if (IS_NATIVE) {
+        try { window.Android.stopTts(); } catch (_) {}
+      } else if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+    }
+
+    function previewVoiceOption(opt) {
+      if (IS_NATIVE) {
+        if (!ensureEnglishTtsReadyOrPrompt()) return;
+        stopAllAudio(false);
+        window.Android.previewVoiceById(opt.id, prefs.speechRate);
+      } else {
+        stopAllAudio(false);
+        if (!('speechSynthesis' in window)) return;
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+        const u = new SpeechSynthesisUtterance('Hello, nice to meet you. How can I help you today?');
+        u.lang = opt.localeTag || 'en-US';
+        u.rate = prefs.speechRate;
+        const v = webVoiceMap.get(opt.id);
+        if (v) u.voice = v;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function speakSingleWordAt1x(rawToken, usePartnerVoice) {
+      const clean = String(rawToken || '').replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '');
+      if (!clean) return;
+      stopAllAudio(false);
+      const slot = usePartnerVoice ? effectivePartnerVoiceSlot() : effectiveExampleVoiceSlot();
+      if (ttsSpeak(clean, slot, 1.0, 'SINGLE_WORD_1X')) {
+        showToast(`"${clean}" (1.0x)`);
+      }
+    }
+
+    // ==================== UNIFIED AUDIO STOP ====================
+    function stopAutoLoops() {
+      const wasRunning = isShadowing || isHandsFree;
+      isShadowing = false;
+      isHandsFree = false;
+      clearTimeout(handsFreeTimer); handsFreeTimer = null;
+      ttsStop();
+      if (wasRunning && currentScreen === 'PRACTICE') renderPractice();
+    }
+
+    function stopWrongWordLoop() {
+      isWrongWordLooping = false;
+      clearTimeout(wrongWordLoopTimer); wrongWordLoopTimer = null;
+      ttsStop();
+    }
+
+    function stopPlayback() {
+      clearTimeout(tikiTakaAdvanceTimer); tikiTakaAdvanceTimer = null;
+      clearTimeout(autoMicTimer); autoMicTimer = null;
+      clearTimeout(abCompareTimer); abCompareTimer = null;
+      stopWrongWordLoop();
+      isPartnerSpeaking = false;
+      if (webAudioEl) { try { webAudioEl.pause(); } catch (_) {} webAudioEl = null; }
+      ttsStop();
+    }
+
+    function cancelStt() {
+      clearTimeout(webSttRestartTimer); webSttRestartTimer = null;
+      clearTimeout(webSttFallbackTimer); webSttFallbackTimer = null;
+      isPttHolding = false;
+      drillTargetWord = null;
+      webSttFinishRequested = false;
+      webSttTopChunks = []; webSttAllCandidates = []; webSttPartial = '';
+      if (IS_NATIVE) {
+        try { window.Android.cancelStt(); } catch (_) {}
+      } else if (webRecognition) {
+        try { webRecognition.abort(); } catch (_) {}
+        webRecognition = null;
+      }
+      if (isSttListening) {
+        isSttListening = false;
+        updatePracticeDockMicUi();
+      }
+      if (isSttTransientBanner) {
+        isSttTransientBanner = false;
+        resultCardVisible = false;
+        $('resultSheet').classList.remove('open');
+      }
+    }
+
+    function stopAllAudio(keepRecording) {
+      stopAutoLoops();
+      stopPlayback();
+      cancelStt();
+      if (!keepRecording && isRecording) stopRecordingSilently();
+      if (IS_NATIVE && !keepRecording) {
+        try { window.Android.stopAllAudio(); } catch (_) {}
+      }
+    }
+
+    // ==================== TTS UTTERANCE FLOW (SHADOWING / HANDSFREE / TIKITAKA / WRONG WORDS) ====================
+    function speakCurrentItem(utteranceId) {
+      if (dialogueFinishedFlag && utteranceId === 'SINGLE_ITEM') {
+        showToast('이 상황 대화가 완료되었습니다.');
+        return false;
+      }
+      const useDirect = ['TIKITAKA_PARTNER', 'SHADOW_ITEM', 'HANDSFREE_ITEM'].includes(utteranceId);
+      const list = getActiveList();
+      const item = useDirect ? list[currentIndex] : getActivePracticeTargetItem();
+      if (!item) return false;
+      const slot = isAiPartnerTurn(item) ? effectivePartnerVoiceSlot() : effectiveExampleVoiceSlot();
+      const ok = ttsSpeak(item.en, slot, prefs.speechRate, utteranceId);
+      if (!ok) {
+        isPartnerSpeaking = false; isShadowing = false; isHandsFree = false;
+        if (currentScreen === 'PRACTICE') renderPractice();
+      }
+      return ok;
+    }
+
+    function handleTtsUtteranceDone(utteranceId) {
+      if (utteranceId === 'SHADOW_ITEM') {
+        if (!isShadowing) return;
+        const list = getActiveList();
+        if (list.length) {
+          currentIndex = (currentIndex + 1) % list.length;
+          resetFeedbackPanels(); renderPractice(); speakCurrentItem('SHADOW_ITEM');
+        }
+      } else if (utteranceId === 'HANDSFREE_ITEM') {
+        if (!isHandsFree) return;
+        const item = getActiveList()[currentIndex];
+        const words = (item?.en || '').split(/\s+/).filter(Boolean).length || 6;
+        const pauseMs = Math.max(2200, Math.min(6500, words * 430 + 1400));
+        $('dockCaption').textContent = '따라 말해 보세요...';
+        handsFreeTimer = setTimeout(() => {
+          if (!isHandsFree || currentScreen !== 'PRACTICE') return;
+          const list = getActiveList();
+          if (list.length) {
+            currentIndex = (currentIndex + 1) % list.length;
+            resetFeedbackPanels(); renderPractice(); speakCurrentItem('HANDSFREE_ITEM');
+          }
+        }, pauseMs);
+      } else if (utteranceId === 'WRONG_WORD_LOOP') {
+        if (!isWrongWordLooping) return;
+        wrongWordLoopIndex++;
+        wrongWordLoopTimer = setTimeout(() => speakNextWrongWordInLoop(), 1100);
+      } else if (utteranceId === 'TIKITAKA_PARTNER') {
+        isPartnerSpeaking = false;
+        if (isTikiTakaActiveContext()) {
+          const list = getActiveList();
+          const cur = list[currentIndex], next = list[currentIndex + 1];
+          if (cur && next && next.env === cur.env && next.category === cur.category) {
+            currentIndex += 1; revealTemp = false; renderPractice();
+            if (isAiPartnerTurn(next)) {
+              startCurrentTikiTakaTurnIfPartner();
+            } else if (prefs.autoMicAfterPartner && prefs.sttInputMode !== STT_MODE_PTT) {
+              autoMicTimer = setTimeout(() => {
+                if (currentScreen === 'PRACTICE' && isTikiTakaActiveContext() && !isSttListening && !isRecording) startSttSession(false);
+              }, 450);
+            }
+          } else {
+            dialogueFinishedFlag = true; renderPractice();
+          }
+        } else {
+          renderPractice();
+        }
+      } else if (utteranceId === 'AB_COMPARE_WEB') {
+        clearTimeout(abCompareTimer);
+        abCompareTimer = setTimeout(() => {
+          abCompareTimer = null;
+          if (activeModalId === 'PITCH') playMyRecording();
+        }, 350);
+      }
+    }
+
+    function handleTtsUtteranceError(utteranceId) {
+      if (utteranceId === 'TIKITAKA_PARTNER') {
+        isPartnerSpeaking = false; renderPractice();
+      } else if (utteranceId === 'SHADOW_ITEM' || utteranceId === 'HANDSFREE_ITEM') {
+        stopAutoLoops(); showToast('음성 재생 오류로 자동 반복을 중지했습니다.');
+      } else if (utteranceId === 'WRONG_WORD_LOOP') {
+        stopWrongWordLoop();
+        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+      }
+    }
+
+    // ==================== UNIFIED STT (window.Android vs Web/iOS SpeechRecognition) ====================
+    function showResultSheet(header, bodyHtml, headerColor, isTransient = false) {
+      resultCardVisible = true;
+      isSttTransientBanner = isTransient;
+      const rh = $('resultHeader');
+      rh.textContent = header;
+      rh.style.color = headerColor || 'var(--text)';
+      $('resultBody').innerHTML = bodyHtml;
+      $('resultSheet').classList.add('open');
+    }
+
+    function updateLiveListeningBanner(preview) {
+      const title = prefs.sttInputMode === STT_MODE_PTT ? '듣는 중 · 손을 떼면 채점' : '듣는 중';
+      const body = preview ? `"${escHtml(preview)}"` : '영어로 말씀해 주세요...';
+      showResultSheet(title, body, 'var(--success)', true);
+    }
+
+    function startSttSession(fromPtt) {
+      const list = getActiveList();
+      if (!list.length) { isPttHolding = false; return; }
+      if (isTikiTakaActiveContext() && dialogueFinishedFlag) { isPttHolding = false; return; }
+      const cur = list[currentIndex];
+      if (isTikiTakaActiveContext() && cur && isAiPartnerTurn(cur)) {
+        const next = list[currentIndex + 1];
+        if (next && next.env === cur.env && next.category === cur.category && !isAiPartnerTurn(next)) {
+          currentIndex += 1;
+        } else {
+          isPttHolding = false;
+          showToast('상대방 마무리 대사입니다. 스피커를 눌러 들어보세요.');
+          return;
+        }
+      }
+
+      stopAllAudio(false);
+      drillTargetWord = null;
+      isPttHolding = fromPtt;
+      renderPractice();
+
+      if (IS_NATIVE) {
+        nativeSttHasSpeech = false;
+        isSttListening = true;
+        updatePracticeDockMicUi();
+        updateLiveListeningBanner('');
+        window.Android.startStt(prefs.sttInputMode, false);
+      } else {
+        startWebStt(false);
+      }
+    }
+
+    function startSingleWordDrillStt(word) {
+      stopAllAudio(false);
+      drillTargetWord = word;
+      setWrongWordBanner(`"${word}" 발음해 보세요...`);
+      if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+      if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+      if (IS_NATIVE) {
+        isSttListening = true;
+        window.Android.startStt(STT_MODE_AUTO, true);
+      } else {
+        startWebStt(true);
+      }
+    }
+
+    function startWebStt(isDrill) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        isPttHolding = false; isSttListening = false;
+        if (isDrill) {
+          drillTargetWord = null;
+          setWrongWordBanner('이 브라우저는 음성인식을 지원하지 않습니다. Safari 또는 Chrome 최신 버전을 사용해 주세요.');
+          if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+          if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        } else {
+          updatePracticeDockMicUi();
+          showResultSheet('음성인식 미지원', '현재 브라우저에서 Web Speech API를 지원하지 않습니다. (연습 도구 → 녹음·억양 분석으로 연습할 수 있습니다.)', 'var(--warning)');
+        }
+        return;
+      }
+      webSttTopChunks = []; webSttAllCandidates = []; webSttPartial = '';
+      webSttFinishRequested = false; webSttStartMs = Date.now(); webSttSegments = 0;
+      isSttListening = true;
+      if (!isDrill) { updatePracticeDockMicUi(); updateLiveListeningBanner(''); }
+      launchWebSttSegment(isDrill);
+    }
+
+    function isWebContinuous(isDrill) {
+      return !isDrill && ((prefs.sttInputMode === STT_MODE_PTT && isPttHolding) || prefs.sttInputMode === STT_MODE_MANUAL);
+    }
+
+    function launchWebSttSegment(isDrill) {
+      if (!isSttListening) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      webSttSegments++;
+      if (webRecognition) { try { webRecognition.abort(); } catch (_) {} webRecognition = null; }
+      // Fresh instance per turn avoids iOS Safari WebKit hang after speechSynthesis
+      const rec = new SR();
+      rec.lang = 'en-US';
+      rec.interimResults = true;
+      rec.maxAlternatives = 5;
+      rec.continuous = false;
+      webRecognition = rec;
+
+      rec.onresult = (ev) => {
+        if (!isSttListening || webRecognition !== rec) return;
+        let interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) {
+            const cands = [];
+            for (let k = 0; k < r.length; k++) {
+              const txt = (r[k].transcript || '').trim();
+              if (txt) cands.push(txt);
+            }
+            if (cands.length) {
+              webSttTopChunks.push(cands[0]);
+              webSttAllCandidates.push(...cands);
+            }
+            webSttPartial = '';
+          } else {
+            interim += (r[0]?.transcript || '');
+          }
+        }
+        if (interim.trim()) {
+          webSttPartial = interim.trim();
+          const preview = [...webSttTopChunks, webSttPartial].filter(Boolean).join(' ');
+          if (isDrill) setWrongWordBanner(`듣는 중: "${preview}"`);
+          else updateLiveListeningBanner(preview);
+        }
+      };
+
+      rec.onerror = (ev) => {
+        if (!isSttListening || webRecognition !== rec) return;
+        const err = ev.error || 'unknown';
+        if ((err === 'no-speech' || err === 'aborted') && isWebContinuous(isDrill) && !webSttFinishRequested && webSttSegments < 8 && (Date.now() - webSttStartMs) < 45000) {
+          webSttRestartTimer = setTimeout(() => launchWebSttSegment(isDrill), 220);
+          return;
+        }
+        if (webSttTopChunks.length || webSttPartial) {
+          finalizeWebStt(isDrill);
+          return;
+        }
+        isSttListening = false; isPttHolding = false; webSttFinishRequested = false; webRecognition = null;
+        const msgMap = {
+          'not-allowed': '마이크 권한이 차단되었습니다. 브라우저/기기 설정에서 마이크를 허용해 주세요.',
+          'no-speech': '음성이 인식되지 않았습니다. 다시 말씀해 보세요.',
+          'network': '네트워크 오류로 음성인식에 실패했습니다.',
+          'audio-capture': '마이크를 찾을 수 없습니다.'
+        };
+        const msg = msgMap[err] || `음성인식 오류 (${err})`;
+        if (isDrill) {
+          const w = drillTargetWord || '';
+          drillTargetWord = null;
+          setWrongWordBanner(`"${w}" ${msg}`);
+          if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+          if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        } else {
+          updatePracticeDockMicUi();
+          showResultSheet('인식 실패', escHtml(msg), 'var(--danger)');
+        }
+      };
+
+      rec.onend = () => {
+        if (!isSttListening || webRecognition !== rec) return;
+        if (isWebContinuous(isDrill) && !webSttFinishRequested && webSttSegments < 8 && (Date.now() - webSttStartMs) < 45000) {
+          webSttRestartTimer = setTimeout(() => launchWebSttSegment(isDrill), 180);
+        } else {
+          finalizeWebStt(isDrill);
+        }
+      };
+
+      try {
+        rec.start();
+      } catch (_) {
+        finalizeWebStt(isDrill);
+      }
+    }
+
+    function requestSttFinishAndGrade() {
+      if (!isSttListening) return;
+      isPttHolding = false;
+      showResultSheet('채점 중', '발음을 분석하고 있습니다...', 'var(--accent-text)', true);
+      updatePracticeDockMicUi();
+      if (IS_NATIVE) {
+        window.Android.stopStt();
+      } else {
+        webSttFinishRequested = true;
+        clearTimeout(webSttRestartTimer);
+        if (webRecognition) { try { webRecognition.stop(); } catch (_) {} }
+        clearTimeout(webSttFallbackTimer);
+        webSttFallbackTimer = setTimeout(() => { if (isSttListening) finalizeWebStt(false); }, 1000);
+      }
+    }
+
+    function finalizeWebStt(isDrill) {
+      clearTimeout(webSttRestartTimer); webSttRestartTimer = null;
+      clearTimeout(webSttFallbackTimer); webSttFallbackTimer = null;
+      if (webSttPartial) {
+        webSttTopChunks.push(webSttPartial);
+        webSttAllCandidates.push(webSttPartial);
+        webSttPartial = '';
+      }
+      const top = webSttTopChunks.join(' ').trim();
+      const cands = [];
+      if (top) cands.push(top);
+      cands.push(...webSttAllCandidates);
+      webSttTopChunks = []; webSttAllCandidates = [];
+      webSttFinishRequested = false; isPttHolding = false; isSttListening = false;
+      if (webRecognition) { try { webRecognition.abort(); } catch (_) {} webRecognition = null; }
+      if (!isDrill) updatePracticeDockMicUi();
+      handleSttFinalResult(cands, isDrill);
+    }
+
+    function handlePttDown(ev) {
+      if (prefs.sttInputMode !== STT_MODE_PTT) return;
+      ev.preventDefault();
+      if (isPttHolding) return;
+      try { if (ev.currentTarget && ev.pointerId != null) ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) {}
+      pttPressStartMs = Date.now();
+      isPttHolding = true;
+      startSttSession(true);
+    }
+
+    function handlePttUp() {
+      if (prefs.sttInputMode !== STT_MODE_PTT || !isPttHolding) return;
+      isPttHolding = false;
+      if (!isSttListening) { updatePracticeDockMicUi(); return; }
+      const held = Date.now() - pttPressStartMs;
+      const hasAnySpeech = IS_NATIVE ? nativeSttHasSpeech : !!(webSttTopChunks.length || webSttPartial);
+      if (held < 350 && !hasAnySpeech) {
+        cancelStt();
+        showResultSheet('안내', '마이크 버튼을 꾹 누른 채로 말씀하고, 다 말하면 손을 떼세요.', 'var(--accent-text)');
+        return;
+      }
+      requestSttFinishAndGrade();
+    }
+
+    function handleSttFinalResult(candidates, isDrill) {
+      if (isDrill || drillTargetWord) {
+        const target = drillTargetWord;
+        drillTargetWord = null;
+        if (!target) return;
+        const targetParts = expandAndNormalize(target).split(/\s+/).filter(Boolean);
+        const spokenSet = new Set();
+        (candidates || []).forEach((c) => buildExpandedTokenSet(expandAndNormalize(c)).forEach((t) => spokenSet.add(t)));
+        const matched = targetParts.length > 0 && (
+          targetParts.every((p) => spokenSet.has(p)) ||
+          targetParts.every((p) => spokenSet.has(p) || isPhoneticallyClose(p, spokenSet))
+        );
+        const heard = (candidates && candidates[0]) || '';
+        if (matched) {
+          passedDrillWords.add(target.toLowerCase());
+          setWrongWordBanner(`"${target}" 통과 (인식: "${heard}") · 우측 X 버튼으로 바로 삭제할 수 있습니다.`);
+        } else {
+          setWrongWordBanner(`"${target}" 다시 도전해 보세요 (인식: "${heard || '인식 없음'}")`);
+        }
+        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        return;
+      }
+
+      if (!candidates || !candidates.length) {
+        showResultSheet('음성 없음', '인식된 음성이 없습니다. 다시 말씀해 보세요.', 'var(--warning)');
+        return;
+      }
+      evaluatePronunciation(candidates);
+    }
+
+    function evaluatePronunciation(candidates) {
+      const item = getActivePracticeTargetItem();
+      if (!item) return;
+      const topSpoken = candidates[0];
+      const topWords = buildExpandedTokenSet(expandAndNormalize(topSpoken));
+      const allCandWords = new Set();
+      candidates.forEach((c) => buildExpandedTokenSet(expandAndNormalize(c)).forEach((w) => allCandWords.add(w)));
+
+      const tokens = item.en.trim().split(/\s+/).filter(Boolean);
+      let weighted = 0, greenCnt = 0, yellowCnt = 0, addedWrong = 0;
+      const isPartner = isAiPartnerTurn(item);
+
+      const wordSpans = tokens.map((tok) => {
+        const parts = expandAndNormalize(tok).split(/\s+/).filter(Boolean);
+        let tier = 0;
+        if (!parts.length || parts.every((p) => topWords.has(p))) tier = 2;
+        else if (parts.every((p) => allCandWords.has(p)) || parts.some((p) => isPhoneticallyClose(p, allCandWords))) tier = 1;
+        if (tier === 2) { greenCnt++; weighted += 1.0; }
+        else if (tier === 1) { yellowCnt++; weighted += 0.65; recordWrongWord(tok); addedWrong++; }
+        else { recordWrongWord(tok); addedWrong++; }
+        const colorVar = tier === 2 ? 'var(--word-g)' : (tier === 1 ? 'var(--word-y)' : 'var(--word-r)');
+        const clean = tok.replace(/’/g, "'").replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '');
+        return `<span class="word-tap" style="color:${colorVar};font-weight:700" data-word="${escHtml(clean)}" data-partner="${isPartner ? '1' : '0'}">${escHtml(tok)}</span>`;
+      }).join(' ');
+
+      const score = tokens.length ? Math.max(0, Math.min(100, Math.floor((weighted / tokens.length) * 100))) : 0;
+      const key = itemKey(item);
+      const clearedWeak = weakOnly && score >= 80 && weakSet.has(key);
+      if (score < 80) weakSet.add(key); else weakSet.delete(key);
+
+      updateDailyStatsData();
+      prefs.todayPracticeCount += 1;
+      prefs.todayScoreSum += score;
+      savePrefs();
+
+      const updatedList = getActiveList();
+      if (updatedList.length && currentIndex >= updatedList.length) currentIndex = updatedList.length - 1;
+      renderPractice();
+
+      let headerText = '', headerColor = 'var(--warning)';
+      if (isTikiTakaActiveContext()) {
+        const list = getActiveList();
+        const next = list[currentIndex + 1];
+        const hasNext = !!(next && next.env === item.env && next.category === item.category);
+        if (score >= prefs.tikiTakaPassThreshold) {
+          if (hasNext) {
+            scheduleTikiTakaNextTurn();
+            headerText = `통과 · ${score}% · 다음 대사로 넘어갑니다`;
+          } else {
+            dialogueFinishedFlag = true; renderPractice();
+            headerText = `대화 완료 · ${score}%`;
+          }
+          headerColor = 'var(--success)';
+        } else {
+          headerText = `다시 도전 · ${score}% (기준 ${prefs.tikiTakaPassThreshold}%)`;
+          headerColor = 'var(--warning)';
+        }
+      } else {
+        const yp = yellowCnt > 0 ? ` · 주의 ${yellowCnt}` : '';
+        const note = addedWrong > 0 ? ' · 틀린 단어 저장됨' : '';
+        const prefix = clearedWeak ? '약점 해결 · ' : '';
+        headerText = `${prefix}정확도 ${score}% (정확 ${greenCnt}${yp} / ${tokens.length}${note})`;
+        headerColor = score >= 80 ? 'var(--success)' : 'var(--warning)';
+      }
+      const bodyHtml = `<div>인식: "${escHtml(topSpoken)}"</div><div style="margin-top:4px">${wordSpans}</div>`;
+      showResultSheet(headerText, bodyHtml, headerColor, false);
+    }
+
+    function scheduleTikiTakaNextTurn() {
+      clearTimeout(tikiTakaAdvanceTimer);
+      tikiTakaAdvanceTimer = setTimeout(() => {
+        if (currentScreen !== 'PRACTICE' || !isTikiTakaActiveContext()) return;
+        const list = getActiveList();
+        const cur = list[currentIndex], next = list[currentIndex + 1];
+        if (cur && next && next.env === cur.env && next.category === cur.category) {
+          currentIndex += 1; revealTemp = false; resultCardVisible = false;
+          renderPractice();
+          if (isAiPartnerTurn(next)) startCurrentTikiTakaTurnIfPartner();
+        }
+      }, 1250);
+    }
+
+    // ==================== PITCH GRAPH & RECORDING (NATIVE + WEB AUDIO) ====================
+    function drawPitchCanvas(canvas, refContour, userContour) {
+      if (!canvas) return;
+      const t = currentTheme();
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, rect.width || 300);
+      const h = Math.max(120, rect.height || 140);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = t.muted;
+      ctx.beginPath();
+      const rr = 12;
+      ctx.moveTo(rr, 0);
+      ctx.lineTo(w - rr, 0); ctx.arcTo(w, 0, w, rr, rr);
+      ctx.lineTo(w, h - rr); ctx.arcTo(w, h, w - rr, h, rr);
+      ctx.lineTo(rr, h); ctx.arcTo(0, h, 0, h - rr, rr);
+      ctx.lineTo(0, rr); ctx.arcTo(0, 0, rr, 0, rr);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = t.divider;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const padL = 12, padR = 12, padT = 26, padB = 12;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = t.divider;
+      [0.15, 0.5, 0.85].forEach((r) => {
+        const y = padT + plotH * r;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      });
+      ctx.restore();
+
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = t.accent;
+      const refLbl = '━ 원어민';
+      ctx.fillText(refLbl, padL, 16);
+      ctx.fillStyle = t.success;
+      ctx.fillText('━ 내 억양', padL + ctx.measureText(refLbl).width + 14, 16);
+
+      if ((!refContour || !refContour.length) && (!userContour || !userContour.length)) {
+        ctx.fillStyle = t.text2;
+        ctx.font = '11px sans-serif';
+        ctx.fillText('녹음 후 억양 곡선이 여기에 표시됩니다.', padL, padT + plotH * 0.5 + 4);
+        return;
+      }
+
+      const drawSeries = (data, color, lw) => {
+        if (!data || data.length < 2) return;
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < data.length; i++) {
+          const st = data[i];
+          if (st == null || Number.isNaN(st)) { started = false; continue; }
+          const cl = Math.max(-9, Math.min(9, st));
+          const x = padL + (i / (data.length - 1)) * plotW;
+          const y = padT + (0.5 - cl / 18) * plotH;
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      drawSeries(refContour, t.accent, 2.2);
+      drawSeries(userContour, t.success, 2.6);
+    }
+
+    function extractWebContour(samples, sr, targetPts = 60) {
+      const frameSize = Math.max(256, Math.floor(sr * 0.030));
+      const hopSize = Math.max(128, Math.floor(sr * 0.012));
+      if (samples.length < frameSize * 2) return { contour: [], activeSec: 0.5 };
+      const rms = [];
+      for (let i = 0; i + frameSize <= samples.length; i += hopSize) {
+        let sum = 0;
+        for (let j = 0; j < frameSize; j += 2) { const v = samples[i + j]; sum += v * v; }
+        rms.push(Math.sqrt(sum / (frameSize / 2)));
+      }
+      const maxRms = Math.max(...rms, 0);
+      if (maxRms < 0.005) return { contour: [], activeSec: 0.5 };
+      const th = maxRms * 0.14;
+      const first = Math.max(0, rms.findIndex((v) => v > th));
+      let last = rms.length - 1;
+      while (last > first && rms[last] <= th) last--;
+      const activeFrames = Math.max(1, last - first + 1);
+      const activeSec = (activeFrames * hopSize) / sr;
+      const minLag = Math.max(10, Math.floor(sr / 400));
+      const maxLag = Math.min(Math.floor(frameSize / 2), Math.floor(sr / 75));
+      const corrLen = frameSize - maxLag;
+      const rawF0 = [];
+      for (let f = first; f <= last; f++) {
+        if (rms[f] < th) { rawF0.push(null); continue; }
+        const st = f * hopSize;
+        let e0 = 0;
+        for (let j = 0; j < corrLen; j += 2) { const v = samples[st + j]; e0 += v * v; }
+        if (e0 <= 1e-8) { rawF0.push(null); continue; }
+        let bestC = 0, bestLag = -1;
+        for (let lag = minLag; lag <= maxLag; lag += 2) {
+          let cross = 0, el = 0;
+          for (let j = 0; j < corrLen; j += 2) { const a = samples[st + j], b = samples[st + j + lag]; cross += a * b; el += b * b; }
+          const c = cross / Math.sqrt(e0 * el + 1e-12);
+          if (c > bestC) { bestC = c; bestLag = lag; }
+        }
+        rawF0.push(bestC >= 0.45 && bestLag > 0 ? sr / bestLag : null);
+      }
+      const valid = rawF0.filter((v) => v != null).sort((a, b) => a - b);
+      if (valid.length < 4) return { contour: [], activeSec };
+      const med = valid[Math.floor(valid.length / 2)];
+      const semi = rawF0.map((hz) => (hz == null || hz <= 0) ? null : 12 * Math.log2(hz / med));
+      const resampled = [];
+      for (let i = 0; i < targetPts; i++) {
+        const pos = (i / (targetPts - 1)) * (semi.length - 1);
+        const lo = Math.floor(pos), hi = Math.min(semi.length - 1, lo + 1), fr = pos - lo;
+        const a = semi[lo], b = semi[hi];
+        resampled.push(a != null && b != null ? a * (1 - fr) + b * fr : (a ?? b ?? null));
+      }
+      return { contour: resampled, activeSec };
+    }
+
+    function togglePitchRecording() {
+      const item = getActivePracticeTargetItem();
+      if (!item) return;
+      stopAllAudio(true);
+      if (IS_NATIVE) {
+        if (!isRecording) {
+          window.Android.startRecording(itemKey(item));
+        } else {
+          const slot = isAiPartnerTurn(item) ? effectivePartnerVoiceSlot() : effectiveExampleVoiceSlot();
+          window.Android.stopRecordingAndAnalyze(item.en, slot, prefs.voice3Id || '', prefs.voice4Id || '');
+        }
+        return;
+      }
+      if (!isRecording) startWebRecording(item);
+      else stopWebRecordingAndAnalyze(item);
+    }
+
+    async function startWebRecording(item) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('이 브라우저에서는 마이크 녹음을 지원하지 않습니다.');
+        return;
+      }
+      try {
+        webMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        webRecChunks = [];
+        const candidates = IS_IOS ? ['audio/mp4', 'audio/aac', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+        const chosenMime = (typeof MediaRecorder.isTypeSupported === 'function')
+          ? (candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '')
+          : '';
+        webMediaRecorder = chosenMime ? new MediaRecorder(webMediaStream, { mimeType: chosenMime }) : new MediaRecorder(webMediaStream);
+        webMediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) webRecChunks.push(e.data); };
+        webMediaRecorder.start();
+        isRecording = true;
+        webRecItemKey = itemKey(item);
+        updatePitchRecButtonUi(true, '녹음 중입니다. 문장을 말한 뒤 중지 버튼을 누르세요.');
+      } catch (_) {
+        stopRecordingSilently();
+        showToast('마이크 권한을 허용해 주세요.');
+      }
+    }
+
+    function stopRecordingSilently() {
+      isRecording = false;
+      if (IS_NATIVE) {
+        try { window.Android.stopRecordingSilently(); } catch (_) {}
+      } else {
+        if (webMediaRecorder && webMediaRecorder.state !== 'inactive') {
+          try { webMediaRecorder.stop(); } catch (_) {}
+        }
+        if (webMediaStream) {
+          webMediaStream.getTracks().forEach((tr) => tr.stop());
+          webMediaStream = null;
+        }
+        webMediaRecorder = null;
+      }
+      updatePitchRecButtonUi(false);
+    }
+
+    function stopWebRecordingAndAnalyze(item) {
+      if (!webMediaRecorder) { stopRecordingSilently(); return; }
+      const mr = webMediaRecorder;
+      isRecording = false;
+      updatePitchRecButtonUi(false, '내 억양과 속도를 분석 중...');
+      mr.onstop = async () => {
+        if (webMediaStream) { webMediaStream.getTracks().forEach((tr) => tr.stop()); webMediaStream = null; }
+        webMediaRecorder = null;
+        webRecBlob = new Blob(webRecChunks, { type: mr.mimeType || (IS_IOS ? 'audio/mp4' : 'audio/webm') });
+        try {
+          const buf = await webRecBlob.arrayBuffer();
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const actx = new AC();
+          const decoded = await actx.decodeAudioData(buf.slice(0));
+          const ch = decoded.getChannelData(0);
+          const res = extractWebContour(ch, decoded.sampleRate, 60);
+          try { actx.close(); } catch (_) {}
+          const words = item.en.split(/\s+/).filter(Boolean).length || 1;
+          const wpm = Math.floor((words / Math.max(0.5, res.activeSec)) * 60);
+          const spd = wpm < 95 ? `조금 느림 (${wpm} WPM)` : (wpm > 185 ? `조금 빠름 (${wpm} WPM)` : `자연스러운 속도 (${wpm} WPM)`);
+          const validPts = res.contour.map((v, idx) => v != null ? [idx, v] : null).filter(Boolean);
+          let endFb = '유성음 구간이 짧아 억양 기울기 측정 제한됨';
+          if (validPts.length >= 8) {
+            const mid = validPts.filter((p) => p[0] >= 15 && p[0] <= 44).map((p) => p[1]);
+            const end = validPts.filter((p) => p[0] >= 45).map((p) => p[1]);
+            const mAvg = mid.length ? mid.reduce((a, b) => a + b, 0) / mid.length : 0;
+            const eAvg = end.length ? end.reduce((a, b) => a + b, 0) / end.length : mAvg;
+            const diff = eAvg - mAvg;
+            const isQ = item.en.trim().endsWith('?');
+            if (isQ) endFb = diff >= 0.7 ? `의문문 끝음 상승 (+${diff.toFixed(1)}st) 자연스러움` : `의문문 끝음을 조금 올려보세요 (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}st)`;
+            else endFb = diff <= 0.6 ? `평서문 마무리 (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}st) 안정적` : `평서문 끝음을 차분히 내려보세요 (${diff >= 0 ? '+' : ''}${diff.toFixed(1)}st)`;
+          }
+          lastPitchRef = []; lastPitchUser = res.contour;
+          drawPitchCanvas(activePitchCanvas, lastPitchRef, lastPitchUser);
+          if (activePitchSummary) activePitchSummary.textContent = `${endFb}\n속도: ${spd}`;
+        } catch (_) {
+          if (activePitchSummary) activePitchSummary.textContent = '녹음 완료 (이 브라우저에서 억양 파형 디코딩이 제한되지만 내 발음/A-B 비교는 재생 가능합니다).';
+        }
+      };
+      try { mr.stop(); } catch (_) { stopRecordingSilently(); }
+    }
+
+    function updatePitchRecButtonUi(rec, msg) {
+      if (activePitchRecBtn) {
+        activePitchRecBtn.textContent = rec ? '중지 · 분석' : '억양 녹음';
+        activePitchRecBtn.style.background = rec ? 'var(--danger)' : 'var(--accent)';
+      }
+      if (msg != null && activePitchSummary) activePitchSummary.textContent = msg;
+    }
+
+    function playMyRecording() {
+      const curItem = getActivePracticeTargetItem();
+      if (IS_NATIVE) {
+        window.Android.playMyRecording(curItem ? itemKey(curItem) : '');
+        return;
+      }
+      const item = getActivePracticeTargetItem();
+      if (!webRecBlob || (item && webRecItemKey && webRecItemKey !== itemKey(item))) {
+        showToast('먼저 현재 문장을 녹음해 주세요.');
+        return;
+      }
+      stopAllAudio(false);
+      const url = URL.createObjectURL(webRecBlob);
+      const audio = new Audio(url);
+      webAudioEl = audio;
+      audio.onended = () => { URL.revokeObjectURL(url); if (webAudioEl === audio) webAudioEl = null; };
+      audio.play().catch(() => showToast('녹음 재생에 실패했습니다.'));
+    }
+
+    function startAbCompare() {
+      const item = getActivePracticeTargetItem();
+      if (!item) return;
+      if (IS_NATIVE) {
+        const slot = isAiPartnerTurn(item) ? effectivePartnerVoiceSlot() : effectiveExampleVoiceSlot();
+        window.Android.startAbCompare(item.en, slot, prefs.voice3Id || '', prefs.voice4Id || '', prefs.speechRate, itemKey(item));
+        return;
+      }
+      if (!webRecBlob || (webRecItemKey && webRecItemKey !== itemKey(item))) {
+        showToast('먼저 현재 문장을 녹음해 주세요.');
+        return;
+      }
+      stopAllAudio(false);
+      const slot = isAiPartnerTurn(item) ? effectivePartnerVoiceSlot() : effectiveExampleVoiceSlot();
+      ttsSpeak(item.en, slot, prefs.speechRate, 'AB_COMPARE_WEB');
+    }
+
+    // ==================== NATIVE CALLBACK HANDLERS (window.Android -> JS) ====================
+    window.__onNativeTtsStatus = function (obj) {
+      if (!obj) return;
+      ttsState = {
+        ready: !!obj.ready,
+        initializing: !!obj.initializing,
+        hasEnglish: !!obj.hasEnglish,
+        usCount: Number(obj.usCount) || 0,
+        totalCount: Number(obj.totalCount) || 0,
+        voices: Array.isArray(obj.voices) ? obj.voices : []
+      };
+      if (prefs.voice3Id) { const f = ttsState.voices.find((v) => v.id === prefs.voice3Id); if (f) prefs.voice3Label = f.label; }
+      if (prefs.voice4Id) { const f = ttsState.voices.find((v) => v.id === prefs.voice4Id); if (f) prefs.voice4Label = f.label; }
+      if (activeVoiceModalRefresh) activeVoiceModalRefresh();
+      if (activeSettingsVoiceRefresh) activeSettingsVoiceRefresh();
+      if (currentScreen === 'PRACTICE') renderPractice();
+
+      if (ttsState.hasEnglish) {
+        if (activeModalId === 'MISSING_TTS') closeModal();
+        if (obj.notifyUser) {
+          const cnt = ttsState.totalCount > 0 ? ` (${ttsState.totalCount}개)` : '';
+          showToast(`영어 음성 준비 완료${cnt} · 바로 연습할 수 있습니다.`);
+          if (currentScreen === 'PRACTICE' && isTikiTakaActiveContext()) startCurrentTikiTakaTurnIfPartner();
+        }
+        if (pendingPartnerSpeak && currentScreen === 'PRACTICE') {
+          pendingPartnerSpeak = false;
+          startCurrentTikiTakaTurnIfPartner();
+        }
+      } else if (!ttsState.initializing) {
+        pendingPartnerSpeak = false;
+        showMissingEnglishTtsModal();
+      }
+    };
+
+    window.__onNativeTtsDone = function (utteranceId) { handleTtsUtteranceDone(utteranceId); };
+    window.__onNativeTtsError = function (utteranceId) { handleTtsUtteranceError(utteranceId); };
+    window.__onNativeSttReady = function () { if (isSttListening && !drillTargetWord) updateLiveListeningBanner(''); };
+    window.__onNativeSttPartial = function (text) {
+      if (!isSttListening) return;
+      if (text && text.trim()) nativeSttHasSpeech = true;
+      if (drillTargetWord) setWrongWordBanner(`듣는 중: "${text}"`);
+      else updateLiveListeningBanner(text);
+    };
+    window.__onNativeSttResult = function (candidates, isDrill) {
+      isSttListening = false; isPttHolding = false;
+      if (!isDrill) updatePracticeDockMicUi();
+      handleSttFinalResult(Array.isArray(candidates) ? candidates : [], !!isDrill);
+    };
+    window.__onNativeSttError = function (_code, msg, isDrill) {
+      isSttListening = false; isPttHolding = false;
+      if (isDrill || drillTargetWord) {
+        const w = drillTargetWord || '';
+        drillTargetWord = null;
+        setWrongWordBanner(`"${w}" ${msg}`);
+        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+      } else {
+        updatePracticeDockMicUi();
+        showResultSheet('인식 실패', escHtml(msg || '음성인식에 실패했습니다.'), 'var(--danger)');
+      }
+    };
+    window.__onNativeRecState = function (rec, msg) {
+      isRecording = !!rec;
+      updatePitchRecButtonUi(isRecording, msg);
+    };
+    window.__onNativePitchResult = function (obj) {
+      if (!obj) return;
+      lastPitchRef = Array.isArray(obj.refContour) ? obj.refContour : [];
+      lastPitchUser = Array.isArray(obj.userContour) ? obj.userContour : [];
+      drawPitchCanvas(activePitchCanvas, lastPitchRef, lastPitchUser);
+      if (activePitchSummary) activePitchSummary.textContent = obj.summary || '';
+    };
+    window.__onNativeAudioStopped = function () {
+      clearTimeout(handsFreeTimer); handsFreeTimer = null;
+      clearTimeout(tikiTakaAdvanceTimer); tikiTakaAdvanceTimer = null;
+      clearTimeout(autoMicTimer); autoMicTimer = null;
+      clearTimeout(wrongWordLoopTimer); wrongWordLoopTimer = null;
+      isRecording = false; isSttListening = false; isPttHolding = false; nativeSttHasSpeech = false;
+      isShadowing = false; isHandsFree = false; isPartnerSpeaking = false; isWrongWordLooping = false;
+      drillTargetWord = null;
+      if (isSttTransientBanner) {
+        isSttTransientBanner = false;
+        resultCardVisible = false;
+        $('resultSheet').classList.remove('open');
+      }
+      updatePitchRecButtonUi(false);
+      if (currentScreen === 'PRACTICE') renderPractice();
+      else if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+      if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+    };
+    window.__onNativeCsvImported = function (fileName, text) {
+      const [defG, defS] = deriveGroupAndSubFromFileName(fileName);
+      const parsed = parseCustomCsvText(text, defG, defS);
+      if (!parsed.length) { showToast('CSV에서 읽을 수 있는 문장을 찾지 못했습니다.'); return; }
+      mergeCustomItems(parsed);
+    };
+    window.__onNativeBackPress = function () {
+      if (activeModalId) { closeModal(); return 'HANDLED'; }
+      if (isShadowing || isHandsFree || isPartnerSpeaking || isWrongWordLooping) {
+        stopAllAudio(false);
+        if (currentScreen === 'PRACTICE') renderPractice();
+        else if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        showToast('재생을 중지했습니다.');
+        return 'HANDLED';
+      }
+      if (currentScreen === 'PRACTICE') { navigateBackFromPractice(); return 'HANDLED'; }
+      if (currentScreen === 'FOCUS_LIST') { navigateBackFromFocusList(); return 'HANDLED'; }
+      if (currentScreen === 'SUBCATS') { activeHomeTab = browsingIsCustom ? TAB_MY_DATA : TAB_LEARN; showScreen('HOME'); return 'HANDLED'; }
+      if (currentScreen === 'HOME') {
+        if (showHomeSearch) {
+          showHomeSearch = false; searchQuery = ''; $('homeSearchInput').value = '';
+          renderHome(); return 'HANDLED';
+        }
+        if (activeHomeTab !== TAB_LEARN) {
+          activeHomeTab = TAB_LEARN; renderHome(); return 'HANDLED';
+        }
+      }
+      return 'EXIT_READY';
+    };
+
+    // ==================== NAVIGATION & 4 SCREENS ====================
+    function resetFeedbackPanels() {
+      revealTemp = false;
+      resultCardVisible = false;
+      isSttTransientBanner = false;
+      $('resultSheet').classList.remove('open');
+      lastPitchRef = []; lastPitchUser = [];
+    }
+
+    function showScreen(screen) {
+      if (currentScreen !== screen) stopAllAudio(false);
+      currentScreen = screen;
+      $('screenHome').classList.toggle('active', screen === 'HOME');
+      $('screenSubcats').classList.toggle('active', screen === 'SUBCATS');
+      $('screenFocus').classList.toggle('active', screen === 'FOCUS_LIST');
+      $('screenPractice').classList.toggle('active', screen === 'PRACTICE');
+      applyTheme();
+      if (screen === 'HOME') renderHome();
+      else if (screen === 'SUBCATS') renderSubcats();
+      else if (screen === 'FOCUS_LIST') renderFocusList();
+      else if (screen === 'PRACTICE') renderPractice();
+    }
+
+    function navigateBackFromPractice() {
+      stopAllAudio(false);
+      dialogueFinishedFlag = false;
+      if (!isTikiTakaActiveContext()) {
+        showScreen('FOCUS_LIST');
+      } else {
+        browsingIsCustom = selectedIsCustom;
+        browsingEnv = selectedEnv;
+        showScreen('SUBCATS');
+      }
+    }
+
+    function navigateBackFromFocusList() {
+      stopAllAudio(false);
+      if (bookmarkOnly || weakOnly || searchQuery.trim() || selectedEnv === ENV_ALL) {
+        bookmarkOnly = false; weakOnly = false;
+        showScreen('HOME');
+      } else {
+        browsingIsCustom = selectedIsCustom;
+        browsingEnv = selectedEnv;
+        showScreen('SUBCATS');
+      }
+    }
+
+    function enterCategory(opts) {
+      stopAllAudio(false);
+      selectedIsCustom = !!opts.isCustom;
+      selectedEnv = opts.env || ENV_ALL;
+      selectedCategory = opts.category || '전체';
+      const bm = !!opts.bmOnly, wk = !!opts.wkOnly, q = opts.query || '';
+      const canTiki = supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bm, wk, q);
+      if (canTiki && typeof opts.useTikiTaka === 'boolean') prefs.isTikiTakaMode = opts.useTikiTaka;
+      bookmarkOnly = bm; weakOnly = wk; searchQuery = q;
+      currentIndex = 0; dialogueFinishedFlag = false;
+      resetFeedbackPanels();
+      savePrefs();
+      if (opts.openFocusListFirst || !isTikiTakaActiveContext()) {
+        showScreen('FOCUS_LIST');
+      } else {
+        showScreen('PRACTICE');
+        startCurrentTikiTakaTurnIfPartner();
+      }
+    }
+
+    // ==================== SCREEN 1: HOME ====================
+    function renderHome() {
+      const titles = ['Speaking Trainer', '복습', '내 자료'];
+      $('homeHeaderTitle').textContent = titles[activeHomeTab] || 'Speaking Trainer';
+      $('btnHomeSearch').style.color = showHomeSearch ? 'var(--accent)' : 'var(--text2)';
+      $('homeSearchWrap').classList.toggle('open', showHomeSearch);
+      if (!searchQuery && $('homeSearchInput').value) $('homeSearchInput').value = '';
+      for (let i = 0; i < 3; i++) {
+        $(`navTab${i}`).classList.toggle('active', i === activeHomeTab);
+      }
+      renderHomeBody();
+    }
+
+    function renderHomeBody() {
+      const body = $('homeBody');
+      body.innerHTML = '';
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const matches = defaultItems.concat(customItems).filter((it) =>
+          it.kr.toLowerCase().includes(q) || it.en.toLowerCase().includes(q) ||
+          it.category.toLowerCase().includes(q) || it.env.toLowerCase().includes(q)
+        );
+        const card = document.createElement('div');
+        card.className = 'card clickable';
+        card.style.marginBottom = '14px';
+        card.innerHTML = `<div style="font-size:15px;font-weight:700">"${escHtml(searchQuery.trim())}" 검색 결과 ${matches.length}문장</div>
+          <div style="font-size:12.5px;color:var(--accent-text);margin-top:4px">${matches.length ? '탭하여 문장 목록 보기' : '일치하는 문장이 없습니다.'}</div>`;
+        if (matches.length) {
+          card.onclick = () => enterCategory({ isCustom: false, env: ENV_ALL, category: '전체', useTikiTaka: false, query: searchQuery.trim(), openFocusListFirst: true });
+        }
+        body.appendChild(card);
+      }
+
+      if (activeHomeTab !== TAB_REVIEW && activeModalId !== 'WRONG_WORDS') activeWrongWordBannerUpdater = null;
+      if (activeHomeTab === TAB_LEARN) renderLearnTab(body);
+      else if (activeHomeTab === TAB_REVIEW) renderReviewTab(body);
+      else renderMyDataTab(body);
+    }
+
+    function renderLearnTab(body) {
+      if (!IS_NATIVE && IS_IOS && !IS_STANDALONE && !localStorage.getItem(LS_PWA_TIP_DISMISSED)) {
+        const tip = document.createElement('div');
+        tip.className = 'pwa-tip';
+        tip.innerHTML = `<div class="flex-1"><b>아이폰 앱으로 설치:</b> Safari 하단 공유 버튼 → <b>홈 화면에 추가</b>를 누르면 오프라인 앱으로 바로 실행됩니다.</div>
+          <button class="icon-btn xs" aria-label="닫기" style="color:var(--accent-text)">${SVG.close}</button>`;
+        tip.querySelector('button').onclick = () => {
+          try { localStorage.setItem(LS_PWA_TIP_DISMISSED, '1'); } catch (_) {}
+          tip.remove();
+        };
+        body.appendChild(tip);
+      }
+
+      const stats = updateDailyStatsData();
+      const sum = document.createElement('div');
+      sum.className = 'card';
+      sum.style.marginBottom = '20px';
+      sum.innerHTML = `<div class="row gap-10">
+        <div class="col flex-1">
+          <div style="font-size:12px;color:var(--text2)">오늘의 연습</div>
+          <div style="font-size:15px;font-weight:700;margin-top:3px">${stats.count > 0 ? `${stats.count}문장 완료 · 평균 정확도 ${stats.avg}%` : '상황을 선택해 대화를 시작해 보세요'}</div>
+        </div>
+        ${wrongWords.length ? `<button class="pill" id="btnHomeWrongPill">틀린 단어 ${wrongWords.length}</button>` : ''}
+      </div>`;
+      body.appendChild(sum);
+      const wp = sum.querySelector('#btnHomeWrongPill');
+      if (wp) wp.onclick = () => { activeHomeTab = TAB_REVIEW; renderHome(); };
+
+      const lbl = document.createElement('div');
+      lbl.className = 'section-label';
+      lbl.textContent = '상황별 회화';
+      body.appendChild(lbl);
+
+      const grid = document.createElement('div');
+      grid.className = 'env-grid';
+      const envs = [...new Set(defaultItems.map((it) => it.env))];
+      envs.forEach((env) => {
+        const cnt = defaultItems.filter((it) => it.env === env).length;
+        const c = document.createElement('div');
+        c.className = 'card env-card clickable';
+        c.innerHTML = `<div class="icon-badge">${envIconSvg(env)}</div>
+          <div class="env-title">${escHtml(env)}</div>
+          <div class="env-sub">${escHtml(envSubtitle(env))}</div>
+          <div class="env-cnt">${cnt}문장</div>`;
+        c.onclick = () => { browsingIsCustom = false; browsingEnv = env; showScreen('SUBCATS'); };
+        grid.appendChild(c);
+      });
+      body.appendChild(grid);
+
+      const ver = IS_NATIVE && window.Android.getShortVersion ? window.Android.getShortVersion() : 'v1.0';
+      const foot = document.createElement('div');
+      foot.className = 'footer-credit';
+      foot.textContent = `Speaking Trainer ${ver}  ·  Made by JB`;
+      body.appendChild(foot);
+    }
+
+    function setWrongWordBanner(msg) {
+      lastWrongWordBannerMsg = msg || '';
+      if (activeWrongWordBannerUpdater) activeWrongWordBannerUpdater(lastWrongWordBannerMsg);
+    }
+
+    function speakNextWrongWordInLoop() {
+      if (!isWrongWordLooping || !wrongWords.length) {
+        stopWrongWordLoop();
+        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        return;
+      }
+      if (wrongWordLoopIndex >= wrongWords.length) {
+        stopWrongWordLoop();
+        setWrongWordBanner('전체 틀린 단어 듣기를 완료했습니다.');
+        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        return;
+      }
+      const w = wrongWords[wrongWordLoopIndex];
+      setWrongWordBanner(`연속 듣기 (${wrongWordLoopIndex + 1}/${wrongWords.length}): ${w}`);
+      const ok = ttsSpeak(w, effectiveExampleVoiceSlot(), 1.0, 'WRONG_WORD_LOOP');
+      if (!ok) {
+        stopWrongWordLoop();
+        setWrongWordBanner('음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.');
+        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
+        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+      }
+    }
+
+    function renderReviewTab(body) {
+      pruneOrphanWeakKeys();
+      const bmCnt = defaultItems.filter((it) => it.bookmarked).length + customItems.filter((it) => it.bookmarked).length;
+      const topRow = document.createElement('div');
+      topRow.className = 'row gap-12';
+      topRow.style.marginBottom = '20px';
+
+      const cardBm = document.createElement('div');
+      cardBm.className = 'card clickable flex-1';
+      cardBm.innerHTML = `<div style="font-size:12.5px;color:var(--text2)">북마크 문장</div>
+        <div style="font-size:18px;font-weight:800;margin-top:4px">${bmCnt}문장</div>`;
+      cardBm.onclick = () => {
+        if (!bmCnt) showToast('저장한 북마크 문장이 없습니다.');
+        else enterCategory({ isCustom: false, env: ENV_ALL, category: '전체', useTikiTaka: false, bmOnly: true, openFocusListFirst: true });
+      };
+
+      const cardWk = document.createElement('div');
+      cardWk.className = 'card clickable flex-1';
+      cardWk.innerHTML = `<div style="font-size:12.5px;color:var(--text2)">약점 문장</div>
+        <div style="font-size:18px;font-weight:800;margin-top:4px;color:${weakSet.size ? 'var(--danger)' : 'var(--text)'}">${weakSet.size}문장</div>`;
+      cardWk.onclick = () => {
+        if (!weakSet.size) showToast('약점 문장이 없습니다.');
+        else enterCategory({ isCustom: false, env: ENV_ALL, category: '전체', useTikiTaka: false, wkOnly: true, openFocusListFirst: true });
+      };
+      topRow.appendChild(cardBm); topRow.appendChild(cardWk);
+      body.appendChild(topRow);
+
+      const wwHead = document.createElement('div');
+      wwHead.className = 'row gap-8';
+      wwHead.style.marginBottom = '10px';
+      wwHead.innerHTML = `<div class="flex-1" style="font-size:16px;font-weight:800">틀린 단어 (${wrongWords.length})</div>`;
+      if (wrongWords.length) {
+        const btnLoop = document.createElement('button');
+        btnLoop.className = 'pill';
+        btnLoop.textContent = isWrongWordLooping ? '듣기 중지' : '연속 듣기';
+        btnLoop.onclick = () => {
+          if (isWrongWordLooping) { stopWrongWordLoop(); renderHomeBody(); }
+          else {
+            if (!ensureEnglishTtsReadyOrPrompt()) return;
+            stopAllAudio(false);
+            isWrongWordLooping = true; wrongWordLoopIndex = 0;
+            renderHomeBody(); speakNextWrongWordInLoop();
+          }
+        };
+        const btnClr = document.createElement('button');
+        btnClr.style.cssText = 'color:var(--danger);font-size:12.5px;font-weight:600;padding:5px 6px';
+        btnClr.textContent = '전체 삭제';
+        btnClr.onclick = () => openConfirmModal('틀린 단어 전체 삭제', `모아둔 틀린 단어 ${wrongWords.length}개를 모두 삭제할까요?`, () => {
+          stopWrongWordLoop(); cancelStt(); lastWrongWordBannerMsg = '';
+          wrongWords = []; passedDrillWords.clear(); savePrefs(); renderHomeBody();
+        });
+        wwHead.appendChild(btnLoop); wwHead.appendChild(btnClr);
+      }
+      body.appendChild(wwHead);
+
+      const banner = document.createElement('div');
+      banner.style.cssText = 'background:var(--accent-soft);color:var(--accent-text);font-size:12.5px;padding:8px 12px;border-radius:10px;margin-bottom:10px;display:' + (lastWrongWordBannerMsg ? 'block' : 'none');
+      banner.textContent = lastWrongWordBannerMsg;
+      body.appendChild(banner);
+      activeWrongWordBannerUpdater = (msg) => {
+        banner.textContent = msg;
+        banner.style.display = msg ? 'block' : 'none';
+      };
+
+      if (!wrongWords.length) {
+        const emp = document.createElement('div');
+        emp.className = 'empty-box';
+        emp.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--text2)">모아둔 틀린 단어가 없습니다.</div>
+          <div style="font-size:12.5px;color:var(--text3);margin-top:6px;line-height:1.45">말하기 채점에서 틀리거나 주의 표시된 단어가<br>자동으로 이곳에 저장됩니다.</div>`;
+        body.appendChild(emp);
+      } else {
+        wrongWords.forEach((word) => {
+          const passed = passedDrillWords.has(word.toLowerCase());
+          const drilling = drillTargetWord && drillTargetWord.toLowerCase() === word.toLowerCase();
+          const row = document.createElement('div');
+          row.className = 'card row gap-8' + (drilling ? ' accent-soft' : (passed ? ' success-soft' : ''));
+          row.style.cssText = 'padding:10px 10px 10px 14px;margin-bottom:8px';
+          const lbl = document.createElement('div');
+          lbl.className = 'flex-1';
+          lbl.style.cssText = `font-size:15px;font-weight:700;cursor:pointer;color:${passed ? 'var(--success)' : 'var(--text)'}`;
+          lbl.textContent = word;
+          lbl.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
+          row.appendChild(lbl);
+          if (passed) {
+            const pTag = document.createElement('span');
+            pTag.style.cssText = 'font-size:11.5px;font-weight:700;color:var(--success);margin-right:4px';
+            pTag.textContent = '통과';
+            row.appendChild(pTag);
+          }
+          const bSpk = document.createElement('button');
+          bSpk.className = 'icon-btn sm'; bSpk.innerHTML = SVG.speaker;
+          bSpk.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
+          const bMic = document.createElement('button');
+          bMic.className = 'icon-btn sm' + (drilling ? ' accent' : '');
+          bMic.innerHTML = drilling ? SVG.stop : SVG.mic;
+          bMic.onclick = () => {
+            stopWrongWordLoop();
+            if (drilling && isSttListening) { cancelStt(); drillTargetWord = null; renderHomeBody(); }
+            else startSingleWordDrillStt(word);
+          };
+          const bDel = document.createElement('button');
+          bDel.className = 'icon-btn sm'; bDel.style.color = 'var(--text3)'; bDel.innerHTML = SVG.close;
+          bDel.onclick = () => {
+            stopWrongWordLoop();
+            if (drilling) { cancelStt(); drillTargetWord = null; }
+            removeWrongWord(word);
+            showToast(`삭제됨: ${word}`);
+          };
+          row.appendChild(bSpk); row.appendChild(bMic); row.appendChild(bDel);
+          body.appendChild(row);
+        });
+      }
+    }
+
+    function renderMyDataTab(body) {
+      const btnUp = document.createElement('button');
+      btnUp.className = 'btn-primary';
+      btnUp.textContent = 'CSV 파일 불러오기';
+      btnUp.onclick = triggerCsvImport;
+      body.appendChild(btnUp);
+
+      const secRow = document.createElement('div');
+      secRow.className = 'row gap-8';
+      secRow.style.cssText = 'margin:10px 0 20px';
+      const btnAdd = document.createElement('button');
+      btnAdd.className = 'btn-tonal'; btnAdd.style.flex = '1.15'; btnAdd.textContent = '직접 추가';
+      btnAdd.onclick = () => showDirectAddModal();
+      const btnExp = document.createElement('button');
+      btnExp.className = 'btn-tonal'; btnExp.style.flex = '0.85'; btnExp.textContent = '내보내기';
+      btnExp.onclick = triggerCsvExport;
+      secRow.appendChild(btnAdd); secRow.appendChild(btnExp);
+      body.appendChild(secRow);
+
+      const groups = [...new Set(customItems.map((it) => it.env))];
+      const lbl = document.createElement('div');
+      lbl.className = 'section-label';
+      lbl.textContent = `대분류 선택 (${groups.length}개 · 총 ${customItems.length}문장)`;
+      body.appendChild(lbl);
+
+      if (!groups.length) {
+        const emp = document.createElement('div');
+        emp.className = 'empty-box';
+        emp.innerHTML = `<div style="font-size:14.5px;font-weight:700;color:var(--text2)">등록된 사용자 지정 자료가 없습니다.</div>
+          <div style="font-size:12.5px;color:var(--text3);margin-top:6px;line-height:1.45">[직접 추가]로 상대방·내 대화를 이어서 만들거나,<br>CSV 파일을 불러와 대분류·소분류별로 티키타카와 선택 집중을 연습할 수 있습니다.</div>`;
+        body.appendChild(emp);
+        return;
+      }
+
+      groups.forEach((grp) => {
+        const grpItems = customItems.filter((it) => it.env === grp);
+        const subCats = [...new Set(grpItems.map((it) => it.category))];
+        const isDlg = customSetHasDialogue(grp);
+        const row = document.createElement('div');
+        row.className = 'card clickable row gap-12';
+        row.style.marginBottom = '10px';
+        row.innerHTML = `<div class="icon-badge" style="width:42px;height:42px">${envIconSvg(grp)}</div>
+          <div class="col flex-1">
+            <div style="font-size:16px;font-weight:700">${escHtml(grp)}</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:3px">${isDlg ? '대화형 · ' : ''}${subCats.length}개 소분류 · ${grpItems.length}문장</div>
+            <div style="font-size:11.5px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(subCats.slice(0, 3).join(' · '))}</div>
+          </div>`;
+        const bDel = document.createElement('button');
+        bDel.className = 'icon-btn sm'; bDel.style.color = 'var(--text3)'; bDel.innerHTML = SVG.trash;
+        bDel.onclick = (e) => {
+          e.stopPropagation();
+          openConfirmModal('대분류 삭제', `'${grp}' 대분류 전체(${grpItems.length}문장)를 삭제할까요?`, () => {
+            customItems = customItems.filter((it) => it.env !== grp);
+            if (selectedIsCustom && selectedEnv === grp) { selectedIsCustom = false; selectedEnv = ENV_ALL; selectedCategory = '전체'; currentIndex = 0; }
+            pruneOrphanWeakKeys(); saveCustomItems(); savePrefs();
+            renderHomeBody();
+            showToast(`'${grp}' 대분류가 삭제되었습니다.`);
+          });
+        };
+        const chev = document.createElement('span');
+        chev.style.cssText = 'color:var(--text3);display:inline-flex'; chev.innerHTML = SVG.next.replace('<svg ', '<svg width="18" height="18" fill="currentColor" ');
+        row.appendChild(bDel); row.appendChild(chev);
+        row.onclick = () => { browsingIsCustom = true; browsingEnv = grp; showScreen('SUBCATS'); };
+        body.appendChild(row);
+      });
+    }
+
+    // ==================== SCREEN 2: SUBCATEGORIES ====================
+    function renderSubcats() {
+      $('subcatTitle').textContent = browsingEnv;
+      const body = $('subcatBody');
+      body.innerHTML = '';
+
+      const items = (browsingIsCustom ? customItems : defaultItems).filter((it) => it.env === browsingEnv);
+      let cats = [...new Set(items.map((it) => it.category))];
+      if (browsingIsCustom && cats.some((c) => looksLikeDateLabel(c))) {
+        cats.sort((a, b) => {
+          const da = looksLikeDateLabel(a) ? 1 : 0, db = looksLikeDateLabel(b) ? 1 : 0;
+          if (da !== db) return db - da;
+          return dateSortKey(b).localeCompare(dateSortKey(a));
+        });
+      }
+      const canTikiGroup = !browsingIsCustom || customSetHasDialogue(browsingEnv);
+
+      if (canTikiGroup) {
+        const seg = document.createElement('div');
+        seg.className = 'seg-wrap';
+        seg.innerHTML = `<button class="seg-btn ${prefs.isTikiTakaMode ? 'active' : ''}" id="segTiki">티키타카 대화</button>
+          <button class="seg-btn ${!prefs.isTikiTakaMode ? 'active' : ''}" id="segFocus">선택 집중 (목록)</button>`;
+        body.appendChild(seg);
+        seg.querySelector('#segTiki').onclick = () => { prefs.isTikiTakaMode = true; savePrefs(); renderSubcats(); };
+        seg.querySelector('#segFocus').onclick = () => { prefs.isTikiTakaMode = false; savePrefs(); renderSubcats(); };
+      }
+
+      if (!cats.length) {
+        body.innerHTML += '<div style="text-align:center;color:var(--text2);padding:40px 0">소분류 항목이 없습니다.</div>';
+        return;
+      }
+
+      cats.forEach((cat) => {
+        const catItems = items.filter((it) => it.category === cat);
+        const catCanTiki = !browsingIsCustom || customSetHasDialogue(browsingEnv, cat);
+        const preview = catItems[0]?.en || '';
+        const row = document.createElement('div');
+        row.className = 'card clickable row gap-10';
+        row.style.marginBottom = '10px';
+        row.innerHTML = `<div class="col flex-1">
+            <div style="font-size:15.5px;font-weight:700">${escHtml(cat)}</div>
+            <div style="font-size:12.5px;color:var(--text2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(browsingIsCustom && catCanTiki ? `대화형 · ${preview}` : preview)}</div>
+          </div>
+          <span style="font-size:12.5px;color:var(--text3)">${catItems.length}</span>`;
+        if (browsingIsCustom) {
+          const bDel = document.createElement('button');
+          bDel.className = 'icon-btn sm'; bDel.style.color = 'var(--text3)'; bDel.innerHTML = SVG.trash;
+          bDel.onclick = (e) => {
+            e.stopPropagation();
+            openConfirmModal('소분류 삭제', `'${browsingEnv} > ${cat}' (${catItems.length}문장)를 삭제할까요?`, () => {
+              customItems = customItems.filter((it) => !(it.env === browsingEnv && it.category === cat));
+              if (selectedIsCustom && selectedEnv === browsingEnv && selectedCategory === cat) { selectedCategory = '전체'; currentIndex = 0; }
+              pruneOrphanWeakKeys(); saveCustomItems(); savePrefs();
+              if (!customItems.some((it) => it.env === browsingEnv)) { activeHomeTab = TAB_MY_DATA; showScreen('HOME'); }
+              else renderSubcats();
+              showToast(`'${cat}' 소분류가 삭제되었습니다.`);
+            });
+          };
+          row.appendChild(bDel);
+        }
+        const chev = document.createElement('span');
+        chev.style.cssText = 'color:var(--text3);display:inline-flex'; chev.innerHTML = SVG.next.replace('<svg ', '<svg width="18" height="18" fill="currentColor" ');
+        row.appendChild(chev);
+        row.onclick = () => {
+          const launchTiki = catCanTiki && prefs.isTikiTakaMode;
+          enterCategory({ isCustom: browsingIsCustom, env: browsingEnv, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki });
+        };
+        body.appendChild(row);
+      });
+    }
+
+    // ==================== SCREEN 3: FOCUS LIST ====================
+    function renderFocusList() {
+      const list = getActiveList();
+      $('focusTitle').textContent = bookmarkOnly ? '북마크 문장' : (weakOnly ? '약점 문장' : (searchQuery.trim() ? `"${searchQuery.trim()}"` : (selectedCategory === '전체' ? (selectedEnv === ENV_ALL ? '전체 문장' : selectedEnv) : selectedCategory)));
+      $('focusCount').textContent = `${list.length}문장`;
+      const body = $('focusBody');
+      body.innerHTML = '';
+      if (!list.length) {
+        body.innerHTML = '<div style="text-align:center;color:var(--text2);padding:48px 0">표시할 문장이 없습니다.</div>';
+        return;
+      }
+
+      list.forEach((item, idx) => {
+        const isCustomItem = selectedIsCustom || customItems.includes(item);
+        const isWeak = weakSet.has(itemKey(item));
+        let meta = String(idx + 1).padStart(2, '0');
+        if (!isCustomItem || customSetHasDialogue(item.env, item.category)) meta += /^partner$/i.test(item.speaker) ? ' · 상대' : ' · 나';
+        else meta += ' · 내 자료';
+        if (item.bookmarked) meta += ' · 북마크';
+        if (isWeak) meta += ' · 약점';
+
+        const row = document.createElement('div');
+        row.className = 'card clickable row gap-10' + (idx === currentIndex ? ' highlight' : '');
+        row.style.cssText = 'padding:13px 12px 13px 16px;margin-bottom:10px';
+        row.innerHTML = `<div class="col flex-1">
+            <div style="font-size:11px;font-weight:700;color:${isWeak ? 'var(--danger)' : 'var(--text3)'}">${escHtml(meta)}</div>
+            <div style="font-size:15px;font-weight:700;margin-top:4px;line-height:1.3">${escHtml(item.en)}</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:4px">${escHtml(item.kr)}</div>
+          </div>`;
+        const bSpk = document.createElement('button');
+        bSpk.className = 'icon-btn sm accent'; bSpk.innerHTML = SVG.speaker;
+        bSpk.onclick = (e) => {
+          e.stopPropagation();
+          stopAllAudio(false);
+          const slot = isAiPartnerTurn(item) ? effectivePartnerVoiceSlot() : effectiveExampleVoiceSlot();
+          ttsSpeak(item.en, slot, prefs.speechRate, 'SINGLE_ITEM');
+        };
+        row.appendChild(bSpk);
+        row.onclick = () => {
+          stopAllAudio(false);
+          if (supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery)) prefs.isTikiTakaMode = false;
+          currentIndex = idx; dialogueFinishedFlag = false;
+          resetFeedbackPanels(); savePrefs(); showScreen('PRACTICE');
+        };
+        body.appendChild(row);
+      });
+    }
+
+    // ==================== SCREEN 4: PRACTICE ====================
+    function buildClickableSentenceHtml(sentence, usePartnerVoice) {
+      return String(sentence || '').replace(/[A-Za-z0-9'’-]+/g, (m) => {
+        const clean = m.replace(/’/g, "'");
+        return `<span class="word-tap" data-word="${escHtml(clean)}" data-partner="${usePartnerVoice ? '1' : '0'}">${escHtml(m)}</span>`;
+      });
+    }
+
+    function findPartnerForCurrentBubble(list, idx) {
+      const cur = list[idx];
+      if (!cur) return null;
+      if (isAiPartnerTurn(cur)) return cur;
+      const prev = list[idx - 1];
+      return (prev && prev.env === cur.env && prev.category === cur.category && isAiPartnerTurn(prev)) ? prev : null;
+    }
+
+    function renderPractice() {
+      const list = getActiveList();
+      $('practiceTitle').textContent = bookmarkOnly ? '북마크 복습' : (weakOnly ? '약점 복습' : (searchQuery.trim() ? `"${searchQuery.trim()}"` : (selectedCategory === '전체' ? (selectedEnv === ENV_ALL ? '전체' : selectedEnv) : selectedCategory)));
+      $('btnDockSpeed').textContent = `${prefs.speechRate}x`;
+      $('resultSheet').classList.toggle('open', resultCardVisible);
+      updatePracticeDockMicUi();
+
+      if (!list.length) {
+        $('practiceProgressText').textContent = '0 / 0';
+        $('practiceProgressFill').style.width = '0%';
+        $('practiceModePill').style.display = 'none';
+        $('partnerBubble').style.display = 'none';
+        $('btnCardHideEn').style.display = 'none';
+        $('btnCardBookmark').style.display = 'none';
+        $('cardBadge').className = 'card-badge muted';
+        $('cardBadge').textContent = '비어 있음';
+        $('cardKr').textContent = '연습할 문장이 없습니다.';
+        $('cardEn').textContent = '';
+        $('cardTip').textContent = '';
+        return;
+      }
+
+      $('btnCardHideEn').style.display = '';
+      $('btnCardBookmark').style.display = '';
+      if (currentIndex < 0 || currentIndex >= list.length) currentIndex = 0;
+      $('practiceProgressText').textContent = `${currentIndex + 1} / ${list.length}`;
+      $('practiceProgressFill').style.width = `${Math.max(4, Math.round(((currentIndex + 1) / list.length) * 100))}%`;
+
+      const item = list[currentIndex];
+      const tikiVisual = isTikiTakaVisualActive();
+      const isAiTurn = isAiPartnerTurn(item);
+
+      const pill = $('practiceModePill');
+      pill.style.display = '';
+      pill.textContent = isShadowing
+        ? '쉐도잉 반복 중 · 탭하여 중지'
+        : (isHandsFree ? '핸즈프리 진행 중 · 탭하여 중지' : (tikiVisual ? (prefs.isRoleSwapped ? '티키타카 · 상대방 역할 (탭하여 교대)' : '티키타카 · 내 역할 (탭하여 교대)') : '선택 집중 · 전체 문장 목록'));
+
+      const pBubble = $('partnerBubble');
+      if (tikiVisual) {
+        pBubble.style.display = '';
+        const pItem = findPartnerForCurrentBubble(list, currentIndex);
+        if (pItem) {
+          const vLbl = voiceSlotDisplayLabel(effectivePartnerVoiceSlot());
+          $('partnerMeta').textContent = (isAiTurn && isPartnerSpeaking) ? `상대방 말하는 중 · ${vLbl}` : (dialogueFinishedFlag ? `상대방 마무리 · ${vLbl}` : `상대방 · ${vLbl}`);
+          $('btnPartnerPlay').style.display = '';
+          $('partnerEn').innerHTML = buildClickableSentenceHtml(pItem.en, true);
+          $('partnerKr').textContent = pItem.kr;
+          $('partnerKr').style.display = '';
+        } else {
+          $('partnerMeta').textContent = prefs.isRoleSwapped ? '역할 교대 · 내가 먼저 시작' : '대화 시작';
+          $('btnPartnerPlay').style.display = 'none';
+          $('partnerEn').textContent = '아래 문장을 먼저 영어로 말해 대화를 시작해 보세요.';
+          $('partnerKr').style.display = 'none';
+        }
+      } else {
+        pBubble.style.display = 'none';
+      }
+
+      const nextSame = (list[currentIndex + 1] && list[currentIndex + 1].env === item.env && list[currentIndex + 1].category === item.category && !isAiPartnerTurn(list[currentIndex + 1])) ? list[currentIndex + 1] : null;
+      const mainItem = (tikiVisual && isAiTurn && nextSame) ? nextSame : item;
+      const mainIsAi = isAiPartnerTurn(mainItem);
+      const mainIsWeak = weakSet.has(itemKey(mainItem));
+
+      const badge = $('cardBadge');
+      if (isShadowing || isHandsFree) {
+        badge.className = 'card-badge';
+        badge.textContent = isAiTurn ? '상대방 대사' : '내 대사';
+      } else if (tikiVisual) {
+        if (dialogueFinishedFlag) { badge.className = 'card-badge success'; badge.textContent = '대화 완료'; }
+        else if (isAiTurn && nextSame) { badge.className = 'card-badge muted'; badge.textContent = isPartnerSpeaking ? '곧 내 차례' : '내 차례 준비'; }
+        else if (isAiTurn && !nextSame) { badge.className = 'card-badge muted'; badge.textContent = '상대방 마무리'; }
+        else { badge.className = 'card-badge' + (mainIsWeak ? ' danger' : ''); badge.textContent = mainIsWeak ? '내 차례 · 약점' : '내 차례'; }
+      } else {
+        const isCustomItem = selectedIsCustom || customItems.includes(mainItem);
+        const showRole = !isCustomItem || customSetHasDialogue(mainItem.env, mainItem.category);
+        const baseTag = !showRole ? '내 자료' : (/^partner$/i.test(mainItem.speaker) ? '상대방 문장' : '내 문장');
+        badge.className = 'card-badge' + (mainIsWeak ? ' danger' : '');
+        badge.textContent = mainIsWeak ? `${baseTag} · 약점` : baseTag;
+      }
+
+      const btnHide = $('btnCardHideEn');
+      btnHide.innerHTML = prefs.hideEnglish ? SVG.eyeOff : SVG.eye;
+      btnHide.style.color = prefs.hideEnglish ? 'var(--accent)' : 'var(--text3)';
+      const btnBm = $('btnCardBookmark');
+      btnBm.innerHTML = mainItem.bookmarked ? SVG.bmFill : SVG.bmOut;
+      btnBm.style.color = mainItem.bookmarked ? 'var(--warning)' : 'var(--text3)';
+
+      const cKr = $('cardKr'), cEn = $('cardEn'), cTip = $('cardTip');
+      cKr.className = 'card-kr' + (prefs.isLargeFont ? ' large' : '');
+      cEn.className = 'card-en' + (prefs.isLargeFont ? ' large' : '');
+      cEn.onclick = null;
+
+      if (tikiVisual && dialogueFinishedFlag) {
+        cKr.textContent = '이 상황의 대화를 끝까지 완료했습니다.';
+        cEn.classList.add('masked');
+        cEn.textContent = '처음부터 다시 대화하기';
+        cEn.onclick = restartCurrentCategoryDialogue;
+        cTip.textContent = '상단 역할 버튼을 눌러 반대 역할로도 연습해 보세요.';
+        cTip.style.display = '';
+        return;
+      }
+      if (tikiVisual && isAiTurn && !nextSame) {
+        cKr.textContent = isPartnerSpeaking ? '상대방의 마무리 대사를 듣고 있습니다.' : '상단 스피커를 누르면 마무리 대사가 재생됩니다.';
+        cEn.style.color = 'var(--text2)';
+        cEn.innerHTML = buildClickableSentenceHtml(mainItem.en, true);
+        cTip.textContent = mainItem.tip || '';
+        cTip.style.display = mainItem.tip ? '' : 'none';
+        return;
+      }
+
+      cEn.style.color = '';
+      cKr.textContent = mainItem.kr;
+      const shouldMask = prefs.hideEnglish && !revealTemp && (!tikiVisual || !isAiTurn || !!nextSame);
+      if (shouldMask) {
+        cEn.classList.add('masked');
+        cEn.textContent = '탭하여 영어 문장 보기';
+        cEn.onclick = () => { revealTemp = true; renderPractice(); };
+      } else {
+        cEn.innerHTML = buildClickableSentenceHtml(mainItem.en, mainIsAi);
+      }
+      cTip.textContent = mainItem.tip || '';
+      cTip.style.display = mainItem.tip ? '' : 'none';
+    }
+
+    function updatePracticeDockMicUi() {
+      const pttRow = $('dockPttRow'), manRow = $('dockManualRow'), mic = $('btnDockMic'), cap = $('dockCaption');
+      if (prefs.sttInputMode === STT_MODE_PTT) {
+        pttRow.style.display = 'flex';
+        manRow.classList.remove('open');
+        const active = isPttHolding || isSttListening;
+        mic.classList.toggle('listening', active);
+        cap.textContent = active ? '듣는 중 · 손을 떼면 채점' : '꾹 눌러서 말하기';
+      } else {
+        if (isSttListening) {
+          pttRow.style.display = 'none';
+          manRow.classList.add('open');
+          $('btnManualFinish').textContent = prefs.sttInputMode === STT_MODE_MANUAL ? '말하기 완료 · 채점' : '지금 채점하기';
+          cap.textContent = prefs.sttInputMode === STT_MODE_MANUAL ? '잠시 생각해도 끊기지 않습니다' : '말이 끝나면 자동 채점됩니다';
+        } else {
+          pttRow.style.display = 'flex';
+          manRow.classList.remove('open');
+          mic.classList.remove('listening');
+          cap.textContent = prefs.sttInputMode === STT_MODE_MANUAL ? '탭하여 말하기 (여유 모드)' : '탭하여 말하기';
+        }
+      }
+    }
+
+    // ==================== TIKI-TAKA ACTIONS ====================
+    function startCurrentTikiTakaTurnIfPartner() {
+      if (!isTikiTakaActiveContext()) return;
+      const item = getActiveList()[currentIndex];
+      if (!item || !isAiPartnerTurn(item)) return;
+      if (IS_NATIVE && ttsState.initializing) { pendingPartnerSpeak = true; renderPractice(); return; }
+      if (!ensureEnglishTtsReadyOrPrompt()) { isPartnerSpeaking = false; renderPractice(); return; }
+      isPartnerSpeaking = true; renderPractice();
+      speakCurrentItem('TIKITAKA_PARTNER');
+    }
+
+    function replayPartnerBubble() {
+      const list = getActiveList();
+      const pItem = findPartnerForCurrentBubble(list, currentIndex);
+      if (!pItem || !ensureEnglishTtsReadyOrPrompt()) return;
+      stopAllAudio(false);
+      const cur = list[currentIndex];
+      const slot = effectivePartnerVoiceSlot();
+      if (isTikiTakaActiveContext() && !dialogueFinishedFlag && cur && isAiPartnerTurn(cur)) {
+        isPartnerSpeaking = true; renderPractice();
+        if (!ttsSpeak(pItem.en, slot, prefs.speechRate, 'TIKITAKA_PARTNER')) { isPartnerSpeaking = false; renderPractice(); }
+      } else {
+        ttsSpeak(pItem.en, slot, prefs.speechRate, 'PARTNER_REPLAY');
+      }
+    }
+
+    function toggleRoleSwap() {
+      if (!isTikiTakaActiveContext()) return;
+      stopAllAudio(false); dialogueFinishedFlag = false;
+      prefs.isRoleSwapped = !prefs.isRoleSwapped;
+      const list = getActiveList();
+      if (list.length) {
+        const cur = list[currentIndex] || list[0];
+        currentIndex = Math.max(0, list.findIndex((it) => it.env === cur.env && it.category === cur.category));
+      }
+      savePrefs(); resetFeedbackPanels(); renderPractice();
+      showToast(prefs.isRoleSwapped ? '역할 교대: 상대방 역할을 직접 말합니다.' : '기본 역할(나)로 돌아왔습니다.');
+      startCurrentTikiTakaTurnIfPartner();
+    }
+
+    function navigateTurn(delta) {
+      const list = getActiveList();
+      if (!list.length) return;
+      const wasFinished = dialogueFinishedFlag;
+      stopAllAudio(false); dialogueFinishedFlag = false;
+      if (!isTikiTakaActiveContext()) {
+        currentIndex = (currentIndex + delta + list.length) % list.length;
+        resetFeedbackPanels(); renderPractice(); return;
+      }
+      const n = list.length, cur = list[currentIndex] || list[0];
+      let nextIdx = currentIndex;
+      if (delta > 0) {
+        const nxt = list[currentIndex + 1];
+        const pair = !wasFinished && isAiPartnerTurn(cur) && nxt && nxt.env === cur.env && nxt.category === cur.category && !isAiPartnerTurn(nxt);
+        nextIdx = (currentIndex + (pair ? 2 : 1)) % n;
+      } else {
+        const prev = list[currentIndex - 1];
+        const onSecond = !isAiPartnerTurn(cur) && prev && prev.env === cur.env && prev.category === cur.category && isAiPartnerTurn(prev);
+        let t = (currentIndex - (onSecond ? 2 : 1) + n) % n;
+        const ti = list[t], b = list[t - 1];
+        if (!isAiPartnerTurn(ti) && b && b.env === ti.env && b.category === ti.category && isAiPartnerTurn(b)) t -= 1;
+        nextIdx = t;
+      }
+      currentIndex = nextIdx;
+      resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner();
+    }
+
+    function restartCurrentCategoryDialogue() {
+      const list = getActiveList();
+      if (!list.length) return;
+      const cur = list[currentIndex] || list[0];
+      currentIndex = Math.max(0, list.findIndex((it) => it.env === cur.env && it.category === cur.category));
+      stopAllAudio(false); dialogueFinishedFlag = false;
+      resetFeedbackPanels(); renderPractice();
+      if (isTikiTakaActiveContext()) startCurrentTikiTakaTurnIfPartner();
+    }
+
+    // ==================== MODAL HOST & DIALOGS ====================
+    let modalAllowOutsideClose = true;
+    let modalOnClose = null;
+
+    function openModal(id, title, bodyEl, footerButtons, opts = {}) {
+      closeModal(true);
+      activeModalId = id;
+      modalAllowOutsideClose = opts.cancelOutside !== false;
+      modalOnClose = opts.onClose || null;
+      $('modalTitle').textContent = title;
+      const mb = $('modalBody'); mb.innerHTML = ''; mb.appendChild(bodyEl);
+      const mf = $('modalFooter'); mf.innerHTML = '';
+      if (footerButtons && footerButtons.length) {
+        mf.style.display = 'flex';
+        footerButtons.forEach((b) => {
+          const btn = document.createElement('button');
+          btn.className = 'modal-btn' + (b.variant ? ` ${b.variant}` : '');
+          btn.textContent = b.label;
+          btn.onclick = b.onClick;
+          mf.appendChild(btn);
+        });
+      } else {
+        mf.style.display = 'none';
+      }
+      $('modalBackdrop').classList.add('open');
+    }
+
+    function closeModal(silent) {
+      if (!activeModalId && !$('modalBackdrop').classList.contains('open')) return;
+      const cb = modalOnClose;
+      activeModalId = null; modalOnClose = null;
+      $('modalBackdrop').classList.remove('open');
+      if (cb && !silent) cb();
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      const div = document.createElement('div');
+      div.style.cssText = 'font-size:14px;color:var(--text2);line-height:1.5;padding:6px 0';
+      div.textContent = message;
+      openModal('CONFIRM', title, div, [
+        { label: '취소', onClick: () => closeModal() },
+        { label: '삭제', variant: 'danger', onClick: () => { closeModal(); onConfirm(); } }
+      ]);
+    }
+
+    function showMissingEnglishTtsModal() {
+      if (!IS_NATIVE || activeModalId === 'MISSING_TTS') return;
+      const div = document.createElement('div');
+      div.innerHTML = `<div style="font-size:13.5px;color:var(--text);line-height:1.45">
+        원어민 발음 재생과 말하기 연습을 위해 기기에 영어(미국) 오프라인 TTS 음성이 필요합니다.<br><br>
+        <b>[지금 설치하기]</b>를 눌러 영어(미국) 음성을 받은 뒤 뒤로가기를 누르면 자동으로 적용됩니다.
+      </div>
+      <div class="row gap-8" style="margin-top:14px">
+        <button class="btn-tonal flex-1" id="btnTtsRecheck">설치 완료 · 다시 확인</button>
+        <button class="btn-tonal flex-1" id="btnTtsEngSet">TTS 엔진 설정</button>
+      </div>`;
+      div.querySelector('#btnTtsRecheck').onclick = () => { closeModal(); window.Android.refreshTtsVoices(); };
+      div.querySelector('#btnTtsEngSet').onclick = () => { closeModal(); window.Android.openTtsSettings(); };
+      openModal('MISSING_TTS', '영어 음성 데이터 설치 필요', div, [
+        { label: '나중에', onClick: () => closeModal() },
+        { label: '지금 설치하기', variant: 'primary', onClick: () => { closeModal(); window.Android.openTtsInstall(); } }
+      ]);
+    }
+
+    function buildVoiceSelectionDom(container) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div class="sec-title">상대방 음성 선택</div>
+        <div id="vsPartnerGroup"></div>
+        <div class="sec-title">내 음성 · 예시 발음 선택</div>
+        <div id="vsMyGroup"></div>
+        <div class="row gap-8" style="margin:10px 0 8px">
+          <button class="btn-tonal flex-1" data-prev="1">미국 여성</button>
+          <button class="btn-tonal flex-1" data-prev="2">미국 남성</button>
+          <button class="btn-tonal" style="flex:0.8" data-prev="3">음성 3</button>
+          <button class="btn-tonal" style="flex:0.8" data-prev="4">음성 4</button>
+        </div>
+        <button class="btn-primary" style="height:42px;border-radius:11px;font-size:13px" id="btnOpenVoicePicker">기기 내장 음성 3 · 4 지정하기</button>
+        <div id="vsNote" style="font-size:11.5px;color:var(--text2);margin-top:6px;line-height:1.4"></div>`;
+      container.appendChild(wrap);
+
+      wrap.querySelectorAll('[data-prev]').forEach((b) => {
+        b.onclick = () => {
+          const slot = Number(b.dataset.prev);
+          if ((slot === VOICE_CUSTOM_3 || slot === VOICE_CUSTOM_4) && !isCustomSlotInstalled(slot)) {
+            showCustomVoicePickerModal(slot, 2);
+            return;
+          }
+          stopAllAudio(false);
+          ttsSpeak('Hello, how can I help you today?', slot, prefs.speechRate, 'VOICE_PREVIEW');
+        };
+      });
+      wrap.querySelector('#btnOpenVoicePicker').onclick = () => showCustomVoicePickerModal(VOICE_CUSTOM_3, 2);
+
+      const refresh = () => {
+        const v3Ok = isCustomSlotInstalled(VOICE_CUSTOM_3);
+        const v4Ok = isCustomSlotInstalled(VOICE_CUSTOM_4);
+        const v3Txt = !prefs.voice3Id ? '음성 3 (탭하여 내장 음성 지정)' : (v3Ok ? `음성 3 (${prefs.voice3Label || '사용자 지정'})` : `음성 3 (${prefs.voice3Label || '미설치'} · 다시 지정)`);
+        const v4Txt = !prefs.voice4Id ? '음성 4 (탭하여 내장 음성 지정)' : (v4Ok ? `음성 4 (${prefs.voice4Label || '사용자 지정'})` : `음성 4 (${prefs.voice4Label || '미설치'} · 다시 지정)`);
+
+        const pGrp = wrap.querySelector('#vsPartnerGroup');
+        pGrp.innerHTML = '';
+        const pOpts = [
+          [VOICE_FEMALE, '미국 여성 (기본)'],
+          [VOICE_MALE, '미국 남성 (기본)'],
+          [VOICE_CUSTOM_3, v3Txt],
+          [VOICE_CUSTOM_4, v4Txt]
+        ];
+        const curP = effectivePartnerVoiceSlot();
+        pOpts.forEach(([val, label]) => {
+          const el = document.createElement('label');
+          el.className = 'radio-item';
+          el.innerHTML = `<input type="radio" name="partnerVoiceRadio" value="${val}" ${curP === val ? 'checked' : ''} /><span>${escHtml(label)}</span>`;
+          el.querySelector('input').onchange = () => {
+            if ((val === VOICE_CUSTOM_3 || val === VOICE_CUSTOM_4) && !isCustomSlotInstalled(val)) {
+              refresh(); showCustomVoicePickerModal(val, 0); return;
+            }
+            prefs.partnerVoiceSlot = val; savePrefs();
+            if (currentScreen === 'PRACTICE') renderPractice();
+          };
+          pGrp.appendChild(el);
+        });
+
+        const mGrp = wrap.querySelector('#vsMyGroup');
+        mGrp.innerHTML = '';
+        const mOpts = [
+          [EXAMPLE_VOICE_AUTO, '자동 (상대방과 다른 성별)'],
+          [VOICE_FEMALE, '미국 여성 (기본)'],
+          [VOICE_MALE, '미국 남성 (기본)'],
+          [VOICE_CUSTOM_3, v3Txt],
+          [VOICE_CUSTOM_4, v4Txt]
+        ];
+        const curM = (prefs.exampleVoiceMode === VOICE_CUSTOM_3 && !v3Ok) || (prefs.exampleVoiceMode === VOICE_CUSTOM_4 && !v4Ok) ? EXAMPLE_VOICE_AUTO : prefs.exampleVoiceMode;
+        mOpts.forEach(([val, label]) => {
+          const el = document.createElement('label');
+          el.className = 'radio-item';
+          el.innerHTML = `<input type="radio" name="myVoiceRadio" value="${val}" ${curM === val ? 'checked' : ''} /><span>${escHtml(label)}</span>`;
+          el.querySelector('input').onchange = () => {
+            if ((val === VOICE_CUSTOM_3 || val === VOICE_CUSTOM_4) && !isCustomSlotInstalled(val)) {
+              refresh(); showCustomVoicePickerModal(val, 1); return;
+            }
+            prefs.exampleVoiceMode = val; savePrefs();
+            if (currentScreen === 'PRACTICE') renderPractice();
+          };
+          mGrp.appendChild(el);
+        });
+
+        wrap.querySelector('#vsNote').textContent = ttsState.usCount > 0 || !ttsState.totalCount
+          ? `감지된 영어 음성 ${ttsState.totalCount}개 (미국 ${ttsState.usCount}개) · 음성 3·4를 상대방과 내 음성에 각각 배정할 수 있습니다.`
+          : `미국 영어 음성이 없어 설치된 영어 음성(${ttsState.totalCount}개)으로 재생 중입니다.`;
+      };
+      refresh();
+      return refresh;
+    }
+
+    function showCustomVoicePickerModal(initialSlot = VOICE_CUSTOM_3, assignRole = 2) {
+      let editingSlot = initialSlot === VOICE_CUSTOM_4 ? VOICE_CUSTOM_4 : VOICE_CUSTOM_3;
+      const body = document.createElement('div');
+      body.innerHTML = `<div style="font-size:12.5px;color:var(--text2);margin-bottom:8px">지정할 슬롯 선택</div>
+        <div class="row gap-8" style="margin-bottom:10px">
+          <button class="btn-tonal flex-1" id="vpSlot3">음성 3에 지정</button>
+          <button class="btn-tonal flex-1" id="vpSlot4">음성 4에 지정</button>
+        </div>
+        <div class="row gap-8" style="background:var(--muted);border:1px solid var(--divider);border-radius:11px;padding:10px 12px;margin-bottom:12px">
+          <div class="flex-1" id="vpStatus" style="font-size:12.5px;font-weight:600"></div>
+          <button id="vpClear" style="color:var(--danger);font-size:12.5px;font-weight:700;display:none">해제</button>
+        </div>
+        <div class="row gap-8" style="margin-bottom:8px">
+          <div class="flex-1" id="vpHead" style="font-size:12px;color:var(--text2)"></div>
+          <button class="pill" id="vpRefresh" style="gap:4px">${SVG.refresh.replace('<svg ', '<svg width="14" height="14" fill="currentColor" ')} 새로고침</button>
+        </div>
+        <div id="vpList" style="max-height:240px;overflow-y:auto"></div>
+        ${IS_NATIVE ? `<div class="row gap-8" style="margin-top:12px">
+          <button class="btn-tonal flex-1" id="vpInstall">${SVG.download.replace('<svg ', '<svg width="15" height="15" fill="currentColor" ')} 기기에서 음성 더 받기</button>
+          <button class="btn-tonal flex-1" id="vpSysSet">${SVG.settings.replace('<svg ', '<svg width="15" height="15" fill="currentColor" ')} TTS 엔진 설정</button>
+        </div>` : ''}`;
+
+      const refresh = () => {
+        const sel3 = editingSlot === VOICE_CUSTOM_3;
+        const b3 = body.querySelector('#vpSlot3'), b4 = body.querySelector('#vpSlot4');
+        b3.style.cssText = `flex:1;${sel3 ? 'background:var(--accent-soft);color:var(--accent-text);border:1px solid var(--accent);font-weight:700' : ''}`;
+        b4.style.cssText = `flex:1;${!sel3 ? 'background:var(--accent-soft);color:var(--accent-text);border:1px solid var(--accent);font-weight:700' : ''}`;
+
+        const curId = sel3 ? prefs.voice3Id : prefs.voice4Id;
+        const curLbl = sel3 ? prefs.voice3Label : prefs.voice4Label;
+        const curOk = isCustomSlotInstalled(editingSlot);
+        const stEl = body.querySelector('#vpStatus');
+        stEl.textContent = !curId ? `음성 ${editingSlot}: 아직 지정되지 않음` : (curOk ? `음성 ${editingSlot}: ${curLbl || '사용자 지정'}` : `음성 ${editingSlot}: 미설치 (다시 선택)`);
+        stEl.style.color = !curId ? 'var(--text2)' : (curOk ? 'var(--accent-text)' : 'var(--warning)');
+        const clr = body.querySelector('#vpClear');
+        clr.style.display = curId ? '' : 'none';
+        clr.onclick = () => {
+          if (sel3) { prefs.voice3Id = ''; prefs.voice3Label = ''; } else { prefs.voice4Id = ''; prefs.voice4Label = ''; }
+          if (prefs.partnerVoiceSlot === editingSlot) prefs.partnerVoiceSlot = VOICE_FEMALE;
+          if (prefs.exampleVoiceMode === editingSlot) prefs.exampleVoiceMode = EXAMPLE_VOICE_AUTO;
+          savePrefs(); refresh(); if (activeSettingsVoiceRefresh) activeSettingsVoiceRefresh();
+        };
+
+        body.querySelector('#vpHead').textContent = `감지된 영어 음성 ${ttsState.voices.length}개 · 눌러서 지정`;
+        const listEl = body.querySelector('#vpList');
+        listEl.innerHTML = '';
+        if (!ttsState.voices.length) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text2);font-size:12.5px;padding:20px 8px">감지된 영어 음성이 없습니다. [새로고침]을 눌러 주세요.</div>';
+          return;
+        }
+        ttsState.voices.forEach((opt) => {
+          const is3 = prefs.voice3Id === opt.id, is4 = prefs.voice4Id === opt.id;
+          const active = (sel3 && is3) || (!sel3 && is4);
+          const card = document.createElement('div');
+          card.className = 'card clickable row gap-10' + (active ? ' accent-soft' : '');
+          card.style.cssText = 'padding:11px 10px 11px 14px;margin-bottom:8px';
+          const badge = is3 ? ' · 음성 3' : (is4 ? ' · 음성 4' : '');
+          card.innerHTML = `<div class="col flex-1">
+              <div style="font-size:14px;font-weight:700;color:${active ? 'var(--accent-text)' : 'var(--text)'}">${escHtml(opt.label + badge)}</div>
+              <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${escHtml(opt.localeTag)} · ${IS_NATIVE ? '오프라인 내장' : '기기 음성'}</div>
+            </div>`;
+          const spk = document.createElement('button');
+          spk.className = 'icon-btn sm accent'; spk.style.background = 'var(--muted)'; spk.innerHTML = SVG.speaker;
+          spk.onclick = (e) => { e.stopPropagation(); previewVoiceOption(opt); };
+          card.appendChild(spk);
+          card.onclick = () => {
+            if (editingSlot === VOICE_CUSTOM_3) {
+              if (prefs.voice4Id === opt.id) { prefs.voice4Id = ''; prefs.voice4Label = ''; }
+              prefs.voice3Id = opt.id; prefs.voice3Label = opt.label;
+            } else {
+              if (prefs.voice3Id === opt.id) { prefs.voice3Id = ''; prefs.voice3Label = ''; }
+              prefs.voice4Id = opt.id; prefs.voice4Label = opt.label;
+            }
+            if (assignRole === 0) prefs.partnerVoiceSlot = editingSlot;
+            else if (assignRole === 1) prefs.exampleVoiceMode = editingSlot;
+            savePrefs();
+            if (currentScreen === 'PRACTICE') renderPractice();
+            if (activeSettingsVoiceRefresh) activeSettingsVoiceRefresh();
+            refresh();
+            showToast(`음성 ${editingSlot} 지정: ${opt.label}`);
+          };
+          listEl.appendChild(card);
+        });
+      };
+
+      body.querySelector('#vpSlot3').onclick = () => { editingSlot = VOICE_CUSTOM_3; refresh(); };
+      body.querySelector('#vpSlot4').onclick = () => { editingSlot = VOICE_CUSTOM_4; refresh(); };
+      body.querySelector('#vpRefresh').onclick = () => {
+        if (IS_NATIVE) window.Android.refreshTtsVoices();
+        else { initWebTtsVoices(); refresh(); showToast(`영어 음성 ${ttsState.voices.length}개 확인됨`); }
+      };
+      const bi = body.querySelector('#vpInstall'); if (bi) bi.onclick = () => window.Android.openTtsInstall();
+      const bs = body.querySelector('#vpSysSet'); if (bs) bs.onclick = () => window.Android.openTtsSettings();
+
+      activeVoiceModalRefresh = refresh;
+      refresh();
+      openModal('VOICE_PICKER', '기기 내장 영어 음성 선택', body, [
+        { label: '닫기', onClick: () => closeModal() }
+      ], { onClose: () => { activeVoiceModalRefresh = null; } });
+    }
+
+    function showSettingsModal() {
+      stopAllAudio(false);
+      const body = document.createElement('div');
+
+      // 1. Themes
+      body.innerHTML += '<div class="sec-title">화면 테마</div>';
+      THEMES.forEach((th) => {
+        const l = document.createElement('label');
+        l.className = 'radio-item';
+        l.innerHTML = `<input type="radio" name="themeRad" value="${th.id}" ${prefs.appThemeIndex === th.id ? 'checked' : ''} />
+          <div><div><b>${escHtml(th.title)}</b></div><div class="radio-desc">${escHtml(th.description)}</div></div>`;
+        l.querySelector('input').onchange = () => {
+          prefs.appThemeIndex = th.id; savePrefs(); applyTheme();
+          if (currentScreen === 'PRACTICE') renderPractice();
+        };
+        body.appendChild(l);
+      });
+
+      // 2. STT Mode
+      const sttTitle = document.createElement('div'); sttTitle.className = 'sec-title'; sttTitle.textContent = '말하기 인식 방식';
+      body.appendChild(sttTitle);
+      [
+        [STT_MODE_PTT, '꾹 눌러서 말하기 (추천)', '누르는 동안 계속 듣고 손을 떼면 채점'],
+        [STT_MODE_MANUAL, '여유 모드 (시작/완료 버튼)', '생각해도 끊기지 않고 완료를 눌러 채점'],
+        [STT_MODE_AUTO, '자동 종료 모드', '말이 멈추면 자동 채점']
+      ].forEach(([val, title, desc]) => {
+        const l = document.createElement('label'); l.className = 'radio-item';
+        l.innerHTML = `<input type="radio" name="sttRad" value="${val}" ${prefs.sttInputMode === val ? 'checked' : ''} />
+          <div><div>${escHtml(title)}</div><div class="radio-desc">${escHtml(desc)}</div></div>`;
+        l.querySelector('input').onchange = () => {
+          prefs.sttInputMode = val; savePrefs();
+          if (currentScreen === 'PRACTICE') updatePracticeDockMicUi();
+        };
+        body.appendChild(l);
+      });
+
+      // 3. Font Size
+      const fTitle = document.createElement('div'); fTitle.className = 'sec-title'; fTitle.textContent = '문장 글자 크기';
+      body.appendChild(fTitle);
+      const fRow = document.createElement('div'); fRow.className = 'row gap-12';
+      [[false, '보통'], [true, '크게']].forEach(([val, lbl]) => {
+        const l = document.createElement('label'); l.className = 'radio-item';
+        l.innerHTML = `<input type="radio" name="fontRad" ${prefs.isLargeFont === val ? 'checked' : ''} /><span>${lbl}</span>`;
+        l.querySelector('input').onchange = () => { prefs.isLargeFont = val; savePrefs(); if (currentScreen === 'PRACTICE') renderPractice(); };
+        fRow.appendChild(l);
+      });
+      body.appendChild(fRow);
+
+      // 4. Voice Selection
+      const refVoice = buildVoiceSelectionDom(body);
+      activeSettingsVoiceRefresh = refVoice;
+
+      // 5. TikiTaka threshold
+      const pTitle = document.createElement('div'); pTitle.className = 'sec-title'; pTitle.textContent = '티키타카 통과 기준';
+      body.appendChild(pTitle);
+      const pRow = document.createElement('div'); pRow.className = 'row gap-12';
+      [[60, '60%'], [70, '70% (추천)'], [80, '80%']].forEach(([val, lbl]) => {
+        const l = document.createElement('label'); l.className = 'radio-item';
+        l.innerHTML = `<input type="radio" name="passRad" ${prefs.tikiTakaPassThreshold === val ? 'checked' : ''} /><span>${lbl}</span>`;
+        l.querySelector('input').onchange = () => { prefs.tikiTakaPassThreshold = val; savePrefs(); };
+        pRow.appendChild(l);
+      });
+      body.appendChild(pRow);
+
+      const autoChk = document.createElement('label'); autoChk.className = 'radio-item';
+      autoChk.innerHTML = `<input type="checkbox" ${prefs.autoMicAfterPartner ? 'checked' : ''} />
+        <span style="font-size:12px;color:var(--text2)">상대방 말 끝난 뒤 자동 마이크 켜기 (여유/자동 모드)</span>`;
+      autoChk.querySelector('input').onchange = (e) => { prefs.autoMicAfterPartner = e.target.checked; savePrefs(); };
+      body.appendChild(autoChk);
+
+      // 6. App Info
+      const iTitle = document.createElement('div'); iTitle.className = 'sec-title'; iTitle.textContent = '앱 정보';
+      body.appendChild(iTitle);
+      const ver = IS_NATIVE && window.Android.getAppVersion ? window.Android.getAppVersion() : 'v1.0 (Offline PWA)';
+      const envTag = IS_NATIVE ? 'Android 네이티브 앱 모드' : (IS_IOS ? 'iPhone 오프라인 PWA 모드' : '웹 오프라인 PWA 모드');
+      const info = document.createElement('div');
+      info.style.cssText = 'background:var(--muted);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--text2);line-height:1.45';
+      info.innerHTML = `Speaking Trainer ${escHtml(ver)}<br>실행 모드: ${envTag}<br>제작: Made by JB<br>기본 ${defaultItems.length}문장 (9개 환경 · 45개 주제) · 내 자료 ${customItems.length}문장`;
+      body.appendChild(info);
+
+      openModal('SETTINGS', '설정', body, [
+        { label: '닫기', onClick: () => closeModal() }
+      ], { onClose: () => { activeSettingsVoiceRefresh = null; } });
+    }
+
+    function showPracticeMoreModal() {
+      const canTiki = supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery);
+      const editableCustom = getActivePracticeTargetItem();
+      const canEdit = editableCustom && customItems.includes(editableCustom);
+      const sttLbl = prefs.sttInputMode === STT_MODE_MANUAL ? '여유 모드' : (prefs.sttInputMode === STT_MODE_AUTO ? '자동 종료' : '꾹 눌러 말하기');
+
+      const actions = [];
+      if (canTiki) {
+        if (isTikiTakaActiveContext()) {
+          actions.push(['선택 집중 모드로 전환 (문장 목록)', () => { stopAllAudio(false); prefs.isTikiTakaMode = false; savePrefs(); showScreen('FOCUS_LIST'); }]);
+          actions.push([prefs.isRoleSwapped ? '역할 교대 해제 (기본 나 역할)' : '역할 교대 (상대방 역할 말하기)', toggleRoleSwap]);
+        } else {
+          actions.push(['티키타카 대화 모드로 전환', () => { stopAllAudio(false); prefs.isTikiTakaMode = true; dialogueFinishedFlag = false; savePrefs(); resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner(); }]);
+        }
+      } else {
+        actions.push(['전체 문장 목록 보기', () => showScreen('FOCUS_LIST')]);
+      }
+      actions.push([`말하기 방식 변경 (${sttLbl})`, showQuickSttModal]);
+      actions.push(['음성 변경 (상대방 · 내 음성)', showQuickVoiceModal]);
+      actions.push([isShadowing ? '쉐도잉 자동 반복 중지' : '쉐도잉 자동 반복 시작', () => {
+        if (isShadowing) stopAutoLoops();
+        else if (getActiveList().length && ensureEnglishTtsReadyOrPrompt()) { stopAllAudio(false); dialogueFinishedFlag = false; isShadowing = true; renderPractice(); speakCurrentItem('SHADOW_ITEM'); }
+      }]);
+      actions.push([isHandsFree ? '핸즈프리 따라말하기 중지' : '핸즈프리 따라말하기 시작', () => {
+        if (isHandsFree) stopAutoLoops();
+        else if (getActiveList().length && ensureEnglishTtsReadyOrPrompt()) { stopAllAudio(false); dialogueFinishedFlag = false; isHandsFree = true; showToast('핸즈프리 모드: 원음 후 따라 말할 시간을 자동으로 줍니다.'); renderPractice(); speakCurrentItem('HANDSFREE_ITEM'); }
+      }]);
+      actions.push(['녹음 및 억양(Pitch) 분석', showPitchModal]);
+      actions.push([`틀린 단어 모아보기 (${wrongWords.length})`, showWrongWordsModal]);
+      if (canEdit) actions.push(['현재 문장 수정 / 삭제', () => showEditSentenceModal(editableCustom)]);
+
+      const body = document.createElement('div');
+      actions.forEach(([label, fn]) => {
+        const b = document.createElement('button');
+        b.className = 'menu-item'; b.textContent = label;
+        b.onclick = () => { closeModal(); fn(); };
+        body.appendChild(b);
+      });
+      openModal('PRACTICE_MORE', '연습 도구', body, [{ label: '닫기', onClick: () => closeModal() }]);
+    }
+
+    function showQuickSttModal() {
+      const body = document.createElement('div');
+      [[STT_MODE_PTT, '꾹 눌러서 말하기 (무전기 · 추천)'], [STT_MODE_MANUAL, '여유 모드 (시작/완료 버튼)'], [STT_MODE_AUTO, '자동 종료 모드 (말 멈춤 시 채점)']].forEach(([val, lbl]) => {
+        const l = document.createElement('label'); l.className = 'radio-item';
+        l.innerHTML = `<input type="radio" name="qStt" ${prefs.sttInputMode === val ? 'checked' : ''} /><span>${lbl}</span>`;
+        l.querySelector('input').onchange = () => {
+          prefs.sttInputMode = val; savePrefs();
+          if (currentScreen === 'PRACTICE') updatePracticeDockMicUi();
+          showToast(`변경됨: ${lbl}`); closeModal();
+        };
+        body.appendChild(l);
+      });
+      openModal('QUICK_STT', '말하기 인식 방식', body, [{ label: '닫기', onClick: () => closeModal() }]);
+    }
+
+    function showQuickVoiceModal() {
+      const body = document.createElement('div');
+      const ref = buildVoiceSelectionDom(body);
+      activeSettingsVoiceRefresh = ref;
+      openModal('QUICK_VOICE', '음성 변경 (상대방 · 내 음성)', body, [{ label: '닫기', onClick: () => closeModal() }], {
+        onClose: () => { if (activeSettingsVoiceRefresh === ref) activeSettingsVoiceRefresh = null; }
+      });
+    }
+
+    function showPitchModal() {
+      const item = getActivePracticeTargetItem();
+      if (!item) return;
+      const body = document.createElement('div');
+      body.innerHTML = `<div style="font-size:14.5px;font-weight:700;line-height:1.35;margin-bottom:12px">${escHtml(item.en)}</div>
+        <canvas class="pitch-canvas" id="pitchCanvas"></canvas>
+        <div id="pitchSummary" style="font-size:12.5px;color:var(--text2);line-height:1.4;margin:10px 0 14px;white-space:pre-line">녹음 버튼을 눌러 문장을 말한 뒤 중지하면 억양을 분석합니다.</div>
+        <div class="row gap-8">
+          <button class="btn-primary" style="flex:1.2;height:42px;border-radius:11px;font-size:13px" id="btnPitchRec">억양 녹음</button>
+          <button class="btn-tonal" style="flex:0.9;height:42px" id="btnPitchPlay">내 발음</button>
+          <button class="btn-tonal" style="flex:0.95;height:42px" id="btnPitchAb">A/B 비교</button>
+        </div>`;
+      activePitchCanvas = body.querySelector('#pitchCanvas');
+      activePitchSummary = body.querySelector('#pitchSummary');
+      activePitchRecBtn = body.querySelector('#btnPitchRec');
+      activePitchRecBtn.onclick = togglePitchRecording;
+      body.querySelector('#btnPitchPlay').onclick = playMyRecording;
+      body.querySelector('#btnPitchAb').onclick = startAbCompare;
+
+      openModal('PITCH', '녹음 · 억양 분석', body, [{ label: '닫기', onClick: () => closeModal() }], {
+        onClose: () => {
+          if (isRecording) stopRecordingSilently();
+          stopPlayback();
+          activePitchCanvas = null; activePitchSummary = null; activePitchRecBtn = null;
+        }
+      });
+      requestAnimationFrame(() => drawPitchCanvas(activePitchCanvas, lastPitchRef, lastPitchUser));
+    }
+
+    function showWrongWordsModal() {
+      stopAllAudio(false); stopWrongWordLoop(); passedDrillWords.clear();
+      const body = document.createElement('div');
+      body.innerHTML = `<div id="wwmBanner" style="background:var(--muted);color:var(--text2);font-size:12px;padding:8px 12px;border-radius:10px;margin-bottom:10px">단어를 눌러 1.0x 발음을 듣거나 마이크 아이콘으로 재도전하세요.</div>
+        <div id="wwmList" style="max-height:260px;overflow-y:auto;margin-bottom:10px"></div>
+        <div class="row gap-8">
+          <button class="btn-primary" style="flex:1.2;height:42px;border-radius:10px;font-size:13px" id="wwmLoop"></button>
+          <button class="btn-tonal" style="flex:0.85;height:42px" id="wwmClear">전체 삭제</button>
+        </div>`;
+
+      const bEl = body.querySelector('#wwmBanner');
+      activeWrongWordBannerUpdater = (msg) => { bEl.textContent = msg || '단어를 눌러 1.0x 발음을 들어보세요.'; };
+
+      const refresh = () => {
+        const btnLoop = body.querySelector('#wwmLoop');
+        btnLoop.textContent = isWrongWordLooping ? '연속 듣기 중지' : `전체 연속 듣기 (${wrongWords.length})`;
+        btnLoop.style.background = isWrongWordLooping ? 'var(--warning)' : 'var(--accent)';
+        const listEl = body.querySelector('#wwmList');
+        listEl.innerHTML = '';
+        if (!wrongWords.length) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text3);font-size:13.5px;padding:28px 0">모아둔 틀린 단어가 없습니다.</div>';
+          return;
+        }
+        wrongWords.forEach((word) => {
+          const passed = passedDrillWords.has(word.toLowerCase());
+          const drilling = drillTargetWord && drillTargetWord.toLowerCase() === word.toLowerCase();
+          const row = document.createElement('div');
+          row.className = 'row gap-8';
+          row.style.cssText = `padding:8px 8px 8px 12px;border-radius:11px;margin-bottom:8px;background:${drilling ? 'var(--accent-soft)' : (passed ? 'var(--success-soft)' : 'var(--muted)')}`;
+          const lbl = document.createElement('div');
+          lbl.className = 'flex-1'; lbl.style.cssText = `font-size:14.5px;font-weight:700;cursor:pointer;color:${passed ? 'var(--success)' : 'var(--text)'}`;
+          lbl.textContent = word;
+          lbl.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
+          const spk = document.createElement('button'); spk.className = 'icon-btn sm'; spk.innerHTML = SVG.speaker;
+          spk.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
+          const mic = document.createElement('button'); mic.className = 'icon-btn sm' + (drilling ? ' accent' : ''); mic.innerHTML = drilling ? SVG.stop : SVG.mic;
+          mic.onclick = () => {
+            stopWrongWordLoop();
+            if (drilling && isSttListening) { cancelStt(); drillTargetWord = null; refresh(); }
+            else startSingleWordDrillStt(word);
+          };
+          const del = document.createElement('button'); del.className = 'icon-btn sm'; del.style.color = 'var(--text3)'; del.innerHTML = SVG.close;
+          del.onclick = () => { stopWrongWordLoop(); if (drilling) { cancelStt(); drillTargetWord = null; } removeWrongWord(word); };
+          row.appendChild(lbl); row.appendChild(spk); row.appendChild(mic); row.appendChild(del);
+          listEl.appendChild(row);
+        });
+      };
+
+      body.querySelector('#wwmLoop').onclick = () => {
+        if (isWrongWordLooping) { stopWrongWordLoop(); refresh(); }
+        else if (wrongWords.length && ensureEnglishTtsReadyOrPrompt()) {
+          stopAllAudio(false); isWrongWordLooping = true; wrongWordLoopIndex = 0; refresh(); speakNextWrongWordInLoop();
+        }
+      };
+      body.querySelector('#wwmClear').onclick = () => {
+        if (!wrongWords.length) return;
+        openConfirmModal('틀린 단어 전체 삭제', `모아둔 틀린 단어 ${wrongWords.length}개를 모두 삭제할까요?`, () => {
+          stopWrongWordLoop(); cancelStt(); drillTargetWord = null;
+          wrongWords = []; passedDrillWords.clear(); savePrefs();
+          if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+          showToast('틀린 단어가 모두 삭제되었습니다.');
+        });
+      };
+
+      activeWrongWordsModalRefresh = refresh;
+      refresh();
+      openModal('WRONG_WORDS', '틀린 단어 모아보기', body, [{ label: '닫기', onClick: () => closeModal() }], {
+        onClose: () => {
+          stopWrongWordLoop();
+          if (drillTargetWord) cancelStt();
+          activeWrongWordsModalRefresh = null;
+          activeWrongWordBannerUpdater = null;
+        }
+      });
+    }
+
+    function showDirectAddModal() {
+      stopAllAudio(false);
+      const today = todayDateTag();
+      const body = document.createElement('div');
+      body.innerHTML = `<div class="sec-title" style="margin-top:0">분류 설정</div>
+        <input class="field-input" id="daGroup" value="개인연습" placeholder="대분류 (예: 개인연습, 기능안전, 사이버보안)" style="margin-bottom:6px" />
+        <input class="field-input" id="daCat" value="${today}" placeholder="소분류 (예: ${today}, HARA·안전목표)" style="margin-bottom:10px" />
+        <div style="font-size:11.5px;color:var(--text2);margin-bottom:8px">상대방 말과 내 말을 한 세트로 입력하세요. 한쪽만 입력해도 저장됩니다.</div>
+        <div id="daTurns"></div>
+        <button class="btn-outline-accent" id="btnAddTurn">+ 다음 대화 추가</button>`;
+
+      const turnsEl = body.querySelector('#daTurns');
+      const rows = [];
+
+      const refreshHeaders = () => {
+        rows.forEach((r, idx) => {
+          r.titleEl.textContent = `대화 ${idx + 1}`;
+          r.delBtn.style.display = rows.length > 1 ? '' : 'none';
+        });
+      };
+
+      const addTurn = (focusNew) => {
+        if (rows.length >= 20) { showToast('한 번에 최대 20개 대화(40문장)까지 추가할 수 있습니다.'); return; }
+        const card = document.createElement('div');
+        card.className = 'turn-card';
+        card.innerHTML = `<div class="row" style="margin-bottom:8px">
+            <div class="flex-1 t-title" style="font-size:13.5px;font-weight:700"></div>
+            <button class="t-del" style="color:var(--danger);font-size:12px;font-weight:700">삭제</button>
+          </div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--text2);margin-bottom:4px">상대방 말 (Partner)</div>
+          <input class="field-input p-kr" placeholder="상대방 한글 (예: 어떻게 도와드릴까요?)" style="margin-bottom:5px" />
+          <input class="field-input p-en" placeholder="상대방 영어 (예: How can I help you?)" style="margin-bottom:10px" autocapitalize="sentences" />
+          <div style="font-size:11.5px;font-weight:700;color:var(--accent-text);margin-bottom:4px">내 말 (Me)</div>
+          <input class="field-input m-kr" placeholder="내 한글 (예: 아메리카노 한 잔 주세요.)" style="margin-bottom:5px" />
+          <input class="field-input m-en" placeholder="내 영어 (예: I'd like an Americano, please.)" style="margin-bottom:5px" autocapitalize="sentences" />
+          <input class="field-input m-tip" placeholder="발음·표현 팁 (선택)" />`;
+        const rowObj = {
+          card,
+          titleEl: card.querySelector('.t-title'),
+          delBtn: card.querySelector('.t-del'),
+          pKr: card.querySelector('.p-kr'),
+          pEn: card.querySelector('.p-en'),
+          mKr: card.querySelector('.m-kr'),
+          mEn: card.querySelector('.m-en'),
+          tip: card.querySelector('.m-tip')
+        };
+        rowObj.delBtn.onclick = () => {
+          if (rows.length > 1) {
+            const i = rows.indexOf(rowObj);
+            if (i >= 0) rows.splice(i, 1);
+            card.remove();
+            refreshHeaders();
+          }
+        };
+        rows.push(rowObj);
+        turnsEl.appendChild(card);
+        refreshHeaders();
+        if (focusNew) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          rowObj.pKr.focus();
+        }
+      };
+
+      addTurn(false);
+      body.querySelector('#btnAddTurn').onclick = () => addTurn(true);
+
+      openModal('DIRECT_ADD', '대화 직접 추가', body, [
+        { label: '취소', onClick: () => closeModal() },
+        {
+          label: '저장', variant: 'primary', onClick: () => {
+            const rawG = sanitizeTextField(body.querySelector('#daGroup').value, 60);
+            const grp = (!rawG || rawG === ENV_CUSTOM || rawG === ENV_ALL) ? '개인연습' : rawG;
+            const rawC = sanitizeTextField(body.querySelector('#daCat').value, 80);
+            const cat = (!rawC || rawC === '전체') ? today : rawC;
+            const built = [];
+            for (let i = 0; i < rows.length; i++) {
+              const r = rows[i];
+              const pKr = sanitizeTextField(r.pKr.value, 500), pEn = sanitizeTextField(r.pEn.value, 500);
+              const mKr = sanitizeTextField(r.mKr.value, 500), mEn = sanitizeTextField(r.mEn.value, 500);
+              const tip = sanitizeTextField(r.tip.value, 500);
+              const pAny = !!(pKr || pEn), mAny = !!(mKr || mEn);
+              if (pAny && (!pKr || !pEn)) {
+                showToast(`대화 ${i + 1}의 상대방 한글과 영어를 모두 입력해 주세요.`);
+                (!pKr ? r.pKr : r.pEn).focus(); return;
+              }
+              if (mAny && (!mKr || !mEn)) {
+                showToast(`대화 ${i + 1}의 내 한글과 영어를 모두 입력해 주세요.`);
+                (!mKr ? r.mKr : r.mEn).focus(); return;
+              }
+              if (pAny) built.push({ env: grp, category: cat, speaker: 'Partner', kr: pKr, en: pEn, tip: mAny ? '' : tip, bookmarked: false });
+              if (mAny) built.push({ env: grp, category: cat, speaker: 'Me', kr: mKr, en: mEn, tip, bookmarked: false });
+            }
+            if (!built.length) { showToast('최소 1개 이상의 문장을 입력해 주세요.'); return; }
+            const remain = Math.max(0, MAX_CUSTOM_TOTAL_ROWS - customItems.length);
+            if (!remain) { showToast(`최대 ${MAX_CUSTOM_TOTAL_ROWS}문장까지 저장할 수 있습니다.`); return; }
+            const toAdd = built.slice(0, remain);
+            customItems.push(...toAdd);
+            saveCustomItems();
+            closeModal();
+            const launchTiki = customSetHasDialogue(grp, cat) && prefs.isTikiTakaMode;
+            enterCategory({ isCustom: true, env: grp, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki });
+            showToast(`${toAdd.length}개 문장 저장 완료 (${grp} · ${cat})`);
+          }
+        }
+      ], { cancelOutside: false });
+    }
+
+    function showEditSentenceModal(target) {
+      stopAllAudio(false);
+      const today = todayDateTag();
+      const isPartner = /^partner$/i.test(target.speaker);
+      const body = document.createElement('div');
+      body.innerHTML = `<input class="field-input" id="edGrp" value="${escHtml(target.env)}" placeholder="대분류" style="margin-bottom:6px" />
+        <input class="field-input" id="edCat" value="${escHtml(target.category)}" placeholder="소분류" style="margin-bottom:8px" />
+        <div class="row gap-12" style="margin-bottom:8px">
+          <label class="radio-item"><input type="radio" name="edSpk" value="Me" ${!isPartner ? 'checked' : ''} /><span>나 (Me)</span></label>
+          <label class="radio-item"><input type="radio" name="edSpk" value="Partner" ${isPartner ? 'checked' : ''} /><span>상대방 (Partner)</span></label>
+        </div>
+        <input class="field-input" id="edKr" value="${escHtml(target.kr)}" placeholder="한글 상황 / 문장" style="margin-bottom:6px" />
+        <input class="field-input" id="edEn" value="${escHtml(target.en)}" placeholder="영어 문장" style="margin-bottom:6px" autocapitalize="sentences" />
+        <input class="field-input" id="edTip" value="${escHtml(target.tip)}" placeholder="발음·표현 팁 (선택)" />`;
+
+      openModal('EDIT_ITEM', '문장 수정', body, [
+        {
+          label: '삭제', variant: 'danger', onClick: () => {
+            const idx = customItems.indexOf(target);
+            if (idx >= 0) customItems.splice(idx, 1);
+            pruneOrphanWeakKeys(); saveCustomItems(); closeModal();
+            const rem = getActiveList();
+            if (!rem.length) { currentIndex = 0; activeHomeTab = TAB_MY_DATA; showScreen('HOME'); }
+            else { currentIndex = Math.min(currentIndex, rem.length - 1); showScreen('FOCUS_LIST'); }
+          }
+        },
+        { label: '취소', onClick: () => closeModal() },
+        {
+          label: '저장', variant: 'primary', onClick: () => {
+            const rawG = sanitizeTextField(body.querySelector('#edGrp').value, 60);
+            const grp = (!rawG || rawG === ENV_CUSTOM || rawG === ENV_ALL) ? '개인연습' : rawG;
+            const rawC = sanitizeTextField(body.querySelector('#edCat').value, 80);
+            const cat = (!rawC || rawC === '전체') ? today : rawC;
+            const spk = body.querySelector('input[name="edSpk"]:checked')?.value === 'Partner' ? 'Partner' : 'Me';
+            const kr = sanitizeTextField(body.querySelector('#edKr').value, 500);
+            const en = sanitizeTextField(body.querySelector('#edEn').value, 500);
+            const tip = sanitizeTextField(body.querySelector('#edTip').value, 500);
+            if (!kr || !en) { showToast('한글과 영어 문장을 모두 입력해 주세요.'); return; }
+            const idx = customItems.indexOf(target);
+            if (idx >= 0) customItems[idx] = { env: grp, category: cat, speaker: spk, kr, en, tip, bookmarked: !!target.bookmarked };
+            pruneOrphanWeakKeys(); saveCustomItems(); closeModal();
+            const launchTiki = customSetHasDialogue(grp, cat) && prefs.isTikiTakaMode;
+            enterCategory({ isCustom: true, env: grp, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki });
+          }
+        }
+      ], { cancelOutside: false });
+    }
+
+    // ==================== CSV IMPORT / EXPORT (window.Android vs Web/iOS) ====================
+    function triggerCsvImport() {
+      if (IS_NATIVE) {
+        window.Android.importCsv();
+      } else {
+        const inp = $('webCsvFileInput');
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    function triggerCsvExport() {
+      if (!customItems.length) { showToast('내보낼 사용자 지정 문장이 없습니다.'); return; }
+      const csv = buildCsvText(customItems);
+      if (IS_NATIVE) {
+        window.Android.exportCsv('custom_speaking.csv', csv);
+      } else {
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'custom_speaking.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`CSV 내보내기 완료 (${customItems.length}문장)`);
+      }
+    }
+
+    // ==================== EVENT WIRING & BOOT ====================
+    function wireStaticUi() {
+      $('btnHomeSearch').innerHTML = SVG.search;
+      $('btnHomeSettings').innerHTML = SVG.settings;
+      $('btnSubcatBack').innerHTML = SVG.back;
+      $('btnSubcatSettings').innerHTML = SVG.settings;
+      $('btnFocusBack').innerHTML = SVG.back;
+      $('btnFocusSettings').innerHTML = SVG.settings;
+      $('btnPracticeBack').innerHTML = SVG.back;
+      $('btnPracticeMore').innerHTML = SVG.more;
+      $('btnPracticeSettings').innerHTML = SVG.settings;
+      $('btnPartnerPlay').innerHTML = SVG.speaker;
+      $('btnResultClose').innerHTML = SVG.close;
+      $('btnDockPrev').innerHTML = SVG.prev;
+      $('btnDockSpeaker').innerHTML = SVG.speaker;
+      $('btnDockMic').innerHTML = SVG.mic;
+      $('btnDockNext').innerHTML = SVG.next;
+
+      $('navTab0').innerHTML = `${SVG.home}<span>학습</span>`;
+      $('navTab1').innerHTML = `${SVG.review}<span>복습</span>`;
+      $('navTab2').innerHTML = `${SVG.folder}<span>내 자료</span>`;
+
+      for (let i = 0; i < 3; i++) {
+        $(`navTab${i}`).onclick = () => {
+          if (activeHomeTab !== i) {
+            stopWrongWordLoop();
+            if (drillTargetWord) cancelStt();
+            lastWrongWordBannerMsg = '';
+            activeHomeTab = i;
+            $('homeBody').scrollTop = 0;
+            renderHome();
+          }
+        };
+      }
+
+      $('btnHomeSearch').onclick = () => {
+        showHomeSearch = !showHomeSearch;
+        if (!showHomeSearch) { searchQuery = ''; $('homeSearchInput').value = ''; }
+        renderHome();
+        if (showHomeSearch) $('homeSearchInput').focus();
+      };
+      $('homeSearchInput').addEventListener('input', (e) => {
+        searchQuery = (e.target.value || '').trim();
+        if (currentScreen === 'HOME') renderHomeBody();
+      });
+
+      $('btnHomeSettings').onclick = showSettingsModal;
+      $('btnSubcatSettings').onclick = showSettingsModal;
+      $('btnFocusSettings').onclick = showSettingsModal;
+      $('btnPracticeSettings').onclick = showSettingsModal;
+      $('btnSubcatBack').onclick = () => { activeHomeTab = browsingIsCustom ? TAB_MY_DATA : TAB_LEARN; showScreen('HOME'); };
+      $('btnFocusBack').onclick = navigateBackFromFocusList;
+      $('btnPracticeBack').onclick = navigateBackFromPractice;
+      $('btnPracticeMore').onclick = showPracticeMoreModal;
+      $('btnPartnerPlay').onclick = replayPartnerBubble;
+      $('btnResultClose').onclick = () => { resultCardVisible = false; $('resultSheet').classList.remove('open'); };
+
+      $('practiceModePill').onclick = () => {
+        if (isShadowing || isHandsFree) { stopAutoLoops(); showToast('자동 반복을 중지했습니다.'); }
+        else if (isTikiTakaActiveContext()) toggleRoleSwap();
+        else showScreen('FOCUS_LIST');
+      };
+
+      $('btnCardHideEn').onclick = () => { prefs.hideEnglish = !prefs.hideEnglish; revealTemp = false; savePrefs(); renderPractice(); };
+      $('btnCardBookmark').onclick = () => {
+        const it = getActivePracticeTargetItem();
+        if (!it) return;
+        it.bookmarked = !it.bookmarked;
+        if (customItems.includes(it)) saveCustomItems(); else saveDefaultBookmarks();
+        const upd = getActiveList();
+        if (upd.length && currentIndex >= upd.length) currentIndex = upd.length - 1;
+        renderPractice();
+      };
+
+      $('btnDockPrev').onclick = () => navigateTurn(-1);
+      $('btnDockNext').onclick = () => navigateTurn(1);
+      $('btnDockSpeaker').onclick = () => { stopAllAudio(false); speakCurrentItem('SINGLE_ITEM'); };
+      $('btnDockSpeed').onclick = () => {
+        prefs.speechRate = prefs.speechRate === 1.0 ? 0.8 : (prefs.speechRate === 0.8 ? 1.2 : 1.0);
+        $('btnDockSpeed').textContent = `${prefs.speechRate}x`;
+        savePrefs();
+      };
+
+      const mic = $('btnDockMic');
+      mic.addEventListener('contextmenu', (e) => e.preventDefault());
+      mic.addEventListener('click', () => { if (prefs.sttInputMode !== STT_MODE_PTT) startSttSession(false); });
+      mic.addEventListener('pointerdown', handlePttDown);
+      window.addEventListener('pointerup', handlePttUp);
+      window.addEventListener('pointercancel', handlePttUp);
+
+      // Cleanly stop audio/STT/recording when browser tab or iOS PWA goes to background
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && !IS_NATIVE) {
+          stopAllAudio(false);
+          if (currentScreen === 'PRACTICE') renderPractice();
+          else if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
+        }
+      });
+
+      $('btnManualFinish').onclick = requestSttFinishAndGrade;
+      $('btnManualCancel').onclick = () => { cancelStt(); resultCardVisible = false; $('resultSheet').classList.remove('open'); };
+
+      // Delegated 1.0x single-word pronunciation tap on Partner bubble, Main card, and Result sheet
+      document.addEventListener('click', (e) => {
+        const span = e.target.closest && e.target.closest('.word-tap');
+        if (!span) return;
+        const w = span.getAttribute('data-word');
+        const p = span.getAttribute('data-partner') === '1';
+        if (w) speakSingleWordAt1x(w, p);
+      });
+
+      $('modalBackdrop').addEventListener('click', (e) => {
+        if (e.target === $('modalBackdrop') && modalAllowOutsideClose) closeModal();
+      });
+      $('modalBody').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('field-input')) {
+          const fields = Array.from($('modalBody').querySelectorAll('input.field-input'));
+          const idx = fields.indexOf(e.target);
+          if (idx >= 0 && idx < fields.length - 1) {
+            e.preventDefault();
+            fields[idx + 1].focus();
+          }
+        }
+      });
+
+      $('webCsvFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) { showToast('CSV 파일 크기가 너무 큽니다 (최대 5MB).'); return; }
+        try {
+          const buf = await file.arrayBuffer();
+          let text = '';
+          try {
+            text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+          } catch (_) {
+            try { text = new TextDecoder('euc-kr').decode(buf); }
+            catch (__) { text = new TextDecoder('utf-8').decode(buf); }
+          }
+          const baseName = (file.name || '').replace(/\.[^.]+$/, '');
+          const [defG, defS] = deriveGroupAndSubFromFileName(baseName);
+          const parsed = parseCustomCsvText(text, defG, defS);
+          if (!parsed.length) { showToast('CSV에서 읽을 수 있는 문장을 찾지 못했습니다.'); return; }
+          mergeCustomItems(parsed);
+        } catch (_) {
+          showToast('CSV 파일을 읽는 중 오류가 발생했습니다.');
+        }
+      });
+    }
+
+    async function boot() {
+      loadPrefs();
+      wireStaticUi();
+      applyTheme();
+
+      // Load 450 starter dialogues from ./starter_sentences.csv (served offline by Android Asset interceptor or PWA SW)
+      try {
+        const res = await fetch('./starter_sentences.csv');
+        if (res.ok) {
+          const text = await res.text();
+          defaultItems = parseDefaultCsvText(text);
+          applySavedDefaultBookmarks();
+        }
+      } catch (_) {}
+
+      // Auto-migrate any legacy native custom_sentences.csv if upgrading from earlier Android native APK
+      if (IS_NATIVE && !customItems.length && typeof window.Android.getLegacyCustomCsv === 'function') {
+        try {
+          const legacy = window.Android.getLegacyCustomCsv();
+          if (legacy && legacy.trim()) {
+            const migrated = parseCustomCsvText(legacy, '개인연습', todayDateTag());
+            if (migrated.length) { customItems = migrated; saveCustomItems(); }
+          }
+        } catch (_) {}
+      }
+
+      pruneOrphanWeakKeys();
+
+      if (IS_NATIVE) {
+        try {
+          const initJson = window.Android.getTtsStatusJson();
+          if (initJson) window.__onNativeTtsStatus(JSON.parse(initJson));
+        } catch (_) {}
+      } else {
+        initWebTtsVoices();
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      }
+
+      showScreen('HOME');
+    }
+
+    boot();
+  })();
+  </script>
+</body>
+</html>

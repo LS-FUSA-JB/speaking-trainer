@@ -1,0 +1,26 @@
+{
+  "name": "Speaking Trainer",
+  "short_name": "SpeakLab",
+  "description": "영어 말하기 티키타카 · 선택 집중 · 발음 채점 · 억양 분석 오프라인 트레이너 (Made by JB)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

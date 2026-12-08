@@ -1,16 +1,10 @@
 package com.jb.speaklab
 
 import android.Manifest
-import android.content.Context
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -29,23 +23,15 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import android.text.Editable
-import android.text.InputType
-import android.text.Spannable
-import android.text.SpannableStringBuilder
-import android.text.TextPaint
-import android.text.TextUtils
-import android.text.TextWatcher
-import android.text.method.LinkMovementMethod
-import android.text.style.ClickableSpan
-import android.text.style.ForegroundColorSpan
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.widget.*
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -55,6 +41,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -64,278 +53,51 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
-
-data class DialogueItem(
-    val env: String,
-    val category: String,
-    val speaker: String,
-    val kr: String,
-    val en: String,
-    val tip: String,
-    var bookmarked: Boolean = false
-)
 
 data class OfflineVoiceOption(
     val id: String,
     val label: String,
     val localeTag: String,
+    val gender: String,
     val voice: Voice
 )
-
-enum class AppScreen {
-    HOME,
-    SUBCATS,
-    FOCUS_LIST,
-    PRACTICE
-}
-
-class PitchGraphView(context: Context) : View(context) {
-    private var refContour: List<Float?> = emptyList()
-    private var userContour: List<Float?> = emptyList()
-
-    private val density = resources.displayMetrics.density
-    private fun dpF(v: Float): Float = v * density
-    private fun spF(v: Float): Float = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics
-    )
-
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dpF(1f) }
-    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = dpF(0.8f)
-        pathEffect = DashPathEffect(floatArrayOf(dpF(4f), dpF(4f)), 0f)
-    }
-    private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#2563EB")
-        style = Paint.Style.STROKE
-        strokeWidth = dpF(2.2f)
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val userPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#059669")
-        style = Paint.Style.STROKE
-        strokeWidth = dpF(2.6f)
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = spF(10.5f) }
-    private var hintTextColor = Color.parseColor("#6B7280")
-
-    fun applyTheme(theme: AppTheme) {
-        bgPaint.color = theme.surfaceMuted
-        borderPaint.color = theme.divider
-        gridPaint.color = theme.divider
-        refPaint.color = theme.accent
-        userPaint.color = theme.success
-        hintTextColor = theme.textSecondary
-        invalidate()
-    }
-
-    fun setContours(ref: List<Float?>, user: List<Float?>) {
-        refContour = ref
-        userContour = user
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-
-        val radius = dpF(12f)
-        val padL = dpF(12f)
-        val padR = dpF(12f)
-        val padT = dpF(24f)
-        val padB = dpF(12f)
-        val plotW = (w - padL - padR).coerceAtLeast(10f)
-        val plotH = (h - padT - padB).coerceAtLeast(10f)
-
-        canvas.drawRoundRect(0f, 0f, w, h, radius, radius, bgPaint)
-        canvas.drawRoundRect(dpF(0.5f), dpF(0.5f), w - dpF(0.5f), h - dpF(0.5f), radius, radius, borderPaint)
-
-        val midY = padT + plotH * 0.5f
-        val topY = padT + plotH * 0.15f
-        val botY = padT + plotH * 0.85f
-        canvas.drawLine(padL, topY, w - padR, topY, gridPaint)
-        canvas.drawLine(padL, midY, w - padR, midY, gridPaint)
-        canvas.drawLine(padL, botY, w - padR, botY, gridPaint)
-
-        val legendY = dpF(15f)
-        val refLabel = "━ 원어민"
-        labelPaint.color = refPaint.color
-        canvas.drawText(refLabel, padL, legendY, labelPaint)
-        val refLabelW = labelPaint.measureText(refLabel)
-        labelPaint.color = userPaint.color
-        canvas.drawText("━ 내 억양", padL + refLabelW + dpF(14f), legendY, labelPaint)
-
-        if (refContour.isEmpty() && userContour.isEmpty()) {
-            labelPaint.color = hintTextColor
-            canvas.drawText("녹음 후 원어민과 내 억양 곡선이 여기에 표시됩니다.", padL, midY + dpF(4f), labelPaint)
-            return
-        }
-
-        drawSeries(canvas, refContour, refPaint, padL, padT, plotW, plotH)
-        drawSeries(canvas, userContour, userPaint, padL, padT, plotW, plotH)
-    }
-
-    private fun drawSeries(
-        canvas: Canvas,
-        data: List<Float?>,
-        paint: Paint,
-        padL: Float,
-        padT: Float,
-        plotW: Float,
-        plotH: Float
-    ) {
-        if (data.size < 2) return
-        val path = Path()
-        var started = false
-        val maxSemitone = 9f
-        for (i in data.indices) {
-            val st = data[i]
-            if (st == null) { started = false; continue }
-            val clamped = st.coerceIn(-maxSemitone, maxSemitone)
-            val normY = 0.5f - (clamped / (2f * maxSemitone))
-            val x = padL + (i.toFloat() / (data.size - 1)) * plotW
-            val y = padT + normY * plotH
-            if (!started) { path.moveTo(x, y); started = true } else path.lineTo(x, y)
-        }
-        canvas.drawPath(path, paint)
-    }
-}
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val ENV_ALL = "전체"
-        private const val ENV_CUSTOM = "사용자 지정"
+        private const val ASSET_HOST = "appassets.androidplatform.net"
+        private const val START_URL = "https://$ASSET_HOST/index.html"
+
         private const val VOICE_FEMALE = 1
         private const val VOICE_MALE = 2
         private const val VOICE_CUSTOM_3 = 3
         private const val VOICE_CUSTOM_4 = 4
-        private const val EXAMPLE_VOICE_AUTO = 0
 
-        private const val STT_MODE_PTT = 0     // 꾹 눌러서 말하기 (기본)
-        private const val STT_MODE_MANUAL = 1  // 여유 모드 (시작/완료)
-        private const val STT_MODE_AUTO = 2    // 자동 종료
+        private const val STT_MODE_PTT = 0
+        private const val STT_MODE_MANUAL = 1
+        private const val STT_MODE_AUTO = 2
 
-        private const val TAB_LEARN = 0
-        private const val TAB_REVIEW = 1
-        private const val TAB_MY_DATA = 2
-
-        private const val MAX_CUSTOM_IMPORT_ROWS = 3000
-        private const val MAX_CUSTOM_TOTAL_ROWS = 5000
-        private const val MAX_WRONG_WORDS = 500
         private const val MAX_WAV_BYTES = 10L * 1024L * 1024L
         private const val MAX_STT_SEGMENTS = 8
         private const val MAX_STT_SESSION_MS = 45_000L
     }
 
-    private val defaultItems = mutableListOf<DialogueItem>()
-    private val customItems = mutableListOf<DialogueItem>()
-    private val weakSet = mutableSetOf<String>()
-    private val wrongWords = mutableListOf<String>()
+    private lateinit var rootContainer: FrameLayout
+    private lateinit var webView: WebView
+    private val handler = Handler(Looper.getMainLooper())
 
-    // Navigation state
-    private var currentScreen = AppScreen.HOME
-    private var activeHomeTab = TAB_LEARN
-    private var browsingIsCustom = false
-    private var browsingEnv = ENV_ALL
-    private var selectedIsCustom = false
-    private var selectedEnv = ENV_ALL
-    private var selectedCategory = "전체"
-    private var searchQuery = ""
-    private var showHomeSearch = false
-    private var bookmarkOnly = false
-    private var weakOnly = false
-    private var currentIndex = 0
-    private var exportCustomMode = true
-
-    // Settings (persisted)
-    private var appThemeIndex = 0               // 0: 웜 오프화이트(기본), 1: 클린 라이트, 2: 퓨어 다크
-    private var isTikiTakaMode = true
-    private var isRoleSwapped = false
-    private var sttInputMode = STT_MODE_PTT
-    private var tikiTakaPassThreshold = 70
-    private var autoMicAfterPartner = false
-    private var isLargeFont = false
-    private var speechRate = 1.0f
-    private var partnerVoiceSlot = VOICE_FEMALE
-    private var voice3Id = ""
-    private var voice3Label = ""
-    private var voice4Id = ""
-    private var voice4Label = ""
-    private var exampleVoiceMode = EXAMPLE_VOICE_AUTO
-    private var hideEnglish = false
-
-    private val uiTheme: AppTheme
-        get() = ThemeRegistry.get(appThemeIndex)
-
-    // Runtime states
-    private var isShadowing = false
-    private var isHandsFree = false
-    @Volatile private var isRecording = false
-    private var isSttListening = false
-    private var isPttHolding = false
-    private var pttPressStartMs = 0L
-    private var isPartnerSpeaking = false
-    private var dialogueFinishedFlag = false
-    private var revealTemp = false
-    private var resultCardVisible = false
-    private var isSttTransientBanner = false
-    private var recordedItemKey: String? = null
-    private var pendingMicAction: String? = null
-    private var pendingPartnerSpeak = false
-    private val pitchJobCounter = AtomicInteger(0)
-
-    // Continuous STT state
-    private val accumulatedTopChunks = mutableListOf<String>()
-    private val accumulatedAllCandidates = mutableListOf<String>()
-    private var lastPartialText = ""
-    private var sttSessionStartMs = 0L
-    private var sttSegmentCount = 0
-    private var sttFinishRequested = false
-    private var sttRestartRunnable: Runnable? = null
-    private var sttFinishFallbackRunnable: Runnable? = null
-
-    // Wrong Words drill state
-    private var activeWrongWordsDialog: AlertDialog? = null
-    private var activeWrongWordsRefresh: (() -> Unit)? = null
-    private var activeWrongWordBannerUpdate: ((String) -> Unit)? = null
-    private var lastWrongWordBannerMsg = ""
-    private var drillTargetWord: String? = null
-    private val passedDrillWords = mutableSetOf<String>()
-    private var isWrongWordLooping = false
-    private var wrongWordLoopIndex = 0
-    private var wrongWordLoopRunnable: Runnable? = null
-
-    // Pitch Dialog references (kept cleanly outside Practice screen!)
-    private var activePitchDialog: AlertDialog? = null
-    private var activePitchGraphView: PitchGraphView? = null
-    private var activePitchSummaryView: TextView? = null
-    private var activePitchRecBtn: Button? = null
-
-    // Daily stats
-    private var todayDateStr = ""
-    private var todayPracticeCount = 0
-    private var todayScoreSum = 0
-
-    // Audio / TTS / STT
+    // TTS state
     private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var ttsInitializing = false
+    @Volatile private var ttsReady = false
+    @Volatile private var ttsInitializing = false
+    @Volatile private var hasEnglishTtsCached = false
+    @Volatile private var cachedTtsStatusJson = """{"ready":false,"initializing":true,"hasEnglish":false,"notifyUser":false,"usCount":0,"totalCount":0,"voices":[]}"""
+    private var ttsGeneration = 0
     private var femaleVoice: Voice? = null
     private var maleVoice: Voice? = null
     private var hasDistinctGenderVoices = false
@@ -345,113 +107,40 @@ class MainActivity : AppCompatActivity() {
     private var notifyTtsReloadResult = false
     private var ttsReloadRetryPending = false
     private var ttsReloadRetryRunnable: Runnable? = null
-    private var ttsGeneration = 0
-    private var activeSettingsDialog: AlertDialog? = null
-    private var activeMissingTtsDialog: AlertDialog? = null
-    private var activeQuickVoiceDialog: AlertDialog? = null
-    private var activeVoicePickerDialog: AlertDialog? = null
-    private var activeDirectAddDialog: AlertDialog? = null
-    private var activeEditSentenceDialog: AlertDialog? = null
-    private var activeVoicePickerRefresh: (() -> Unit)? = null
-    private var activeSettingsVoiceRefresh: (() -> Unit)? = null
+
+    // STT state
     private var speechRecognizer: SpeechRecognizer? = null
-    private var mediaPlayer: MediaPlayer? = null
+    private var isSttListening = false
+    private var activeSttMode = STT_MODE_PTT
+    private var activeSttIsDrill = false
+    private var sttFinishRequested = false
+    private var sttSessionStartMs = 0L
+    private var sttSegmentCount = 0
+    private val accumulatedTopChunks = mutableListOf<String>()
+    private val accumulatedAllCandidates = mutableListOf<String>()
+    private var lastPartialText = ""
+    private var sttRestartRunnable: Runnable? = null
+    private var sttFinishFallbackRunnable: Runnable? = null
+
+    // Recording & Pitch state
+    @Volatile private var isRecording = false
     private var audioRecord: AudioRecord? = null
     private var recordThread: Thread? = null
-    private val handler = Handler(Looper.getMainLooper())
-    private var handsFreeRunnable: Runnable? = null
+    private var mediaPlayer: MediaPlayer? = null
     private var abCompareRunnable: Runnable? = null
-    private var tikiTakaAdvanceRunnable: Runnable? = null
-    private var autoMicRunnable: Runnable? = null
     private var synthTimeoutRunnable: Runnable? = null
+    private val pitchJobCounter = AtomicInteger(0)
+    private var lastPitchTargetEn = ""
+    private var recordedItemKey: String? = null
+
+    // Permission & SAF state
+    private var pendingMicAction: String? = null
+    private var pendingSttMode = STT_MODE_PTT
+    private var pendingSttIsDrill = false
+    private var pendingRecItemKey: String? = null
+    private var pendingExportCsvText: String? = null
     private var lastBackPressMs = 0L
-
-    // ==================== ROOT SCREEN CONTAINERS ====================
-    private lateinit var rootFrame: FrameLayout
-
-    // Screen 1: Home Shell (Top Bar + Scroll Body + Bottom 3-Tab Bar)
-    private lateinit var homeRoot: LinearLayout
-    private lateinit var homeTopBar: LinearLayout
-    private lateinit var tvHomeHeaderTitle: TextView
-    private lateinit var btnHomeSearchToggle: ImageView
-    private lateinit var btnHomeSettings: ImageView
-    private lateinit var homeSearchWrap: LinearLayout
-    private lateinit var etHomeSearch: EditText
-    private lateinit var homeScroll: ScrollView
-    private lateinit var homeBody: LinearLayout
-    private lateinit var homeBottomDivider: View
-    private lateinit var homeBottomNav: LinearLayout
-    private val tabIcons = mutableListOf<ImageView>()
-    private val tabLabels = mutableListOf<TextView>()
-
-    // Screen 2: Subcategory Picker
-    private lateinit var subcatRoot: LinearLayout
-    private lateinit var subcatTopBar: LinearLayout
-    private lateinit var btnSubcatBack: ImageView
-    private lateinit var tvSubcatTitle: TextView
-    private lateinit var btnSubcatSettings: ImageView
-    private lateinit var subcatScroll: ScrollView
-    private lateinit var subcatBody: LinearLayout
-
-    // Screen 3: Full-Screen Bilingual Focus List
-    private lateinit var focusListRoot: LinearLayout
-    private lateinit var focusTopBar: LinearLayout
-    private lateinit var btnFocusBack: ImageView
-    private lateinit var tvFocusTitle: TextView
-    private lateinit var tvFocusCount: TextView
-    private lateinit var btnFocusSettings: ImageView
-    private lateinit var focusScroll: ScrollView
-    private lateinit var focusBody: LinearLayout
-
-    // Screen 4: Scroll-Free 1-Screen Practice View (Speak / ELSA style)
-    private lateinit var practiceRoot: LinearLayout
-    private lateinit var practiceTopBar: LinearLayout
-    private lateinit var btnPracticeBack: ImageView
-    private lateinit var tvPracticeTitle: TextView
-    private lateinit var tvPracticeProgressText: TextView
-    private lateinit var btnPracticeMore: ImageView
-    private lateinit var btnPracticeSettings: ImageView
-    private lateinit var progressTrack: FrameLayout
-    private lateinit var progressFill: View
-
-    private lateinit var practiceCenterScroll: ScrollView
-    private lateinit var practiceStage: LinearLayout
-    private lateinit var tvModePill: TextView
-    private lateinit var partnerBubbleCard: LinearLayout
-    private lateinit var tvPartnerMeta: TextView
-    private lateinit var btnPartnerPlay: ImageView
-    private lateinit var tvPartnerEn: TextView
-    private lateinit var tvPartnerKr: TextView
-
-    private lateinit var mainCard: LinearLayout
-    private lateinit var tvCardBadge: TextView
-    private lateinit var btnCardHideEn: ImageView
-    private lateinit var btnCardBookmark: ImageView
-    private lateinit var tvCardKr: TextView
-    private lateinit var tvCardEn: TextView
-    private lateinit var tvCardTip: TextView
-
-    // On-demand Bottom Result / Live Transcript Sheet (hidden when idle!)
-    private lateinit var resultSheetCard: LinearLayout
-    private lateinit var tvResultHeader: TextView
-    private lateinit var btnResultClose: ImageView
-    private lateinit var tvResultBody: TextView
-
-    // Pinned Bottom Control Dock
-    private lateinit var practiceDockDivider: View
-    private lateinit var practiceDock: LinearLayout
-    private lateinit var dockPttRow: LinearLayout
-    private lateinit var btnDockPrev: ImageView
-    private lateinit var btnDockSpeakerWrap: FrameLayout
-    private lateinit var ivDockSpeaker: ImageView
-    private lateinit var btnDockMicWrap: FrameLayout
-    private lateinit var ivDockMic: ImageView
-    private lateinit var btnDockSpeed: TextView
-    private lateinit var btnDockNext: ImageView
-    private lateinit var dockManualActiveRow: LinearLayout
-    private lateinit var btnManualFinish: Button
-    private lateinit var btnManualCancel: Button
-    private lateinit var tvDockCaption: TextView
+    private var currentIsDark = false
 
     private val userWavFile: File
         get() = File(cacheDir, "my_voice_sample.wav")
@@ -464,19 +153,28 @@ class MainActivity : AppCompatActivity() {
         pendingMicAction = null
         if (granted) {
             when (action) {
-                "RECORD" -> toggleRecording()
+                "RECORD" -> startPcmRecording(pendingRecItemKey)
                 "STT" -> {
-                    if (sttInputMode == STT_MODE_PTT) {
+                    if (pendingSttMode == STT_MODE_PTT && !pendingSttIsDrill) {
+                        evalJs("window.__onNativeAudioStopped && window.__onNativeAudioStopped()")
                         Toast.makeText(this, "마이크 권한이 허용되었습니다. 버튼을 꾹 누른 채로 말씀하세요.", Toast.LENGTH_SHORT).show()
                     } else {
-                        startSttSession(fromPtt = false)
+                        startSttInternal(pendingSttMode, pendingSttIsDrill)
                     }
                 }
-                "DRILL" -> drillTargetWord?.let { startSingleWordDrillStt(it) }
             }
         } else {
+            when (action) {
+                "RECORD" -> evalJs("window.__onNativeRecState && window.__onNativeRecState(false, ${JSONObject.quote("마이크 권한이 필요합니다.")})")
+                "STT" -> evalJs("window.__onNativeAudioStopped && window.__onNativeAudioStopped()")
+            }
             if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-                dialogBuilder()
+                val styleRes = if (currentIsDark) {
+                    androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert
+                } else {
+                    androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog_Alert
+                }
+                AlertDialog.Builder(this, styleRes)
                     .setTitle("마이크 권한 필요")
                     .setMessage("발음 녹음, 억양 분석 및 음성인식 채점을 위해 마이크 권한이 필요합니다.\n기기 설정에서 마이크 권한을 허용해 주세요.")
                     .setPositiveButton("앱 설정 열기") { _, _ ->
@@ -492,21 +190,179 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val importCustomCsvLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let { loadCustomCsvFromUri(it) }
+    private val importCsvLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { handleCsvImportUri(it) }
     }
 
     private val exportCsvLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
-        uri?.let { saveCsvToUri(it, exportCustomMode) }
+        val payload = pendingExportCsvText
+        pendingExportCsvText = null
+        if (uri != null && payload != null) {
+            try {
+                contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                    stream.write(payload.toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(this, "CSV 내보내기 완료", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "CSV 저장 중 오류가 발생했습니다.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
-    private fun dialogBuilder(): AlertDialog.Builder {
-        val styleRes = if (uiTheme.isDark) {
-            androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert
-        } else {
-            androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog_Alert
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#FAF7F2"))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
-        return AlertDialog.Builder(this, styleRes)
+
+        webView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor("#FAF7F2"))
+            overScrollMode = WebView.OVER_SCROLL_NEVER
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                mediaPlaybackRequiresUserGesture = false
+                allowFileAccess = false
+                allowContentAccess = false
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
+                textZoom = 100
+            }
+            addJavascriptInterface(AndroidBridge(), "Android")
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    val uri = request?.url ?: return null
+                    if (uri.scheme == "https" && uri.host == ASSET_HOST) {
+                        val rawPath = (uri.path ?: "/").removePrefix("/").ifBlank { "index.html" }
+                        if (".." in rawPath) return null
+                        return try {
+                            val stream = assets.open(rawPath)
+                            val mime = when {
+                                rawPath.endsWith(".html", true) -> "text/html"
+                                rawPath.endsWith(".csv", true) -> "text/csv"
+                                rawPath.endsWith(".js", true) -> "application/javascript"
+                                rawPath.endsWith(".css", true) -> "text/css"
+                                rawPath.endsWith(".json", true) || rawPath.endsWith(".webmanifest", true) -> "application/manifest+json"
+                                rawPath.endsWith(".png", true) -> "image/png"
+                                rawPath.endsWith(".svg", true) -> "image/svg+xml"
+                                else -> "application/octet-stream"
+                            }
+                            WebResourceResponse(mime, "UTF-8", stream).apply {
+                                responseHeaders = mapOf("Access-Control-Allow-Origin" to "*")
+                            }
+                        } catch (_: Exception) {
+                            WebResourceResponse(
+                                "text/plain",
+                                "UTF-8",
+                                404,
+                                "Not Found",
+                                mapOf("Cache-Control" to "no-store"),
+                                ByteArrayInputStream(ByteArray(0))
+                            )
+                        }
+                    }
+                    return null
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url?.toString().orEmpty()
+                    if (url.startsWith("https://$ASSET_HOST/")) return false
+                    return true
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    pushTtsStatusToJs(notifyUser = false)
+                }
+            }
+        }
+
+        rootContainer.addView(webView)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomPad = max(sysBars.bottom, ime.bottom)
+            rootContainer.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
+            insets
+        }
+        setContentView(rootContainer)
+        applySystemBars("#FAF7F2", "#FFFFFF", false)
+
+        setupBackPressHandler()
+        initTtsEngine(notifyUser = false)
+        initSpeechRecognizer()
+
+        webView.loadUrl(START_URL)
+    }
+
+    private fun setupBackPressHandler() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isRecording || isSttListening) {
+                    stopAllNativeAudio(keepRecording = false)
+                    evalJs("window.__onNativeAudioStopped && window.__onNativeAudioStopped()")
+                    Toast.makeText(this@MainActivity, "재생/녹음을 중지했습니다.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                webView.evaluateJavascript("(window.__onNativeBackPress ? window.__onNativeBackPress() : 'EXIT_READY')") { res ->
+                    val cleaned = res?.trim()?.trim('"').orEmpty()
+                    if (cleaned == "EXIT_READY") {
+                        val now = System.currentTimeMillis()
+                        if (now - lastBackPressMs < 2000L) {
+                            isEnabled = false
+                            onBackPressedDispatcher.onBackPressed()
+                        } else {
+                            lastBackPressMs = now
+                            Toast.makeText(this@MainActivity, "한 번 더 누르면 앱이 종료됩니다.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        })
+    }
+
+    private fun evalJs(script: String) {
+        handler.post {
+            if (!isDestroyed && !isFinishing) {
+                try { webView.evaluateJavascript(script, null) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun applySystemBars(bgHex: String, navHex: String, isDark: Boolean) {
+        currentIsDark = isDark
+        handler.post {
+            if (isDestroyed || isFinishing) return@post
+            try {
+                val bgColor = Color.parseColor(bgHex)
+                val navColor = Color.parseColor(navHex)
+                rootContainer.setBackgroundColor(bgColor)
+                webView.setBackgroundColor(bgColor)
+                @Suppress("DEPRECATION") window.statusBarColor = bgColor
+                @Suppress("DEPRECATION") window.navigationBarColor = navColor
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !isDark
+                    isAppearanceLightNavigationBars = !isDark
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun getAppVersionDisplay(): String {
@@ -535,2916 +391,246 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { "v1.0" }
     }
 
-    private fun customSetHasDialogue(env: String, category: String = "전체"): Boolean {
-        val pool = customItems.filter {
-            (env == ENV_ALL || it.env == env) && (category == "전체" || it.category == category)
+    // ==================== JS <-> ANDROID BRIDGE ====================
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun isNative(): Boolean = true
+
+        @JavascriptInterface
+        fun getAppVersion(): String = getAppVersionDisplay()
+
+        @JavascriptInterface
+        fun getShortVersion(): String = getShortVersionName()
+
+        @JavascriptInterface
+        fun setSystemBarColors(bgHex: String, navHex: String, isDark: Boolean) {
+            applySystemBars(bgHex, navHex, isDark)
         }
-        return pool.any { it.speaker.equals("Partner", ignoreCase = true) } &&
-            pool.any { !it.speaker.equals("Partner", ignoreCase = true) }
-    }
 
-    private fun supportsTikiTakaFor(isCustom: Boolean, env: String, category: String, bmOnly: Boolean, wkOnly: Boolean, query: String): Boolean {
-        if (bmOnly || wkOnly || query.isNotBlank()) return false
-        return if (isCustom) customSetHasDialogue(env, category) else true
-    }
-
-    private fun isAiPartnerTurn(item: DialogueItem): Boolean {
-        val isCustomItem = selectedIsCustom || customItems.any { it === item }
-        if (isCustomItem && !customSetHasDialogue(item.env, item.category)) return false
-        val origIsPartner = item.speaker.equals("Partner", ignoreCase = true)
-        return if (isTikiTakaActiveContext() && isRoleSwapped) !origIsPartner else origIsPartner
-    }
-
-    private fun isCustomSlotInstalled(slot: Int): Boolean = when (slot) {
-        VOICE_CUSTOM_3 -> voice3Id.isNotBlank() && offlineVoiceById.containsKey(voice3Id)
-        VOICE_CUSTOM_4 -> voice4Id.isNotBlank() && offlineVoiceById.containsKey(voice4Id)
-        else -> true
-    }
-
-    private fun effectivePartnerVoiceSlot(): Int = when (partnerVoiceSlot) {
-        VOICE_CUSTOM_3 -> if (isCustomSlotInstalled(VOICE_CUSTOM_3)) VOICE_CUSTOM_3 else VOICE_FEMALE
-        VOICE_CUSTOM_4 -> if (isCustomSlotInstalled(VOICE_CUSTOM_4)) VOICE_CUSTOM_4 else VOICE_FEMALE
-        VOICE_MALE -> VOICE_MALE
-        else -> VOICE_FEMALE
-    }
-
-    private fun voiceSlotDisplayLabel(slot: Int): String = when (slot) {
-        VOICE_MALE -> "미국 남성"
-        VOICE_CUSTOM_3 -> if (isCustomSlotInstalled(VOICE_CUSTOM_3)) "음성 3 · ${voice3Label.ifBlank { "추가" }}" else "미국 여성"
-        VOICE_CUSTOM_4 -> if (isCustomSlotInstalled(VOICE_CUSTOM_4)) "음성 4 · ${voice4Label.ifBlank { "추가" }}" else "미국 여성"
-        else -> "미국 여성"
-    }
-
-    private fun isEffectivePartnerVoiceFemale(): Boolean {
-        return when (effectivePartnerVoiceSlot()) {
-            VOICE_FEMALE -> true
-            VOICE_MALE -> false
-            VOICE_CUSTOM_3 -> offlineVoiceById[voice3Id]?.let { detectVoiceGender(it) != "남성" } ?: !voice3Label.contains("남성")
-            VOICE_CUSTOM_4 -> offlineVoiceById[voice4Id]?.let { detectVoiceGender(it) != "남성" } ?: !voice4Label.contains("남성")
-            else -> true
+        @JavascriptInterface
+        fun showToast(msg: String) {
+            handler.post {
+                if (!isDestroyed && !isFinishing) Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+            }
         }
-    }
 
-    private fun effectiveExampleVoiceSlot(): Int = when (exampleVoiceMode) {
-        VOICE_FEMALE -> VOICE_FEMALE
-        VOICE_MALE -> VOICE_MALE
-        VOICE_CUSTOM_3 -> if (isCustomSlotInstalled(VOICE_CUSTOM_3)) VOICE_CUSTOM_3 else (if (isEffectivePartnerVoiceFemale()) VOICE_MALE else VOICE_FEMALE)
-        VOICE_CUSTOM_4 -> if (isCustomSlotInstalled(VOICE_CUSTOM_4)) VOICE_CUSTOM_4 else (if (isEffectivePartnerVoiceFemale()) VOICE_MALE else VOICE_FEMALE)
-        else -> if (isEffectivePartnerVoiceFemale()) VOICE_MALE else VOICE_FEMALE
-    }
+        @JavascriptInterface
+        fun getTtsStatusJson(): String = cachedTtsStatusJson
 
-    private fun isTikiTakaActiveContext(): Boolean =
-        isTikiTakaMode && supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery)
-
-    private fun isTikiTakaVisualActive(): Boolean =
-        isTikiTakaActiveContext() && !isShadowing && !isHandsFree
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        volumeControlStream = AudioManager.STREAM_MUSIC
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        loadPrefs()
-        loadInitialData()
-        pruneOrphanWeakKeys()
-        validateRestoredSelection()
-        setupUi()
-        setupBackPressHandler()
-        initTtsEngine(notifyUser = false)
-        initSpeechRecognizer()
-        showScreen(AppScreen.HOME)
-    }
-
-    private fun setupBackPressHandler() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isRecording || isSttListening || isShadowing || isHandsFree || isPartnerSpeaking || isWrongWordLooping) {
-                    stopAllAudio(keepRecording = false)
-                    if (currentScreen == AppScreen.PRACTICE) renderPractice()
-                    else if (currentScreen == AppScreen.HOME && activeHomeTab == TAB_REVIEW) renderHomeBody()
-                    Toast.makeText(this@MainActivity, "재생/녹음을 중지했습니다.", Toast.LENGTH_SHORT).show()
-                    return
-                }
-                when (currentScreen) {
-                    AppScreen.PRACTICE -> navigateBackFromPractice()
-                    AppScreen.FOCUS_LIST -> navigateBackFromFocusList()
-                    AppScreen.SUBCATS -> {
-                        activeHomeTab = if (browsingIsCustom) TAB_MY_DATA else TAB_LEARN
-                        showScreen(AppScreen.HOME)
-                    }
-                    AppScreen.HOME -> {
-                        if (showHomeSearch) {
-                            showHomeSearch = false
-                            searchQuery = ""
-                            etHomeSearch.setText("")
-                            renderHome()
-                            return
-                        }
-                        if (activeHomeTab != TAB_LEARN) {
-                            activeHomeTab = TAB_LEARN
-                            renderHome()
-                            return
-                        }
-                        val now = System.currentTimeMillis()
-                        if (now - lastBackPressMs < 2000L) {
-                            isEnabled = false
-                            onBackPressedDispatcher.onBackPressed()
-                        } else {
-                            lastBackPressMs = now
-                            Toast.makeText(this@MainActivity, "한 번 더 누르면 앱이 종료됩니다.", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+        @JavascriptInterface
+        fun speak(text: String, slot: Int, voice3Id: String, voice4Id: String, rate: Float, utteranceId: String): Boolean {
+            if (!hasEnglishTtsCached) return false
+            handler.post {
+                if (isDestroyed || isFinishing) return@post
+                stopPlaybackOnly()
+                applyVoiceSlot(slot, voice3Id, voice4Id, rate.coerceIn(0.5f, 2.0f))
+                val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) ?: TextToSpeech.ERROR
+                if (res != TextToSpeech.SUCCESS) {
+                    evalJs("window.__onNativeTtsError && window.__onNativeTtsError(${JSONObject.quote(utteranceId)})")
                 }
             }
-        })
-    }
-
-    private fun validateRestoredSelection() {
-        val pool = if (selectedIsCustom) customItems else defaultItems
-        val validEnvs = setOf(ENV_ALL) + pool.map { it.env }
-        if (selectedEnv !in validEnvs) {
-            selectedIsCustom = false; selectedEnv = ENV_ALL; selectedCategory = "전체"; currentIndex = 0; return
-        }
-        val base = if (selectedEnv == ENV_ALL) pool else pool.filter { it.env == selectedEnv }
-        val validCats = setOf("전체") + base.map { it.category }
-        if (selectedCategory !in validCats) { selectedCategory = "전체"; currentIndex = 0 }
-    }
-
-    // ==================== COMMERCIAL-GRADE 4-SCREEN UI ====================
-    private fun setupUi() {
-        rootFrame = FrameLayout(this)
-
-        buildHomeScreen()
-        buildSubcatScreen()
-        buildFocusListScreen()
-        buildPracticeScreen()
-
-        rootFrame.addView(homeRoot)
-        rootFrame.addView(subcatRoot)
-        rootFrame.addView(focusListRoot)
-        rootFrame.addView(practiceRoot)
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
-            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val bottomPad = max(sysBars.bottom, ime.bottom)
-            homeRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
-            subcatRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
-            focusListRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
-            practiceRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
-            insets
+            return true
         }
 
-        setContentView(rootFrame)
-    }
-
-    private fun buildHomeScreen() {
-        homeRoot = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        }
-
-        // Top Bar: App Title (Left) ... Search + Settings (Far Right Edge)
-        homeTopBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(12), dp(12), dp(10))
-        }
-        tvHomeHeaderTitle = TextView(this).apply {
-            text = "Speaking Trainer"
-            textSize = 20f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        btnHomeSearchToggle = makeIconBtn(R.drawable.ic_search, 40) {
-            showHomeSearch = !showHomeSearch
-            if (!showHomeSearch) {
-                searchQuery = ""
-                etHomeSearch.setText("")
-                hideKeyboard()
-            }
-            renderHome()
-            if (showHomeSearch) etHomeSearch.requestFocus()
-        }
-        btnHomeSettings = makeIconBtn(R.drawable.ic_settings, 40) { showSettingsDialog() }
-
-        homeTopBar.addView(tvHomeHeaderTitle)
-        homeTopBar.addView(btnHomeSearchToggle)
-        homeTopBar.addView(space(2))
-        homeTopBar.addView(btnHomeSettings)
-        homeRoot.addView(homeTopBar)
-
-        // Toggleable clean search bar
-        homeSearchWrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), 0, dp(18), dp(10))
-            visibility = View.GONE
-        }
-        etHomeSearch = EditText(this).apply {
-            hint = "영어·한글 문장 또는 주제 검색"
-            textSize = 14f
-            isSingleLine = true
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    searchQuery = s?.toString()?.trim().orEmpty()
-                    if (currentScreen == AppScreen.HOME) renderHomeBody()
+        @JavascriptInterface
+        fun previewVoiceById(voiceId: String, rate: Float) {
+            handler.post {
+                if (!hasInstalledEnglishTts()) {
+                    pushTtsStatusToJs(notifyUser = false)
+                    return@post
                 }
-                override fun afterTextChanged(s: Editable?) {}
-            })
-        }
-        homeSearchWrap.addView(etHomeSearch)
-        homeRoot.addView(homeSearchWrap)
-
-        // Scrollable tab content
-        homeScroll = ScrollView(this).apply {
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        homeBody = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(4), dp(18), dp(24))
-        }
-        homeScroll.addView(homeBody)
-        homeRoot.addView(homeScroll)
-
-        // Crisp 1dp hairline divider + Bottom 3-Tab Navigation Bar
-        homeBottomDivider = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-        }
-        homeRoot.addView(homeBottomDivider)
-
-        homeBottomNav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(8))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60))
-        }
-        val tabDefs = listOf(
-            Triple(TAB_LEARN, R.drawable.ic_home, "학습"),
-            Triple(TAB_REVIEW, R.drawable.ic_review, "복습"),
-            Triple(TAB_MY_DATA, R.drawable.ic_folder, "내 자료")
-        )
-        tabIcons.clear()
-        tabLabels.clear()
-        tabDefs.forEach { (tabId, iconRes, labelText) ->
-            val tabItem = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-                setOnClickListener {
-                    if (activeHomeTab != tabId) {
-                        stopWrongWordLoop()
-                        if (drillTargetWord != null) cancelStt()
-                        lastWrongWordBannerMsg = ""
-                        hideKeyboard()
-                        activeHomeTab = tabId
-                        homeScroll.scrollTo(0, 0)
-                        renderHome()
-                    }
-                }
-            }
-            val iv = ImageView(this).apply {
-                setImageResource(iconRes)
-                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
-            }
-            val tv = TextView(this).apply {
-                text = labelText
-                textSize = 11f
-                setPadding(0, dp(3), 0, 0)
-            }
-            tabIcons.add(iv)
-            tabLabels.add(tv)
-            tabItem.addView(iv)
-            tabItem.addView(tv)
-            homeBottomNav.addView(tabItem)
-        }
-        homeRoot.addView(homeBottomNav)
-    }
-
-    private fun buildSubcatScreen() {
-        subcatRoot = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        }
-        subcatTopBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(12), dp(8))
-        }
-        btnSubcatBack = makeIconBtn(R.drawable.ic_back, 40) {
-            activeHomeTab = if (browsingIsCustom) TAB_MY_DATA else TAB_LEARN
-            showScreen(AppScreen.HOME)
-        }
-        tvSubcatTitle = TextView(this).apply {
-            textSize = 17f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(6), 0, dp(6), 0)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        btnSubcatSettings = makeIconBtn(R.drawable.ic_settings, 40) { showSettingsDialog() }
-
-        subcatTopBar.addView(btnSubcatBack)
-        subcatTopBar.addView(tvSubcatTitle)
-        subcatTopBar.addView(btnSubcatSettings)
-        subcatRoot.addView(subcatTopBar)
-
-        subcatScroll = ScrollView(this).apply {
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        subcatBody = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(6), dp(18), dp(24))
-        }
-        subcatScroll.addView(subcatBody)
-        subcatRoot.addView(subcatScroll)
-    }
-
-    private fun buildFocusListScreen() {
-        focusListRoot = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        }
-        focusTopBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(12), dp(8))
-        }
-        btnFocusBack = makeIconBtn(R.drawable.ic_back, 40) { navigateBackFromFocusList() }
-        tvFocusTitle = TextView(this).apply {
-            textSize = 16.5f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(6), 0, dp(6), 0)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        tvFocusCount = TextView(this).apply {
-            textSize = 12f
-            setPadding(dp(6), 0, dp(4), 0)
-        }
-        btnFocusSettings = makeIconBtn(R.drawable.ic_settings, 40) { showSettingsDialog() }
-
-        focusTopBar.addView(btnFocusBack)
-        focusTopBar.addView(tvFocusTitle)
-        focusTopBar.addView(tvFocusCount)
-        focusTopBar.addView(btnFocusSettings)
-        focusListRoot.addView(focusTopBar)
-
-        focusScroll = ScrollView(this).apply {
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        focusBody = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(4), dp(16), dp(24))
-        }
-        focusScroll.addView(focusBody)
-        focusListRoot.addView(focusScroll)
-    }
-
-    private fun buildPracticeScreen() {
-        practiceRoot = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        }
-
-        // 1. Ultra-clean Top Bar: [←] | Title + Progress | [⋮] [설정]
-        practiceTopBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(6))
-        }
-        btnPracticeBack = makeIconBtn(R.drawable.ic_back, 40) { navigateBackFromPractice() }
-        val titleStack = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(6), 0, dp(6), 0)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        tvPracticeTitle = TextView(this).apply {
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER
-        }
-        tvPracticeProgressText = TextView(this).apply {
-            textSize = 11.5f
-            gravity = Gravity.CENTER
-        }
-        titleStack.addView(tvPracticeTitle)
-        titleStack.addView(tvPracticeProgressText)
-
-        btnPracticeMore = makeIconBtn(R.drawable.ic_more, 40) { showPracticeMoreMenu() }
-        btnPracticeSettings = makeIconBtn(R.drawable.ic_settings, 40) { showSettingsDialog() }
-
-        practiceTopBar.addView(btnPracticeBack)
-        practiceTopBar.addView(titleStack)
-        practiceTopBar.addView(btnPracticeMore)
-        practiceTopBar.addView(btnPracticeSettings)
-        practiceRoot.addView(practiceTopBar)
-
-        // Thin 3dp Duolingo/Speak-style progress bar
-        progressTrack = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)).apply {
-                setMargins(dp(18), dp(2), dp(18), dp(4))
-            }
-        }
-        progressFill = View(this).apply {
-            layoutParams = FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT)
-        }
-        progressTrack.addView(progressFill)
-        practiceRoot.addView(progressTrack)
-
-        // 2. Generous Center Stage (Scroll-free on normal screens, safe fallback on tiny screens)
-        practiceCenterScroll = ScrollView(this).apply {
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        practiceStage = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(12))
-        }
-        practiceCenterScroll.addView(practiceStage)
-        practiceRoot.addView(practiceCenterScroll)
-
-        // Top subtle mode pill inside stage (tappable: role swap in Tiki-Taka or full list in Focus!)
-        tvModePill = TextView(this).apply {
-            textSize = 12f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(12), dp(5), dp(12), dp(5))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            setOnClickListener {
-                when {
-                    isShadowing || isHandsFree -> {
-                        stopAutoLoops()
-                        Toast.makeText(this@MainActivity, "자동 반복을 중지했습니다.", Toast.LENGTH_SHORT).show()
-                    }
-                    isTikiTakaActiveContext() -> toggleRoleSwap()
-                    else -> showScreen(AppScreen.FOCUS_LIST)
-                }
-            }
-        }
-        practiceStage.addView(tvModePill)
-        practiceStage.addView(spaceV(14))
-
-        // Partner Chat Bubble (Tiki-Taka only)
-        partnerBubbleCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(12) }
-        }
-        val partnerHead = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tvPartnerMeta = TextView(this).apply {
-            textSize = 11.5f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        btnPartnerPlay = makeIconBtn(R.drawable.ic_speaker, 34) { replayPartnerBubble() }
-        partnerHead.addView(tvPartnerMeta)
-        partnerHead.addView(btnPartnerPlay)
-        partnerBubbleCard.addView(partnerHead)
-        partnerBubbleCard.addView(spaceV(4))
-
-        tvPartnerEn = TextView(this).apply {
-            textSize = 15.5f
-            setTypeface(null, Typeface.BOLD)
-            setLineSpacing(0f, 1.28f)
-            highlightColor = Color.TRANSPARENT
-        }
-        partnerBubbleCard.addView(tvPartnerEn)
-        partnerBubbleCard.addView(spaceV(4))
-
-        tvPartnerKr = TextView(this).apply {
-            textSize = 12.5f
-        }
-        partnerBubbleCard.addView(tvPartnerKr)
-        practiceStage.addView(partnerBubbleCard)
-
-        // Main Active Sentence Card (Clean borderless elevated surface!)
-        mainCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            elevation = dp(2).toFloat()
-        }
-        val cardTop = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tvCardBadge = TextView(this).apply {
-            textSize = 11.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(9), dp(3), dp(9), dp(3))
-        }
-        val cardSpacer = View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }
-        btnCardHideEn = makeIconBtn(R.drawable.ic_eye, 34) {
-            hideEnglish = !hideEnglish
-            revealTemp = false
-            savePrefs()
-            renderPractice()
-        }
-        btnCardBookmark = makeIconBtn(R.drawable.ic_bookmark_outline, 34) {
-            getActivePracticeTargetItem()?.let {
-                it.bookmarked = !it.bookmarked
-                if (customItems.any { c -> c === it }) saveCustomDataToLocal() else saveDefaultDataToLocal()
-                val updated = getActiveList()
-                if (updated.isNotEmpty() && currentIndex !in updated.indices) {
-                    currentIndex = updated.lastIndex
-                }
-                renderPractice()
-            }
-        }
-        cardTop.addView(tvCardBadge)
-        cardTop.addView(cardSpacer)
-        cardTop.addView(btnCardHideEn)
-        cardTop.addView(space(2))
-        cardTop.addView(btnCardBookmark)
-        mainCard.addView(cardTop)
-        mainCard.addView(spaceV(14))
-
-        tvCardKr = TextView(this).apply {
-            setLineSpacing(0f, 1.28f)
-        }
-        mainCard.addView(tvCardKr)
-        mainCard.addView(spaceV(12))
-
-        tvCardEn = TextView(this).apply {
-            setTypeface(null, Typeface.BOLD)
-            setLineSpacing(0f, 1.32f)
-            highlightColor = Color.TRANSPARENT
-        }
-        mainCard.addView(tvCardEn)
-        mainCard.addView(spaceV(12))
-
-        tvCardTip = TextView(this).apply {
-            textSize = 12f
-            setLineSpacing(0f, 1.25f)
-        }
-        mainCard.addView(tvCardTip)
-        practiceStage.addView(mainCard)
-
-        // 3. On-Demand Floating Result / Live Transcript Sheet (GONE when idle!)
-        resultSheetCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(14), dp(12))
-            elevation = dp(4).toFloat()
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                setMargins(dp(16), 0, dp(16), dp(10))
-            }
-        }
-        val resHead = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tvResultHeader = TextView(this).apply {
-            textSize = 12.5f
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        btnResultClose = makeIconBtn(R.drawable.ic_close, 28) {
-            resultCardVisible = false
-            resultSheetCard.visibility = View.GONE
-        }
-        resHead.addView(tvResultHeader)
-        resHead.addView(btnResultClose)
-        resultSheetCard.addView(resHead)
-        resultSheetCard.addView(spaceV(4))
-
-        tvResultBody = TextView(this).apply {
-            textSize = 13.5f
-            setLineSpacing(0f, 1.32f)
-            highlightColor = Color.TRANSPARENT
-        }
-        resultSheetCard.addView(tvResultBody)
-        practiceRoot.addView(resultSheetCard)
-
-        // 4. Pinned Bottom Control Dock (Speak / ELSA clean circular icon dock!)
-        practiceDockDivider = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-        }
-        practiceRoot.addView(practiceDockDivider)
-
-        practiceDock = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(12), dp(16), dp(14))
-        }
-
-        // Standard circular dock row
-        dockPttRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-        btnDockPrev = makeIconBtn(R.drawable.ic_prev, 42) { navigateTurn(-1) }
-
-        btnDockSpeakerWrap = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener {
-                stopAllAudio(keepRecording = false)
-                speakCurrent("SINGLE_ITEM")
-            }
-        }
-        ivDockSpeaker = ImageView(this).apply {
-            setImageResource(R.drawable.ic_speaker)
-            layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
-        }
-        btnDockSpeakerWrap.addView(ivDockSpeaker)
-
-        // Hero 68dp Circular Microphone Button
-        btnDockMicWrap = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(68), dp(68))
-            elevation = dp(4).toFloat()
-            setOnClickListener {
-                if (sttInputMode != STT_MODE_PTT) startSttSession(fromPtt = false)
-            }
-            setOnTouchListener { v, event ->
-                if (sttInputMode != STT_MODE_PTT) return@setOnTouchListener false
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(true)
-                        handlePttPressDown()
-                        true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(false)
-                        v.performClick()
-                        handlePttRelease()
-                        true
-                    }
-                    MotionEvent.ACTION_CANCEL -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(false)
-                        handlePttRelease()
-                        true
-                    }
-                    else -> true
-                }
-            }
-        }
-        ivDockMic = ImageView(this).apply {
-            setImageResource(R.drawable.ic_mic)
-            layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
-        }
-        btnDockMicWrap.addView(ivDockMic)
-
-        btnDockSpeed = TextView(this).apply {
-            text = "${speechRate}x"
-            textSize = 12.5f
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-            setOnClickListener {
-                speechRate = when (speechRate) { 1.0f -> 0.8f; 0.8f -> 1.2f; else -> 1.0f }
-                text = "${speechRate}x"
-                savePrefs()
-            }
-        }
-
-        btnDockNext = makeIconBtn(R.drawable.ic_next, 42) { navigateTurn(1) }
-
-        dockPttRow.addView(btnDockPrev)
-        dockPttRow.addView(space(14))
-        dockPttRow.addView(btnDockSpeakerWrap)
-        dockPttRow.addView(space(20))
-        dockPttRow.addView(btnDockMicWrap)
-        dockPttRow.addView(space(20))
-        dockPttRow.addView(btnDockSpeed)
-        dockPttRow.addView(space(14))
-        dockPttRow.addView(btnDockNext)
-        practiceDock.addView(dockPttRow)
-
-        // Active Manual/Auto Listening Row (replaces dock cleanly while in Manual mode listening)
-        dockManualActiveRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
-        }
-        btnManualFinish = Button(this).apply {
-            text = "말하기 완료 · 채점"
-            textSize = 14.5f
-            setTypeface(null, Typeface.BOLD)
-            isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1.8f)
-            setOnClickListener { requestSttFinishAndGrade() }
-        }
-        btnManualCancel = Button(this).apply {
-            text = "취소"
-            textSize = 14f
-            isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(48), 0.7f)
-            setOnClickListener {
-                cancelStt()
-                resultCardVisible = false
-                resultSheetCard.visibility = View.GONE
-            }
-        }
-        dockManualActiveRow.addView(btnManualFinish)
-        dockManualActiveRow.addView(space(10))
-        dockManualActiveRow.addView(btnManualCancel)
-        practiceDock.addView(dockManualActiveRow)
-
-        tvDockCaption = TextView(this).apply {
-            textSize = 11.5f
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-        }
-        practiceDock.addView(tvDockCaption)
-        practiceRoot.addView(practiceDock)
-    }
-
-    // ==================== SCREEN ROUTING ====================
-    private fun showScreen(screen: AppScreen) {
-        if (currentScreen != screen) {
-            stopAllAudio(keepRecording = false)
-            hideKeyboard()
-        }
-        currentScreen = screen
-        homeRoot.visibility = if (screen == AppScreen.HOME) View.VISIBLE else View.GONE
-        subcatRoot.visibility = if (screen == AppScreen.SUBCATS) View.VISIBLE else View.GONE
-        focusListRoot.visibility = if (screen == AppScreen.FOCUS_LIST) View.VISIBLE else View.GONE
-        practiceRoot.visibility = if (screen == AppScreen.PRACTICE) View.VISIBLE else View.GONE
-
-        applyGlobalThemeChrome()
-        when (screen) {
-            AppScreen.HOME -> renderHome()
-            AppScreen.SUBCATS -> renderSubcats()
-            AppScreen.FOCUS_LIST -> renderFocusList()
-            AppScreen.PRACTICE -> renderPractice()
-        }
-    }
-
-    private fun navigateBackFromPractice() {
-        stopAllAudio(keepRecording = false)
-        dialogueFinishedFlag = false
-        if (!isTikiTakaActiveContext()) {
-            showScreen(AppScreen.FOCUS_LIST)
-        } else {
-            browsingIsCustom = selectedIsCustom
-            browsingEnv = selectedEnv
-            showScreen(AppScreen.SUBCATS)
-        }
-    }
-
-    private fun navigateBackFromFocusList() {
-        stopAllAudio(keepRecording = false)
-        if (bookmarkOnly || weakOnly || searchQuery.isNotBlank() || selectedEnv == ENV_ALL) {
-            bookmarkOnly = false
-            weakOnly = false
-            showScreen(AppScreen.HOME)
-        } else {
-            browsingIsCustom = selectedIsCustom
-            browsingEnv = selectedEnv
-            showScreen(AppScreen.SUBCATS)
-        }
-    }
-
-    private fun enterCategory(
-        isCustom: Boolean,
-        env: String,
-        category: String,
-        useTikiTaka: Boolean,
-        bmOnly: Boolean = false,
-        wkOnly: Boolean = false,
-        query: String = "",
-        openFocusListFirst: Boolean = false
-    ) {
-        stopAllAudio(keepRecording = false)
-        selectedIsCustom = isCustom
-        selectedEnv = env
-        selectedCategory = category
-        val canTiki = supportsTikiTakaFor(isCustom, env, category, bmOnly, wkOnly, query)
-        if (canTiki) isTikiTakaMode = useTikiTaka
-        bookmarkOnly = bmOnly
-        weakOnly = wkOnly
-        searchQuery = query
-        currentIndex = 0
-        dialogueFinishedFlag = false
-        resultCardVisible = false
-        resetFeedbackPanels()
-        savePrefs()
-
-        if (openFocusListFirst || !isTikiTakaActiveContext()) {
-            showScreen(AppScreen.FOCUS_LIST)
-        } else {
-            showScreen(AppScreen.PRACTICE)
-            startCurrentTikiTakaTurnIfPartner()
-        }
-    }
-
-    private fun applyGlobalThemeChrome() {
-        val t = uiTheme
-        rootFrame.setBackgroundColor(t.bg)
-        homeRoot.setBackgroundColor(t.bg)
-        subcatRoot.setBackgroundColor(t.bg)
-        focusListRoot.setBackgroundColor(t.bg)
-        practiceRoot.setBackgroundColor(t.bg)
-
-        try {
-            @Suppress("DEPRECATION") window.statusBarColor = t.bg
-            @Suppress("DEPRECATION") window.navigationBarColor = if (currentScreen == AppScreen.HOME || currentScreen == AppScreen.PRACTICE) t.navBg else t.bg
-        } catch (_: Exception) {}
-
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !t.isDark
-            isAppearanceLightNavigationBars = !t.isDark
-        }
-    }
-
-    // ==================== SCREEN 1: HOME (3 TABS) ====================
-    private fun updateDailyStatsData(): Pair<Int, Int> {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        if (todayDateStr != today) {
-            todayDateStr = today; todayPracticeCount = 0; todayScoreSum = 0; savePrefs()
-        }
-        val avg = if (todayPracticeCount > 0) todayScoreSum / todayPracticeCount else 0
-        return todayPracticeCount to avg
-    }
-
-    private fun renderHome() {
-        val t = uiTheme
-        applyGlobalThemeChrome()
-
-        tvHomeHeaderTitle.text = when (activeHomeTab) {
-            TAB_REVIEW -> "복습"
-            TAB_MY_DATA -> "내 자료"
-            else -> "Speaking Trainer"
-        }
-        tvHomeHeaderTitle.setTextColor(t.textPrimary)
-        btnHomeSearchToggle.setColorFilter(if (showHomeSearch) t.accent else t.textSecondary)
-        btnHomeSettings.setColorFilter(t.textSecondary)
-
-        homeSearchWrap.visibility = if (showHomeSearch) View.VISIBLE else View.GONE
-        if (searchQuery.isEmpty() && etHomeSearch.text.isNotEmpty()) {
-            etHomeSearch.setText("")
-        }
-        etHomeSearch.setTextColor(t.textPrimary)
-        etHomeSearch.setHintTextColor(t.textTertiary)
-        etHomeSearch.background = roundedBgInt(t.surfaceMuted, 12)
-
-        homeBottomDivider.setBackgroundColor(t.divider)
-        homeBottomNav.setBackgroundColor(t.navBg)
-        tabIcons.forEachIndexed { idx, iv ->
-            val active = (idx == activeHomeTab)
-            iv.setColorFilter(if (active) t.accent else t.textTertiary)
-            tabLabels[idx].setTextColor(if (active) t.accent else t.textTertiary)
-            tabLabels[idx].setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-        }
-
-        renderHomeBody()
-    }
-
-    private fun renderHomeBody() {
-        val t = uiTheme
-        homeBody.removeAllViews()
-
-        if (searchQuery.isNotBlank()) {
-            val matches = (defaultItems + customItems).filter { item ->
-                item.kr.contains(searchQuery, true) || item.en.contains(searchQuery, true) ||
-                    item.category.contains(searchQuery, true) || item.env.contains(searchQuery, true)
-            }
-            val card = makeCleanCard(16, 14).apply {
-                setOnClickListener {
-                    if (matches.isNotEmpty()) {
-                        enterCategory(isCustom = false, env = ENV_ALL, category = "전체", useTikiTaka = false, query = searchQuery, openFocusListFirst = true)
-                    }
-                }
-            }
-            card.addView(TextView(this).apply {
-                text = "\"$searchQuery\" 검색 결과 ${matches.size}문장"
-                setTextColor(t.textPrimary); textSize = 15f; setTypeface(null, Typeface.BOLD)
-            })
-            card.addView(TextView(this).apply {
-                text = if (matches.isNotEmpty()) "탭하여 문장 목록 보기" else "일치하는 문장이 없습니다."
-                setTextColor(t.accentText); textSize = 12.5f; setPadding(0, dp(4), 0, 0)
-            })
-            homeBody.addView(card)
-            homeBody.addView(spaceV(14))
-        }
-
-        if (activeHomeTab != TAB_REVIEW && activeWrongWordsDialog?.isShowing != true) {
-            activeWrongWordBannerUpdate = null
-        }
-        when (activeHomeTab) {
-            TAB_LEARN -> renderLearnTab()
-            TAB_REVIEW -> renderReviewTab()
-            TAB_MY_DATA -> renderMyDataTab()
-        }
-    }
-
-    private fun renderLearnTab() {
-        val t = uiTheme
-        val (cnt, avg) = updateDailyStatsData()
-
-        // Minimal Daily Progress Banner (Clean card, zero clutter)
-        val summaryCard = makeCleanCard(16, 14)
-        val sumRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val leftCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        leftCol.addView(TextView(this).apply {
-            text = "오늘의 연습"
-            setTextColor(t.textSecondary); textSize = 12f
-        })
-        leftCol.addView(TextView(this).apply {
-            text = if (cnt > 0) "${cnt}문장 완료 · 평균 정확도 ${avg}%" else "상황을 선택해 대화를 시작해 보세요"
-            setTextColor(t.textPrimary); textSize = 15f; setTypeface(null, Typeface.BOLD); setPadding(0, dp(3), 0, 0)
-        })
-        sumRow.addView(leftCol)
-        if (wrongWords.isNotEmpty()) {
-            sumRow.addView(TextView(this).apply {
-                text = "틀린 단어 ${wrongWords.size}"
-                setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(10), dp(6), dp(10), dp(6))
-                background = roundedBgInt(t.accentSoft, 20)
-                setOnClickListener { activeHomeTab = TAB_REVIEW; renderHome() }
-            })
-        }
-        summaryCard.addView(sumRow)
-        homeBody.addView(summaryCard)
-        homeBody.addView(spaceV(20))
-
-        homeBody.addView(TextView(this).apply {
-            text = "상황별 회화"
-            setTextColor(t.textSecondary); textSize = 13f; setTypeface(null, Typeface.BOLD)
-            setPadding(dp(2), 0, 0, dp(10))
-        })
-
-        // Clean 2-Column Environment Grid (9 built-in environments, crisp monochrome vector icons!)
-        val envNames = defaultItems.map { it.env }.distinct()
-        var i = 0
-        while (i < envNames.size) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(makeEnvCard(envNames[i]))
-            row.addView(space(12))
-            val rightEnv = envNames.getOrNull(i + 1)
-            if (rightEnv != null) row.addView(makeEnvCard(rightEnv))
-            else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-            homeBody.addView(row)
-            homeBody.addView(spaceV(12))
-            i += 2
-        }
-
-        homeBody.addView(spaceV(8))
-        homeBody.addView(TextView(this).apply {
-            text = "Speaking Trainer ${getShortVersionName()}  ·  Made by JB"
-            setTextColor(t.textTertiary); textSize = 11.5f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4))
-        })
-    }
-
-    private fun makeEnvCard(env: String): LinearLayout {
-        val t = uiTheme
-        val count = defaultItems.count { it.env == env }
-        return makeCleanCard(15, 15).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnClickListener {
-                browsingIsCustom = false
-                browsingEnv = env
-                showScreen(AppScreen.SUBCATS)
-            }
-
-            val iconBadge = FrameLayout(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-                background = roundedBgInt(t.accentSoft, 12)
-            }
-            iconBadge.addView(ImageView(context).apply {
-                setImageResource(ThemeRegistry.envIconRes(env))
-                setColorFilter(t.accent)
-                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
-            })
-            addView(iconBadge)
-            addView(spaceV(12))
-
-            addView(TextView(context).apply {
-                text = env
-                setTextColor(t.textPrimary); textSize = 15f; setTypeface(null, Typeface.BOLD)
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            })
-            addView(TextView(context).apply {
-                text = ThemeRegistry.envSubtitle(env)
-                setTextColor(t.textSecondary); textSize = 11.5f
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(3), 0, 0)
-            })
-            addView(TextView(context).apply {
-                text = "${count}문장"
-                setTextColor(t.textTertiary); textSize = 11f
-                setPadding(0, dp(6), 0, 0)
-            })
-        }
-    }
-
-    // Tab 2: 복습 (북마크 문장 + 약점 문장 + 틀린 단어 직접 관리/재도전/1탭 삭제!)
-    private fun renderReviewTab() {
-        val t = uiTheme
-        pruneOrphanWeakKeys()
-        val bmCount = defaultItems.count { it.bookmarked } + customItems.count { it.bookmarked }
-
-        val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val cardBm = makeCleanCard(15, 14).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnClickListener {
-                if (bmCount == 0) Toast.makeText(this@MainActivity, "저장한 북마크 문장이 없습니다.", Toast.LENGTH_SHORT).show()
-                else enterCategory(isCustom = false, env = ENV_ALL, category = "전체", useTikiTaka = false, bmOnly = true, openFocusListFirst = true)
-            }
-        }
-        cardBm.addView(TextView(this).apply { text = "북마크 문장"; setTextColor(t.textSecondary); textSize = 12.5f })
-        cardBm.addView(TextView(this).apply {
-            text = "${bmCount}문장"; setTextColor(t.textPrimary); textSize = 18f; setTypeface(null, Typeface.BOLD); setPadding(0, dp(4), 0, 0)
-        })
-
-        val cardWeak = makeCleanCard(15, 14).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnClickListener {
-                if (weakSet.isEmpty()) Toast.makeText(this@MainActivity, "약점 문장이 없습니다.", Toast.LENGTH_SHORT).show()
-                else enterCategory(isCustom = false, env = ENV_ALL, category = "전체", useTikiTaka = false, wkOnly = true, openFocusListFirst = true)
-            }
-        }
-        cardWeak.addView(TextView(this).apply { text = "약점 문장"; setTextColor(t.textSecondary); textSize = 12.5f })
-        cardWeak.addView(TextView(this).apply {
-            text = "${weakSet.size}문장"; setTextColor(if (weakSet.isNotEmpty()) t.danger else t.textPrimary); textSize = 18f; setTypeface(null, Typeface.BOLD); setPadding(0, dp(4), 0, 0)
-        })
-
-        topRow.addView(cardBm); topRow.addView(space(12)); topRow.addView(cardWeak)
-        homeBody.addView(topRow)
-        homeBody.addView(spaceV(20))
-
-        // Inline Wrong Words Section (4번: 틀린 단어 모아두고 재도전 & 원탭 삭제!)
-        val wwHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        wwHeader.addView(TextView(this).apply {
-            text = "틀린 단어 (${wrongWords.size})"
-            setTextColor(t.textPrimary); textSize = 16f; setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        if (wrongWords.isNotEmpty()) {
-            wwHeader.addView(TextView(this).apply {
-                text = if (isWrongWordLooping) "듣기 중지" else "연속 듣기"
-                setTextColor(t.accentText); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(10), dp(5), dp(10), dp(5))
-                background = roundedBgInt(t.accentSoft, 16)
-                setOnClickListener {
-                    if (isWrongWordLooping) { stopWrongWordLoop(); renderHomeBody() }
-                    else {
-                        if (!ensureEnglishTtsReadyOrPrompt()) return@setOnClickListener
-                        stopAllAudio(keepRecording = false)
-                        isWrongWordLooping = true; wrongWordLoopIndex = 0
-                        renderHomeBody()
-                        speakNextWrongWordInLoop()
-                    }
-                }
-            })
-            wwHeader.addView(space(6))
-            wwHeader.addView(TextView(this).apply {
-                text = "전체 삭제"
-                setTextColor(t.danger); textSize = 12.5f
-                setPadding(dp(8), dp(5), dp(6), dp(5))
-                setOnClickListener {
-                    dialogBuilder()
-                        .setTitle("틀린 단어 전체 삭제")
-                        .setMessage("모아둔 틀린 단어 ${wrongWords.size}개를 모두 삭제할까요?")
-                        .setPositiveButton("삭제") { _, _ ->
-                            stopWrongWordLoop(); cancelStt()
-                            lastWrongWordBannerMsg = ""
-                            wrongWords.clear(); passedDrillWords.clear(); savePrefs(); renderHomeBody()
-                        }
-                        .setNegativeButton("취소", null)
-                        .show()
-                }
-            })
-        }
-        homeBody.addView(wwHeader)
-        homeBody.addView(spaceV(10))
-
-        // Live Drill Status Pill (persisted across re-renders via lastWrongWordBannerMsg)
-        val drillBanner = TextView(this).apply {
-            textSize = 12.5f
-            setTextColor(t.accentText)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = roundedBgInt(t.accentSoft, 10)
-            text = lastWrongWordBannerMsg
-            visibility = if (lastWrongWordBannerMsg.isNotBlank()) View.VISIBLE else View.GONE
-        }
-        homeBody.addView(drillBanner)
-        activeWrongWordBannerUpdate = { msg ->
-            drillBanner.text = msg
-            drillBanner.visibility = if (msg.isNotBlank()) View.VISIBLE else View.GONE
-        }
-
-        if (wrongWords.isEmpty()) {
-            val emptyCard = makeCleanCard(16, 26).apply { gravity = Gravity.CENTER }
-            emptyCard.addView(TextView(this).apply {
-                text = "모아둔 틀린 단어가 없습니다."
-                setTextColor(t.textSecondary); textSize = 14f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-            })
-            emptyCard.addView(TextView(this).apply {
-                text = "말하기 채점에서 틀리거나 주의 표시된 단어가\n자동으로 이곳에 저장됩니다."
-                setTextColor(t.textTertiary); textSize = 12.5f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0)
-            })
-            homeBody.addView(emptyCard)
-        } else {
-            homeBody.addView(spaceV(6))
-            wrongWords.toList().forEachIndexed { idx, word ->
-                if (idx > 0) homeBody.addView(spaceV(8))
-                val isPassed = word.lowercase(Locale.US) in passedDrillWords
-                val isDrilling = drillTargetWord?.equals(word, ignoreCase = true) == true
-                val row = makeCleanCard(14, 10).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    if (isDrilling) background = borderedBg(t.accentSoft, t.accent, 14)
-                    else if (isPassed) background = borderedBg(t.successSoft, t.success, 14)
-                }
-                row.addView(TextView(this).apply {
-                    text = word
-                    setTextColor(if (isPassed) t.success else t.textPrimary)
-                    textSize = 15f; setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener { stopWrongWordLoop(); speakSingleWordAt1x(word, false) }
-                })
-                if (isPassed) {
-                    row.addView(TextView(this).apply {
-                        text = "통과"
-                        setTextColor(t.success); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                        setPadding(0, 0, dp(8), 0)
-                    })
-                }
-                row.addView(makeIconBtn(R.drawable.ic_speaker, 36, t.textSecondary) {
-                    stopWrongWordLoop(); speakSingleWordAt1x(word, false)
-                })
-                row.addView(space(2))
-                row.addView(makeIconBtn(if (isDrilling) R.drawable.ic_stop else R.drawable.ic_mic, 36, if (isDrilling) t.accent else t.textSecondary) {
-                    stopWrongWordLoop()
-                    if (isDrilling && isSttListening) {
-                        cancelStt(); drillTargetWord = null; renderHomeBody()
-                    } else {
-                        startSingleWordDrillStt(word)
-                    }
-                })
-                row.addView(space(2))
-                row.addView(makeIconBtn(R.drawable.ic_close, 34, t.textTertiary) {
-                    stopWrongWordLoop()
-                    if (drillTargetWord?.equals(word, true) == true) { cancelStt(); drillTargetWord = null }
-                    removeWrongWord(word)
-                    Toast.makeText(this, "삭제됨: $word", Toast.LENGTH_SHORT).show()
-                })
-                homeBody.addView(row)
-            }
-        }
-    }
-
-    // Tab 3: 내 자료 (사용자 지정 CSV 관리)
-    private fun renderMyDataTab() {
-        val t = uiTheme
-
-        // Clean Primary Upload Button
-        val btnUpload = Button(this).apply {
-            text = "CSV 파일 불러오기"
-            setTextColor(t.onAccent); textSize = 14.5f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = roundedBgInt(t.accent, 14)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48))
-            setOnClickListener { importCustomCsvLauncher.launch(arrayOf("text/*", "*/*")) }
-        }
-        homeBody.addView(btnUpload)
-        homeBody.addView(spaceV(10))
-
-        // Secondary clean tonal row (직접 추가 | 내보내기)
-        val secRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        secRow.addView(makeTonalBtn("직접 추가", 1.15f) { showDirectAddDialogueDialog() })
-        secRow.addView(space(8))
-        secRow.addView(makeTonalBtn("내보내기", 0.85f) {
-            if (customItems.isEmpty()) Toast.makeText(this, "내보낼 사용자 지정 문장이 없습니다.", Toast.LENGTH_SHORT).show()
-            else { exportCustomMode = true; exportCsvLauncher.launch("custom_speaking.csv") }
-        })
-        homeBody.addView(secRow)
-        homeBody.addView(spaceV(20))
-
-        val groups = customItems.map { it.env }.distinct()
-        homeBody.addView(TextView(this).apply {
-            text = "대분류 선택 (${groups.size}개 · 총 ${customItems.size}문장)"
-            setTextColor(t.textSecondary); textSize = 13f; setTypeface(null, Typeface.BOLD)
-            setPadding(dp(2), 0, 0, dp(10))
-        })
-
-        if (groups.isEmpty()) {
-            val emptyCard = makeCleanCard(16, 28).apply { gravity = Gravity.CENTER }
-            emptyCard.addView(TextView(this).apply {
-                text = "등록된 사용자 지정 자료가 없습니다."
-                setTextColor(t.textSecondary); textSize = 14.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-            })
-            emptyCard.addView(TextView(this).apply {
-                text = "[직접 추가]로 상대방·내 대화를 이어서 만들거나,\nCSV 파일을 불러와 대분류·소분류별로 티키타카와 선택 집중을 연습할 수 있습니다."
-                setTextColor(t.textTertiary); textSize = 12.5f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0)
-            })
-            homeBody.addView(emptyCard)
-        } else {
-            groups.forEach { grp ->
-                val grpItems = customItems.filter { it.env == grp }
-                val subCats = grpItems.map { it.category }.distinct()
-                val isDialogue = customSetHasDialogue(grp)
-                val row = makeCleanCard(16, 15).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setOnClickListener {
-                        browsingIsCustom = true
-                        browsingEnv = grp
-                        showScreen(AppScreen.SUBCATS)
-                    }
-                }
-                val iconBadge = FrameLayout(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
-                    background = roundedBgInt(t.accentSoft, 12)
-                }
-                iconBadge.addView(ImageView(this).apply {
-                    setImageResource(ThemeRegistry.envIconRes(grp))
-                    setColorFilter(t.accent)
-                    layoutParams = FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER)
-                })
-                row.addView(iconBadge)
-                row.addView(space(14))
-
-                val col = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                col.addView(TextView(this).apply {
-                    text = grp; setTextColor(t.textPrimary); textSize = 16f; setTypeface(null, Typeface.BOLD)
-                })
-                val subPreview = subCats.take(3).joinToString(" · ")
-                val typeTag = if (isDialogue) "대화형 · " else ""
-                col.addView(TextView(this).apply {
-                    text = "$typeTag${subCats.size}개 소분류 · ${grpItems.size}문장"
-                    setTextColor(t.textSecondary); textSize = 12f; setPadding(0, dp(3), 0, 0)
-                })
-                col.addView(TextView(this).apply {
-                    text = subPreview
-                    setTextColor(t.textTertiary); textSize = 11.5f
-                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(2), 0, 0)
-                })
-                row.addView(col)
-                row.addView(makeIconBtn(R.drawable.ic_trash, 36, t.textTertiary) { confirmDeleteCustomGroup(grp) })
-                row.addView(ImageView(this).apply {
-                    setImageResource(R.drawable.ic_next); setColorFilter(t.textTertiary)
-                    layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
-                })
-                homeBody.addView(row)
-                homeBody.addView(spaceV(10))
-            }
-        }
-    }
-
-    // ==================== SCREEN 2: SUBCATEGORIES (BUILTIN + CUSTOM 2-TIER) ====================
-    private fun renderSubcats() {
-        val t = uiTheme
-        btnSubcatBack.setColorFilter(t.textPrimary)
-        btnSubcatSettings.setColorFilter(t.textSecondary)
-        tvSubcatTitle.text = browsingEnv
-        tvSubcatTitle.setTextColor(t.textPrimary)
-
-        subcatBody.removeAllViews()
-
-        val itemsInEnv = (if (browsingIsCustom) customItems else defaultItems).filter { it.env == browsingEnv }
-        val rawCats = itemsInEnv.map { it.category }.distinct()
-        val cats = if (browsingIsCustom && rawCats.any { looksLikeDateLabel(it) }) {
-            rawCats.sortedWith(
-                compareByDescending<String> { looksLikeDateLabel(it) }
-                    .thenByDescending { dateSortKey(it) }
-            )
-        } else rawCats
-        val canTikiGroup = !browsingIsCustom || customSetHasDialogue(browsingEnv)
-
-        // Clean Segmented Mode Switch: 티키타카 대화 | 선택 집중 (목록)
-        if (canTikiGroup) {
-            val segWrap = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(4), dp(4), dp(4), dp(4))
-                background = roundedBgInt(t.surfaceMuted, 13)
-            }
-            val btnTiki = Button(this).apply {
-                text = "티키타카 대화"
-                textSize = 13.5f; isAllCaps = false; minHeight = 0; minimumHeight = 0
-                setTextColor(if (isTikiTakaMode) t.textPrimary else t.textSecondary)
-                setTypeface(null, if (isTikiTakaMode) Typeface.BOLD else Typeface.NORMAL)
-                background = if (isTikiTakaMode) roundedBgInt(t.cardBg, 10) else roundedBgInt(Color.TRANSPARENT, 10)
-                elevation = if (isTikiTakaMode && !t.isDark) dp(1).toFloat() else 0f
-                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-                setOnClickListener { isTikiTakaMode = true; savePrefs(); renderSubcats() }
-            }
-            val btnFocus = Button(this).apply {
-                text = "선택 집중 (목록)"
-                textSize = 13.5f; isAllCaps = false; minHeight = 0; minimumHeight = 0
-                setTextColor(if (!isTikiTakaMode) t.textPrimary else t.textSecondary)
-                setTypeface(null, if (!isTikiTakaMode) Typeface.BOLD else Typeface.NORMAL)
-                background = if (!isTikiTakaMode) roundedBgInt(t.cardBg, 10) else roundedBgInt(Color.TRANSPARENT, 10)
-                elevation = if (!isTikiTakaMode && !t.isDark) dp(1).toFloat() else 0f
-                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-                setOnClickListener { isTikiTakaMode = false; savePrefs(); renderSubcats() }
-            }
-            segWrap.addView(btnTiki); segWrap.addView(space(4)); segWrap.addView(btnFocus)
-            subcatBody.addView(segWrap)
-            subcatBody.addView(spaceV(14))
-        }
-
-        if (cats.isEmpty()) {
-            subcatBody.addView(TextView(this).apply {
-                text = "소분류 항목이 없습니다."
-                setTextColor(t.textSecondary); textSize = 14f; gravity = Gravity.CENTER; setPadding(0, dp(40), 0, dp(40))
-            })
-            return
-        }
-
-        cats.forEach { cat ->
-            val catItems = itemsInEnv.filter { it.category == cat }
-            val catCanTiki = !browsingIsCustom || customSetHasDialogue(browsingEnv, cat)
-            val preview = catItems.firstOrNull()?.en.orEmpty()
-            val row = makeCleanCard(16, 15).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setOnClickListener {
-                    val launchTiki = catCanTiki && isTikiTakaMode
-                    enterCategory(browsingIsCustom, browsingEnv, cat, useTikiTaka = launchTiki, openFocusListFirst = !launchTiki)
-                }
-            }
-            val col = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            col.addView(TextView(this).apply {
-                text = cat; setTextColor(t.textPrimary); textSize = 15.5f; setTypeface(null, Typeface.BOLD)
-            })
-            val subLine = if (browsingIsCustom && catCanTiki) "대화형 · $preview" else preview
-            col.addView(TextView(this).apply {
-                text = subLine; setTextColor(t.textSecondary); textSize = 12.5f
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0)
-            })
-            row.addView(col)
-            row.addView(TextView(this).apply {
-                text = "${catItems.size}"; setTextColor(t.textTertiary); textSize = 12.5f; setPadding(dp(8), 0, dp(4), 0)
-            })
-            if (browsingIsCustom) {
-                row.addView(makeIconBtn(R.drawable.ic_trash, 34, t.textTertiary) { confirmDeleteCustomSubCategory(browsingEnv, cat) })
-            }
-            row.addView(ImageView(this).apply {
-                setImageResource(R.drawable.ic_next); setColorFilter(t.textTertiary)
-                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
-            })
-            subcatBody.addView(row)
-            subcatBody.addView(spaceV(10))
-        }
-    }
-
-    // ==================== SCREEN 3: FULL-SCREEN BILINGUAL FOCUS LIST ====================
-    private fun renderFocusList() {
-        val t = uiTheme
-        val list = getActiveList()
-        btnFocusBack.setColorFilter(t.textPrimary)
-        btnFocusSettings.setColorFilter(t.textSecondary)
-        tvFocusTitle.setTextColor(t.textPrimary)
-        tvFocusCount.setTextColor(t.textSecondary)
-
-        tvFocusTitle.text = when {
-            bookmarkOnly -> "북마크 문장"
-            weakOnly -> "약점 문장"
-            searchQuery.isNotBlank() -> "\"$searchQuery\""
-            selectedCategory == "전체" -> if (selectedEnv == ENV_ALL) "전체 문장" else selectedEnv
-            else -> selectedCategory
-        }
-        tvFocusCount.text = "${list.size}문장"
-
-        focusBody.removeAllViews()
-        if (list.isEmpty()) {
-            focusBody.addView(TextView(this).apply {
-                text = "표시할 문장이 없습니다."
-                setTextColor(t.textSecondary); textSize = 14.5f; gravity = Gravity.CENTER; setPadding(0, dp(48), 0, dp(48))
-            })
-            return
-        }
-
-        list.forEachIndexed { idx, item ->
-            if (idx > 0) focusBody.addView(spaceV(10))
-            val isCurrent = (idx == currentIndex)
-            val row = makeCleanCard(16, 13).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                if (isCurrent) background = borderedBg(t.cardBg, t.accent, 14)
-                setOnClickListener {
-                    stopAllAudio(keepRecording = false)
-                    if (supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery)) {
-                        isTikiTakaMode = false
-                    }
-                    currentIndex = idx
-                    dialogueFinishedFlag = false
-                    resultCardVisible = false
-                    resetFeedbackPanels()
-                    savePrefs()
-                    showScreen(AppScreen.PRACTICE)
-                }
-            }
-
-            val col = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
-            val isCustomItem = selectedIsCustom || customItems.any { it === item }
-            val metaLine = buildString {
-                append(String.format(Locale.US, "%02d", idx + 1))
-                if (!isCustomItem || customSetHasDialogue(item.env, item.category)) {
-                    append(if (item.speaker.equals("Partner", true)) " · 상대" else " · 나")
+                stopPlaybackOnly()
+                val v = offlineVoiceById[voiceId]
+                if (v != null) {
+                    try { tts?.voice = v } catch (_: Exception) { tts?.language = Locale.US }
                 } else {
-                    append(" · 내 자료")
+                    tts?.language = Locale.US
                 }
-                if (item.bookmarked) append(" · 북마크")
-                if (itemKey(item) in weakSet) append(" · 약점")
-            }
-            col.addView(TextView(this).apply {
-                text = metaLine
-                setTextColor(if (itemKey(item) in weakSet) t.danger else t.textTertiary)
-                textSize = 11f; setTypeface(null, Typeface.BOLD)
-            })
-            col.addView(spaceV(4))
-            col.addView(TextView(this).apply {
-                text = item.en; setTextColor(t.textPrimary); textSize = 15f; setTypeface(null, Typeface.BOLD); setLineSpacing(0f, 1.25f)
-            })
-            col.addView(TextView(this).apply {
-                text = item.kr; setTextColor(t.textSecondary); textSize = 13f; setPadding(0, dp(4), 0, 0)
-            })
-
-            val btnListen = makeIconBtn(R.drawable.ic_speaker, 38, t.accent) {
-                stopAllAudio(keepRecording = false)
-                if (!ensureEnglishTtsReadyOrPrompt()) return@makeIconBtn
-                configureVoiceForItem(item)
-                tts?.speak(item.en, TextToSpeech.QUEUE_FLUSH, null, "SINGLE_ITEM")
-            }
-
-            row.addView(col)
-            row.addView(space(8))
-            row.addView(btnListen)
-            focusBody.addView(row)
-        }
-    }
-
-    // ==================== SCREEN 4: SCROLL-FREE 1-SCREEN PRACTICE ====================
-    private fun renderPractice() {
-        val t = uiTheme
-        val list = getActiveList()
-
-        btnPracticeBack.setColorFilter(t.textPrimary)
-        btnPracticeMore.setColorFilter(t.textSecondary)
-        btnPracticeSettings.setColorFilter(t.textSecondary)
-        tvPracticeTitle.setTextColor(t.textPrimary)
-        tvPracticeProgressText.setTextColor(t.textTertiary)
-
-        tvPracticeTitle.text = when {
-            bookmarkOnly -> "북마크 복습"
-            weakOnly -> "약점 복습"
-            searchQuery.isNotBlank() -> "\"$searchQuery\""
-            selectedCategory == "전체" -> if (selectedEnv == ENV_ALL) "전체" else selectedEnv
-            else -> selectedCategory
-        }
-
-        // Progress bar styling
-        progressTrack.background = roundedBgInt(t.surfaceMuted, 2)
-        progressFill.background = roundedBgInt(t.accent, 2)
-
-        // Dock styling
-        practiceDockDivider.setBackgroundColor(t.divider)
-        practiceDock.setBackgroundColor(t.navBg)
-        btnDockPrev.setColorFilter(t.textSecondary)
-        btnDockNext.setColorFilter(t.textSecondary)
-        btnDockSpeakerWrap.background = ovalBg(t.surfaceMuted)
-        ivDockSpeaker.setColorFilter(t.textPrimary)
-        btnDockSpeed.background = ovalBg(t.surfaceMuted)
-        btnDockSpeed.setTextColor(t.textPrimary)
-        btnDockSpeed.text = "${speechRate}x"
-        btnManualFinish.background = roundedBgInt(t.success, 14)
-        btnManualFinish.setTextColor(t.onAccent)
-        btnManualCancel.background = roundedBgInt(t.surfaceMuted, 14)
-        btnManualCancel.setTextColor(t.textSecondary)
-        tvDockCaption.setTextColor(t.textTertiary)
-
-        // Result sheet styling
-        resultSheetCard.background = borderedBg(t.cardBg, t.divider, 14)
-        btnResultClose.setColorFilter(t.textTertiary)
-        resultSheetCard.visibility = if (resultCardVisible) View.VISIBLE else View.GONE
-
-        updatePracticeDockMicUi()
-
-        if (list.isEmpty()) {
-            tvPracticeProgressText.text = "0 / 0"
-            progressFill.layoutParams = FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT)
-            tvModePill.visibility = View.GONE
-            partnerBubbleCard.visibility = View.GONE
-            btnCardHideEn.visibility = View.GONE
-            btnCardBookmark.visibility = View.GONE
-            mainCard.background = roundedBgInt(t.cardBg, 18)
-            tvCardBadge.text = "비어 있음"
-            tvCardBadge.setTextColor(t.textSecondary)
-            tvCardBadge.background = roundedBgInt(t.surfaceMuted, 8)
-            tvCardKr.text = "연습할 문장이 없습니다."
-            tvCardKr.setTextColor(t.textPrimary)
-            tvCardEn.text = ""
-            tvCardTip.text = ""
-            return
-        }
-
-        btnCardHideEn.visibility = View.VISIBLE
-        btnCardBookmark.visibility = View.VISIBLE
-        if (currentIndex !in list.indices) currentIndex = 0
-        tvPracticeProgressText.text = "${currentIndex + 1} / ${list.size}"
-        val progressRatio = (currentIndex + 1).toFloat() / list.size.coerceAtLeast(1)
-        progressTrack.post {
-            if (progressTrack.width > 0 && getActiveList().isNotEmpty()) {
-                progressFill.layoutParams = FrameLayout.LayoutParams((progressTrack.width * progressRatio).toInt().coerceAtLeast(dp(6)), FrameLayout.LayoutParams.MATCH_PARENT)
+                tts?.setPitch(1.0f)
+                tts?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
+                tts?.speak("Hello, nice to meet you. How can I help you today?", TextToSpeech.QUEUE_FLUSH, null, "VOICE_PREVIEW")
             }
         }
 
-        val item = list[currentIndex]
-        val tikiVisual = isTikiTakaVisualActive()
-        val isAiTurn = isAiPartnerTurn(item)
-
-        // Top Mode Pill
-        tvModePill.visibility = View.VISIBLE
-        tvModePill.background = roundedBgInt(t.accentSoft, 20)
-        tvModePill.setTextColor(t.accentText)
-        tvModePill.text = when {
-            isShadowing -> "쉐도잉 반복 중 · 탭하여 중지"
-            isHandsFree -> "핸즈프리 진행 중 · 탭하여 중지"
-            tikiVisual -> if (isRoleSwapped) "티키타카 · 상대방 역할 (탭하여 교대)" else "티키타카 · 내 역할 (탭하여 교대)"
-            else -> "선택 집중 · 전체 문장 목록"
-        }
-
-        // Partner Chat Bubble
-        if (tikiVisual) {
-            partnerBubbleCard.visibility = View.VISIBLE
-            partnerBubbleCard.background = roundedBgInt(t.partnerBubbleBg, 16)
-            tvPartnerMeta.setTextColor(t.textSecondary)
-            tvPartnerEn.setTextColor(t.textPrimary)
-            tvPartnerKr.setTextColor(t.textSecondary)
-            btnPartnerPlay.setColorFilter(t.accent)
-
-            val partnerForBubble = findPartnerForCurrentBubble(list, currentIndex)
-            if (partnerForBubble != null) {
-                val voiceInfo = voiceSlotDisplayLabel(effectivePartnerVoiceSlot())
-                tvPartnerMeta.text = when {
-                    isAiTurn && isPartnerSpeaking -> "상대방 말하는 중 · $voiceInfo"
-                    dialogueFinishedFlag -> "상대방 마무리 · $voiceInfo"
-                    else -> "상대방 · $voiceInfo"
-                }
-                btnPartnerPlay.visibility = View.VISIBLE
-                tvPartnerEn.text = buildClickableSentence(partnerForBubble.en, t.textPrimary, usePartnerVoice = true)
-                tvPartnerEn.movementMethod = LinkMovementMethod.getInstance()
-                tvPartnerKr.text = partnerForBubble.kr
-                tvPartnerKr.visibility = View.VISIBLE
-            } else {
-                tvPartnerMeta.text = if (isRoleSwapped) "역할 교대 · 내가 먼저 시작" else "대화 시작"
-                btnPartnerPlay.visibility = View.GONE
-                tvPartnerEn.movementMethod = null
-                tvPartnerEn.text = "아래 문장을 먼저 영어로 말해 대화를 시작해 보세요."
-                tvPartnerKr.visibility = View.GONE
-            }
-        } else {
-            partnerBubbleCard.visibility = View.GONE
-        }
-
-        // Main Sentence Card
-        mainCard.background = if (t.isDark) borderedBg(t.cardBg, t.divider, 18) else roundedBgInt(t.cardBg, 18)
-        val nextItemSameCat = list.getOrNull(currentIndex + 1)?.takeIf {
-            it.env == item.env && it.category == item.category && !isAiPartnerTurn(it)
-        }
-        val mainCardItem = if (tikiVisual && isAiTurn && nextItemSameCat != null) nextItemSameCat else item
-        val mainCardIsAi = isAiPartnerTurn(mainCardItem)
-        val mainCardIsWeak = itemKey(mainCardItem) in weakSet
-
-        when {
-            isShadowing || isHandsFree -> {
-                tvCardBadge.text = if (isAiTurn) "상대방 대사" else "내 대사"
-                tvCardBadge.setTextColor(t.accentText); tvCardBadge.background = roundedBgInt(t.accentSoft, 8)
-            }
-            tikiVisual -> {
-                when {
-                    dialogueFinishedFlag -> {
-                        tvCardBadge.text = "대화 완료"
-                        tvCardBadge.setTextColor(t.success); tvCardBadge.background = roundedBgInt(t.successSoft, 8)
-                    }
-                    isAiTurn && nextItemSameCat != null -> {
-                        tvCardBadge.text = if (isPartnerSpeaking) "곧 내 차례" else "내 차례 준비"
-                        tvCardBadge.setTextColor(t.textSecondary); tvCardBadge.background = roundedBgInt(t.surfaceMuted, 8)
-                    }
-                    isAiTurn && nextItemSameCat == null -> {
-                        tvCardBadge.text = "상대방 마무리"
-                        tvCardBadge.setTextColor(t.textSecondary); tvCardBadge.background = roundedBgInt(t.surfaceMuted, 8)
-                    }
-                    else -> {
-                        tvCardBadge.text = if (mainCardIsWeak) "내 차례 · 약점" else "내 차례"
-                        tvCardBadge.setTextColor(if (mainCardIsWeak) t.danger else t.accentText)
-                        tvCardBadge.background = roundedBgInt(if (mainCardIsWeak) t.dangerSoft else t.accentSoft, 8)
-                    }
-                }
-            }
-            else -> {
-                val isCustomItem = selectedIsCustom || customItems.any { it === mainCardItem }
-                val showSpeakerRole = !isCustomItem || customSetHasDialogue(mainCardItem.env, mainCardItem.category)
-                val baseTag = if (!showSpeakerRole) "내 자료" else if (mainCardItem.speaker.equals("Partner", true)) "상대방 문장" else "내 문장"
-                tvCardBadge.text = if (mainCardIsWeak) "$baseTag · 약점" else baseTag
-                tvCardBadge.setTextColor(if (mainCardIsWeak) t.danger else t.accentText)
-                tvCardBadge.background = roundedBgInt(if (mainCardIsWeak) t.dangerSoft else t.accentSoft, 8)
+        @JavascriptInterface
+        fun stopTts() {
+            handler.post {
+                try { tts?.stop() } catch (_: Exception) {}
             }
         }
 
-        btnCardHideEn.setImageResource(if (hideEnglish) R.drawable.ic_eye_off else R.drawable.ic_eye)
-        btnCardHideEn.setColorFilter(if (hideEnglish) t.accent else t.textTertiary)
-        btnCardBookmark.setImageResource(if (mainCardItem.bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark_outline)
-        btnCardBookmark.setColorFilter(if (mainCardItem.bookmarked) t.warning else t.textTertiary)
-
-        tvCardKr.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isLargeFont) 17f else 14.5f)
-        tvCardEn.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isLargeFont) 23f else 20f)
-        tvCardKr.setTextColor(t.textSecondary)
-        tvCardTip.setTextColor(t.textTertiary)
-
-        if (tikiVisual && dialogueFinishedFlag) {
-            tvCardKr.text = "이 상황의 대화를 끝까지 완료했습니다."
-            tvCardEn.movementMethod = null
-            tvCardEn.text = "처음부터 다시 대화하기"
-            tvCardEn.setTextColor(t.accent)
-            tvCardEn.isClickable = true
-            tvCardEn.setOnClickListener { restartCurrentCategoryDialogue() }
-            tvCardTip.text = "상단 역할 버튼을 눌러 반대 역할로도 연습해 보세요."
-            return
-        }
-
-        if (tikiVisual && isAiTurn && nextItemSameCat == null) {
-            tvCardKr.text = if (isPartnerSpeaking) "상대방의 마무리 대사를 듣고 있습니다." else "상단 스피커를 누르면 마무리 대사가 재생됩니다."
-            tvCardEn.setOnClickListener(null)
-            tvCardEn.setTextColor(t.textSecondary)
-            tvCardEn.text = buildClickableSentence(mainCardItem.en, t.textSecondary, usePartnerVoice = true)
-            tvCardEn.movementMethod = LinkMovementMethod.getInstance()
-            tvCardTip.text = mainCardItem.tip
-            return
-        }
-
-        tvCardKr.text = mainCardItem.kr
-        val shouldMask = hideEnglish && !revealTemp && (!tikiVisual || !isAiTurn || nextItemSameCat != null)
-        if (shouldMask) {
-            tvCardEn.movementMethod = null
-            tvCardEn.text = "탭하여 영어 문장 보기"
-            tvCardEn.setTextColor(t.accent)
-            tvCardEn.isClickable = true
-            tvCardEn.setOnClickListener { revealTemp = true; renderPractice() }
-        } else {
-            tvCardEn.setOnClickListener(null)
-            tvCardEn.setTextColor(t.textPrimary)
-            tvCardEn.text = buildClickableSentence(mainCardItem.en, t.textPrimary, usePartnerVoice = mainCardIsAi)
-            tvCardEn.movementMethod = LinkMovementMethod.getInstance()
-        }
-        tvCardTip.text = mainCardItem.tip
-        tvCardTip.visibility = if (mainCardItem.tip.isNotBlank()) View.VISIBLE else View.GONE
-    }
-
-    private fun updatePracticeDockMicUi() {
-        val t = uiTheme
-        if (sttInputMode == STT_MODE_PTT) {
-            dockPttRow.visibility = View.VISIBLE
-            dockManualActiveRow.visibility = View.GONE
-            if (isPttHolding || isSttListening) {
-                btnDockMicWrap.background = ovalBg(t.success)
-                ivDockMic.setImageResource(R.drawable.ic_mic)
-                ivDockMic.setColorFilter(Color.WHITE)
-                tvDockCaption.text = "듣는 중 · 손을 떼면 채점"
-            } else {
-                btnDockMicWrap.background = ovalBg(t.accent)
-                ivDockMic.setImageResource(R.drawable.ic_mic)
-                ivDockMic.setColorFilter(t.onAccent)
-                tvDockCaption.text = "꾹 눌러서 말하기"
-            }
-        } else {
-            if (isSttListening) {
-                dockPttRow.visibility = View.GONE
-                dockManualActiveRow.visibility = View.VISIBLE
-                btnManualFinish.text = if (sttInputMode == STT_MODE_MANUAL) "말하기 완료 · 채점" else "지금 채점하기"
-                tvDockCaption.text = if (sttInputMode == STT_MODE_MANUAL) "잠시 생각해도 끊기지 않습니다" else "말이 끝나면 자동 채점됩니다"
-            } else {
-                dockPttRow.visibility = View.VISIBLE
-                dockManualActiveRow.visibility = View.GONE
-                btnDockMicWrap.background = ovalBg(t.accent)
-                ivDockMic.setImageResource(R.drawable.ic_mic)
-                ivDockMic.setColorFilter(t.onAccent)
-                tvDockCaption.text = if (sttInputMode == STT_MODE_MANUAL) "탭하여 말하기 (여유 모드)" else "탭하여 말하기"
-            }
-        }
-    }
-
-    // ==================== PRACTICE MORE MENU (⋮) ====================
-    private fun showPracticeMoreMenu() {
-        val canUseTikiTaka = supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery)
-        val options = mutableListOf<String>()
-        if (canUseTikiTaka) {
-            options.add(if (isTikiTakaActiveContext()) "선택 집중 모드로 전환 (문장 목록)" else "티키타카 대화 모드로 전환")
-            if (isTikiTakaActiveContext()) {
-                options.add(if (isRoleSwapped) "역할 교대 해제 (기본 나 역할)" else "역할 교대 (상대방 역할 말하기)")
-            }
-        } else {
-            options.add("전체 문장 목록 보기")
-        }
-        val sttModeLabel = when (sttInputMode) {
-            STT_MODE_MANUAL -> "여유 모드"
-            STT_MODE_AUTO -> "자동 종료"
-            else -> "꾹 눌러 말하기"
-        }
-        options.add("말하기 방식 변경 ($sttModeLabel)")
-        options.add("음성 변경 (상대방 · 내 음성)")
-        options.add(if (isShadowing) "쉐도잉 자동 반복 중지" else "쉐도잉 자동 반복 시작")
-        options.add(if (isHandsFree) "핸즈프리 따라말하기 중지" else "핸즈프리 따라말하기 시작")
-        options.add("녹음 및 억양(Pitch) 분석")
-        options.add("틀린 단어 모아보기 (${wrongWords.size})")
-        val editableCustomTarget = getActivePracticeTargetItem()?.takeIf { target -> customItems.any { it === target } }
-        if (editableCustomTarget != null) {
-            options.add("현재 문장 수정 / 삭제")
-        }
-
-        dialogBuilder()
-            .setTitle("연습 도구")
-            .setItems(options.toTypedArray()) { _, which ->
-                when (options[which]) {
-                    "선택 집중 모드로 전환 (문장 목록)" -> {
-                        stopAllAudio(false); isTikiTakaMode = false; savePrefs(); showScreen(AppScreen.FOCUS_LIST)
-                    }
-                    "티키타카 대화 모드로 전환" -> {
-                        stopAllAudio(false); isTikiTakaMode = true; dialogueFinishedFlag = false; savePrefs()
-                        resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner()
-                    }
-                    "역할 교대 (상대방 역할 말하기)", "역할 교대 해제 (기본 나 역할)" -> toggleRoleSwap()
-                    "전체 문장 목록 보기" -> showScreen(AppScreen.FOCUS_LIST)
-                    "말하기 방식 변경 ($sttModeLabel)" -> showQuickSttModeDialog()
-                    "음성 변경 (상대방 · 내 음성)" -> showQuickVoiceDialog()
-                    "쉐도잉 자동 반복 시작" -> startShadowing()
-                    "쉐도잉 자동 반복 중지" -> stopAutoLoops()
-                    "핸즈프리 따라말하기 시작" -> startHandsFree()
-                    "핸즈프리 따라말하기 중지" -> stopAutoLoops()
-                    "녹음 및 억양(Pitch) 분석" -> showPitchAnalysisDialog()
-                    "틀린 단어 모아보기 (${wrongWords.size})" -> showWrongWordsDialog()
-                    "현재 문장 수정 / 삭제" -> editableCustomTarget?.let { showEditCustomSentenceDialog(it) }
-                }
-            }
-            .show()
-    }
-
-    private fun showQuickSttModeDialog() {
-        val labels = arrayOf(
-            "꾹 눌러서 말하기 (무전기 · 추천)",
-            "여유 모드 (시작/완료 버튼)",
-            "자동 종료 모드 (말 멈춤 시 채점)"
-        )
-        dialogBuilder()
-            .setTitle("말하기 인식 방식")
-            .setSingleChoiceItems(labels, sttInputMode) { dlg, which ->
-                sttInputMode = which.coerceIn(STT_MODE_PTT, STT_MODE_AUTO)
-                savePrefs()
-                if (currentScreen == AppScreen.PRACTICE) updatePracticeDockMicUi()
-                Toast.makeText(this, "변경됨: ${labels[sttInputMode]}", Toast.LENGTH_SHORT).show()
-                dlg.dismiss()
-            }
-            .setNegativeButton("닫기", null)
-            .show()
-    }
-
-    private fun showQuickVoiceDialog() {
-        if (activeQuickVoiceDialog?.isShowing == true) return
-        if (ttsReady && offlineEnglishVoices.isEmpty()) resolveGenderVoices()
-        val t = uiTheme
-        val scroll = ScrollView(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(12))
-        }
-        scroll.addView(root)
-
-        val refreshQuick = buildVoiceSelectionSection(root, t, showSectionHeaders = true)
-        activeSettingsVoiceRefresh = refreshQuick
-
-        activeQuickVoiceDialog = dialogBuilder()
-            .setTitle("음성 변경 (상대방 · 내 음성)")
-            .setView(scroll)
-            .setPositiveButton("닫기", null)
-            .setOnDismissListener {
-                if (activeSettingsVoiceRefresh === refreshQuick) activeSettingsVoiceRefresh = null
-                activeQuickVoiceDialog = null
-            }
-            .show()
-    }
-
-    // Dedicated Pitch / Recording Dialog (keeps Practice screen pure & uncluttered!)
-    private fun showPitchAnalysisDialog() {
-        if (activePitchDialog?.isShowing == true) return
-        val t = uiTheme
-        val item = getActivePracticeTargetItem() ?: return
-
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(10))
-        }
-        outer.addView(TextView(this).apply {
-            text = item.en
-            setTextColor(t.textPrimary); textSize = 14.5f; setTypeface(null, Typeface.BOLD); setLineSpacing(0f, 1.25f)
-        })
-        outer.addView(spaceV(12))
-
-        val graph = PitchGraphView(this).apply {
-            applyTheme(t)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(135))
-        }
-        outer.addView(graph)
-        outer.addView(spaceV(10))
-
-        val summaryTv = TextView(this).apply {
-            text = "녹음 버튼을 눌러 문장을 말한 뒤 중지하면 원어민과 내 억양을 비교합니다."
-            setTextColor(t.textSecondary); textSize = 12.5f; setLineSpacing(0f, 1.25f)
-        }
-        outer.addView(summaryTv)
-        outer.addView(spaceV(14))
-
-        val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val btnRec = Button(this).apply {
-            text = if (isRecording) "중지 · 분석" else "억양 녹음"
-            setTextColor(t.onAccent); textSize = 13f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = roundedBgInt(if (isRecording) t.danger else t.accent, 11)
-            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1.2f)
-            setOnClickListener { toggleRecording() }
-        }
-        val btnPlay = makeTonalBtn("내 발음", 0.9f) { playMyRecording() }
-        val btnAb = makeTonalBtn("A/B 비교", 0.95f) { startABCompare() }
-        btnRow.addView(btnRec); btnRow.addView(space(8)); btnRow.addView(btnPlay); btnRow.addView(space(8)); btnRow.addView(btnAb)
-        outer.addView(btnRow)
-
-        activePitchGraphView = graph
-        activePitchSummaryView = summaryTv
-        activePitchRecBtn = btnRec
-
-        activePitchDialog = dialogBuilder()
-            .setTitle("녹음 · 억양 분석")
-            .setView(outer)
-            .setPositiveButton("닫기", null)
-            .setOnDismissListener {
-                if (isRecording) stopPcmRecordingSilently()
-                stopPlayback()
-                tts?.stop()
-                pitchJobCounter.incrementAndGet()
-                activePitchGraphView = null
-                activePitchSummaryView = null
-                activePitchRecBtn = null
-                activePitchDialog = null
-            }
-            .show()
-    }
-
-    // ==================== WRONG WORDS COLLECTION & DRILL ====================
-    private fun extractCleanWordForWrongList(rawToken: String): String {
-        val cleaned = rawToken.replace('’', '\'').trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
-        if (cleaned.length !in 2..40) return ""
-        if (cleaned.count { it in 'A'..'Z' || it in 'a'..'z' } < 2) return ""
-        val upperCount = cleaned.count { it in 'A'..'Z' }
-        val hasInnerUpper = cleaned.drop(1).any { it in 'A'..'Z' }
-        return if (upperCount >= 2 || hasInnerUpper) cleaned else cleaned.lowercase(Locale.US)
-    }
-
-    private fun recordWrongWord(rawToken: String) {
-        val word = extractCleanWordForWrongList(rawToken)
-        if (word.isBlank()) return
-        wrongWords.removeAll { it.equals(word, ignoreCase = true) }
-        wrongWords.add(0, word)
-        while (wrongWords.size > MAX_WRONG_WORDS) wrongWords.removeAt(wrongWords.lastIndex)
-    }
-
-    private fun removeWrongWord(word: String) {
-        wrongWords.removeAll { it.equals(word, ignoreCase = true) }
-        passedDrillWords.remove(word.lowercase(Locale.US))
-        savePrefs()
-        if (currentScreen == AppScreen.HOME) renderHomeBody()
-        activeWrongWordsRefresh?.invoke()
-    }
-
-    private fun setWrongWordBanner(msg: String) {
-        lastWrongWordBannerMsg = msg
-        activeWrongWordBannerUpdate?.invoke(msg)
-    }
-
-    private fun stopWrongWordLoop() {
-        isWrongWordLooping = false
-        wrongWordLoopRunnable?.let { handler.removeCallbacks(it) }; wrongWordLoopRunnable = null
-        tts?.stop()
-    }
-
-    private fun showWrongWordsDialog() {
-        if (activeWrongWordsDialog?.isShowing == true) return
-        val t = uiTheme
-        stopAllAudio(false); stopWrongWordLoop(); passedDrillWords.clear()
-
-        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(8)) }
-        val tvBanner = TextView(this).apply {
-            text = "단어를 눌러 1.0x 발음을 듣거나 마이크 아이콘으로 재도전하세요."
-            setTextColor(t.textSecondary); textSize = 12f; setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = roundedBgInt(t.surfaceMuted, 10)
-        }
-        outer.addView(tvBanner); outer.addView(spaceV(10))
-
-        val listH = (resources.displayMetrics.heightPixels * 0.40f).toInt().coerceIn(dp(160), dp(300))
-        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, listH) }
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(container)
-        outer.addView(scroll); outer.addView(spaceV(10))
-
-        val bottomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val btnLoop = Button(this).apply {
-            text = "전체 연속 듣기"; setTextColor(t.onAccent); textSize = 13f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = roundedBgInt(t.accent, 10); layoutParams = LinearLayout.LayoutParams(0, dp(42), 1.2f)
-        }
-        val btnClear = makeTonalBtn("전체 삭제", 0.85f) {}
-        bottomRow.addView(btnLoop); bottomRow.addView(space(8)); bottomRow.addView(btnClear)
-        outer.addView(bottomRow)
-
-        lateinit var refresh: () -> Unit
-        refresh = {
-            container.removeAllViews()
-            btnLoop.text = if (isWrongWordLooping) "연속 듣기 중지" else "전체 연속 듣기 (${wrongWords.size})"
-            btnLoop.background = roundedBgInt(if (isWrongWordLooping) t.warning else t.accent, 10)
-            btnClear.isEnabled = wrongWords.isNotEmpty()
-            btnClear.alpha = if (wrongWords.isNotEmpty()) 1f else 0.45f
-
-            if (wrongWords.isEmpty()) {
-                container.addView(TextView(this).apply {
-                    text = "모아둔 틀린 단어가 없습니다."
-                    setTextColor(t.textTertiary); textSize = 13.5f; gravity = Gravity.CENTER; setPadding(dp(12), dp(28), dp(12), dp(28))
-                })
-            } else {
-                wrongWords.toList().forEachIndexed { idx, word ->
-                    if (idx > 0) container.addView(spaceV(8))
-                    val isPassed = word.lowercase(Locale.US) in passedDrillWords
-                    val isDrilling = drillTargetWord?.equals(word, true) == true
-                    val row = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(8), dp(8), dp(8))
-                        background = when {
-                            isDrilling -> borderedBg(t.accentSoft, t.accent, 11)
-                            isPassed -> borderedBg(t.successSoft, t.success, 11)
-                            else -> roundedBgInt(t.surfaceMuted, 11)
-                        }
-                    }
-                    row.addView(TextView(this).apply {
-                        text = word; setTextColor(if (isPassed) t.success else t.textPrimary); textSize = 14.5f; setTypeface(null, Typeface.BOLD)
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        setOnClickListener { stopWrongWordLoop(); speakSingleWordAt1x(word, false) }
-                    })
-                    row.addView(makeIconBtn(R.drawable.ic_speaker, 34, t.textSecondary) { stopWrongWordLoop(); speakSingleWordAt1x(word, false) })
-                    row.addView(makeIconBtn(if (isDrilling) R.drawable.ic_stop else R.drawable.ic_mic, 34, if (isDrilling) t.accent else t.textSecondary) {
-                        stopWrongWordLoop()
-                        if (isDrilling && isSttListening) { cancelStt(); drillTargetWord = null; refresh() }
-                        else startSingleWordDrillStt(word)
-                    })
-                    row.addView(makeIconBtn(R.drawable.ic_close, 34, t.textTertiary) {
-                        stopWrongWordLoop()
-                        if (drillTargetWord?.equals(word, true) == true) { cancelStt(); drillTargetWord = null }
-                        removeWrongWord(word)
-                    })
-                    container.addView(row)
-                }
-            }
-        }
-
-        btnLoop.setOnClickListener {
-            if (isWrongWordLooping) { stopWrongWordLoop(); refresh() }
-            else {
-                if (wrongWords.isEmpty()) return@setOnClickListener
-                if (!ensureEnglishTtsReadyOrPrompt()) return@setOnClickListener
-                stopAllAudio(false); isWrongWordLooping = true; wrongWordLoopIndex = 0; refresh(); speakNextWrongWordInLoop()
-            }
-        }
-        btnClear.setOnClickListener {
-            if (wrongWords.isEmpty()) return@setOnClickListener
-            dialogBuilder()
-                .setTitle("틀린 단어 전체 삭제")
-                .setMessage("모아둔 틀린 단어 ${wrongWords.size}개를 모두 삭제할까요?")
-                .setPositiveButton("삭제") { _, _ ->
-                    stopWrongWordLoop(); cancelStt(); drillTargetWord = null
-                    wrongWords.clear(); passedDrillWords.clear(); savePrefs(); refresh()
-                }
-                .setNegativeButton("취소", null)
-                .show()
-        }
-
-        activeWrongWordsRefresh = refresh
-        activeWrongWordBannerUpdate = { msg -> tvBanner.text = msg }
-        refresh()
-
-        activeWrongWordsDialog = dialogBuilder()
-            .setTitle("틀린 단어 모아보기")
-            .setView(outer)
-            .setPositiveButton("닫기", null)
-            .setOnDismissListener {
-                stopWrongWordLoop()
-                if (drillTargetWord != null) cancelStt()
-                lastWrongWordBannerMsg = ""
-                activeWrongWordsRefresh = null; activeWrongWordBannerUpdate = null; activeWrongWordsDialog = null
-            }
-            .show()
-    }
-
-    private fun speakNextWrongWordInLoop() {
-        if (!isWrongWordLooping || wrongWords.isEmpty()) {
-            stopWrongWordLoop(); activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody(); return
-        }
-        if (wrongWordLoopIndex >= wrongWords.size) {
-            stopWrongWordLoop(); setWrongWordBanner("전체 틀린 단어 듣기를 완료했습니다.")
-            activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody(); return
-        }
-        val word = wrongWords[wrongWordLoopIndex]
-        setWrongWordBanner("연속 듣기 (${wrongWordLoopIndex + 1}/${wrongWords.size}): $word")
-        applyVoiceSlot(effectiveExampleVoiceSlot(), rate = 1.0f)
-        val res = tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "WRONG_WORD_LOOP") ?: TextToSpeech.ERROR
-        if (res != TextToSpeech.SUCCESS) {
-            stopWrongWordLoop()
-            setWrongWordBanner("음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.")
-            activeWrongWordsRefresh?.invoke()
-            if (currentScreen == AppScreen.HOME) renderHomeBody()
-        }
-    }
-
-    private fun startSingleWordDrillStt(word: String) {
-        if (!hasMicPermission()) {
-            drillTargetWord = word; pendingMicAction = "DRILL"
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO); return
-        }
-        if (speechRecognizer == null) {
-            initSpeechRecognizer()
-            if (speechRecognizer == null) { Toast.makeText(this, "음성인식 서비스를 사용할 수 없습니다.", Toast.LENGTH_LONG).show(); return }
-        }
-        stopAllAudio(false)
-        drillTargetWord = word; isSttListening = true
-        setWrongWordBanner("\"$word\" 발음해 보세요...")
-        activeWrongWordsRefresh?.invoke()
-        if (currentScreen == AppScreen.HOME) renderHomeBody()
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
-        }
-        try { speechRecognizer?.startListening(intent) } catch (_: Exception) {
-            isSttListening = false; drillTargetWord = null
-            setWrongWordBanner("음성인식을 시작할 수 없습니다.")
-            activeWrongWordsRefresh?.invoke()
-        }
-    }
-
-    private fun evaluateSingleWordDrill(targetWord: String, candidates: List<String>) {
-        drillTargetWord = null; isSttListening = false
-        val targetParts = expandAndNormalize(targetWord).split(Regex("\\s+")).filter { it.isNotBlank() }
-        val spokenSet = candidates.flatMap { buildExpandedTokenSet(expandAndNormalize(it)) }.toSet()
-        val matched = targetParts.isNotEmpty() && (
-            targetParts.all { it in spokenSet } || targetParts.all { p -> p in spokenSet || isPhoneticallyClose(p, spokenSet) }
-            )
-        val heard = candidates.firstOrNull().orEmpty()
-        if (matched) {
-            passedDrillWords.add(targetWord.lowercase(Locale.US))
-            setWrongWordBanner("\"$targetWord\" 통과 (인식: \"$heard\") · 우측 X 버튼으로 바로 삭제할 수 있습니다.")
-        } else {
-            setWrongWordBanner("\"$targetWord\" 다시 도전해 보세요 (인식: \"$heard\")")
-        }
-        activeWrongWordsRefresh?.invoke()
-        if (currentScreen == AppScreen.HOME) renderHomeBody()
-    }
-
-    // ==================== TIKI-TAKA & ROLE SWAP ====================
-    private fun toggleRoleSwap() {
-        if (!isTikiTakaActiveContext()) return
-        stopAllAudio(false); dialogueFinishedFlag = false; resultCardVisible = false
-        isRoleSwapped = !isRoleSwapped
-        val list = getActiveList()
-        if (list.isNotEmpty()) {
-            if (currentIndex !in list.indices) currentIndex = 0
-            val cur = list[currentIndex]
-            currentIndex = list.indexOfFirst { it.env == cur.env && it.category == cur.category }.coerceAtLeast(0)
-        }
-        savePrefs(); resetFeedbackPanels(); renderPractice()
-        Toast.makeText(this, if (isRoleSwapped) "역할 교대: 상대방 역할을 직접 말합니다." else "기본 역할(나)로 돌아왔습니다.", Toast.LENGTH_SHORT).show()
-        startCurrentTikiTakaTurnIfPartner()
-    }
-
-    private fun startCurrentTikiTakaTurnIfPartner() {
-        if (!isTikiTakaActiveContext()) return
-        val item = getActiveList().getOrNull(currentIndex) ?: return
-        if (isAiPartnerTurn(item)) {
-            if (ttsInitializing) { pendingPartnerSpeak = true; renderPractice(); return }
-            if (!ensureEnglishTtsReadyOrPrompt()) {
-                isPartnerSpeaking = false; renderPractice(); return
-            }
-            isPartnerSpeaking = true; renderPractice(); speakCurrent("TIKITAKA_PARTNER")
-        }
-    }
-
-    private fun findPartnerForCurrentBubble(list: List<DialogueItem>, index: Int): DialogueItem? {
-        val cur = list.getOrNull(index) ?: return null
-        if (isAiPartnerTurn(cur)) return cur
-        val prev = list.getOrNull(index - 1)
-        return if (prev != null && prev.env == cur.env && prev.category == cur.category && isAiPartnerTurn(prev)) prev else null
-    }
-
-    private fun replayPartnerBubble() {
-        val list = getActiveList()
-        val partnerItem = findPartnerForCurrentBubble(list, currentIndex) ?: return
-        if (!ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false); applyVoiceSlot(effectivePartnerVoiceSlot(), speechRate)
-        val cur = list.getOrNull(currentIndex)
-        if (isTikiTakaActiveContext() && !dialogueFinishedFlag && cur != null && isAiPartnerTurn(cur)) {
-            isPartnerSpeaking = true; renderPractice()
-            val res = tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "TIKITAKA_PARTNER") ?: TextToSpeech.ERROR
-            if (res != TextToSpeech.SUCCESS) {
-                isPartnerSpeaking = false; renderPractice()
-                Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
-            }
-        } else {
-            val res = tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "PARTNER_REPLAY") ?: TextToSpeech.ERROR
-            if (res != TextToSpeech.SUCCESS) {
-                Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun navigateTurn(delta: Int) {
-        val list = getActiveList()
-        if (list.isEmpty()) return
-        val wasFinished = dialogueFinishedFlag
-        stopAllAudio(false); dialogueFinishedFlag = false; resultCardVisible = false
-
-        if (!isTikiTakaActiveContext()) {
-            currentIndex = (currentIndex + delta + list.size) % list.size
-            resetFeedbackPanels(); renderPractice(); savePrefs(); return
-        }
-
-        if (currentIndex !in list.indices) currentIndex = 0
-        val n = list.size; val cur = list[currentIndex]
-        val nextIdx = if (delta > 0) {
-            if (wasFinished) (currentIndex + 1) % n
-            else {
-                val nxt = list.getOrNull(currentIndex + 1)
-                val showingPair = isAiPartnerTurn(cur) && nxt != null && nxt.env == cur.env && nxt.category == cur.category && !isAiPartnerTurn(nxt)
-                if (showingPair) (currentIndex + 2) % n else (currentIndex + 1) % n
-            }
-        } else {
-            val prev = list.getOrNull(currentIndex - 1)
-            val onPairSecond = !isAiPartnerTurn(cur) && prev != null && prev.env == cur.env && prev.category == cur.category && isAiPartnerTurn(prev)
-            var target = if (onPairSecond) (currentIndex - 2 + n) % n else (currentIndex - 1 + n) % n
-            val targetItem = list[target]; val beforeTarget = list.getOrNull(target - 1)
-            if (!isAiPartnerTurn(targetItem) && beforeTarget != null && beforeTarget.env == targetItem.env && beforeTarget.category == targetItem.category && isAiPartnerTurn(beforeTarget)) {
-                target -= 1
-            }
-            target
-        }
-
-        currentIndex = nextIdx
-        resetFeedbackPanels(); renderPractice(); savePrefs(); startCurrentTikiTakaTurnIfPartner()
-    }
-
-    private fun restartCurrentCategoryDialogue() {
-        val list = getActiveList()
-        if (list.isEmpty()) return
-        if (currentIndex !in list.indices) currentIndex = 0
-        val cur = list[currentIndex]
-        val firstOfCat = list.indexOfFirst { it.env == cur.env && it.category == cur.category }.coerceAtLeast(0)
-        stopAllAudio(false); dialogueFinishedFlag = false; resultCardVisible = false
-        currentIndex = firstOfCat; resetFeedbackPanels(); renderPractice(); savePrefs()
-        if (isTikiTakaActiveContext()) startCurrentTikiTakaTurnIfPartner()
-    }
-
-    // ==================== SETTINGS DIALOG (3 THEMES + VOICE 1~4 + STT MODE) ====================
-    private fun showSettingsDialog() {
-        if (activeSettingsDialog?.isShowing == true) return
-        stopAllAudio(false)
-        val t = uiTheme
-
-        val scroll = ScrollView(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(12))
-        }
-        scroll.addView(root)
-
-        fun sectionTitle(txt: String) = TextView(this).apply {
-            text = txt; setTextColor(t.accentText); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(14), 0, dp(6))
-        }
-
-        // 1. 화면 디자인 테마 3종 선택 (웜 오프화이트 기본 / 클린 라이트 / 퓨어 다크)
-        root.addView(sectionTitle("화면 테마"))
-        val rgTheme = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val themeRadioIds = mutableListOf<Int>()
-        ThemeRegistry.themes.forEach { preset ->
-            val rb = RadioButton(this).apply {
-                id = View.generateViewId()
-                text = "${preset.title}\n${preset.description}"
-                setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(5), 0, dp(5))
-            }
-            themeRadioIds.add(rb.id)
-            rgTheme.addView(rb)
-        }
-        rgTheme.check(themeRadioIds[appThemeIndex.coerceIn(0, themeRadioIds.lastIndex)])
-        rgTheme.setOnCheckedChangeListener { _, checkedId ->
-            val idx = themeRadioIds.indexOf(checkedId)
-            if (idx >= 0 && idx != appThemeIndex) {
-                appThemeIndex = idx
-                savePrefs()
-                activeSettingsDialog?.dismiss()
-                showScreen(currentScreen)
-                handler.post { if (!isDestroyed && !isFinishing) showSettingsDialog() }
-            }
-        }
-        root.addView(rgTheme)
-
-        // 2. 말하기 인식 방식
-        root.addView(sectionTitle("말하기 인식 방식"))
-        val rgStt = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val rbPtt = RadioButton(this).apply {
-            id = View.generateViewId(); text = "꾹 눌러서 말하기 (추천)\n누르는 동안 계속 듣고 손을 떼면 채점"
-            setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(4), 0, dp(4))
-        }
-        val rbManual = RadioButton(this).apply {
-            id = View.generateViewId(); text = "여유 모드 (시작/완료 버튼)\n생각해도 끊기지 않고 완료를 눌러 채점"
-            setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(4), 0, dp(4))
-        }
-        val rbAuto = RadioButton(this).apply {
-            id = View.generateViewId(); text = "자동 종료 모드 (말 멈춤 시 자동 채점)"
-            setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(4), 0, dp(4))
-        }
-        rgStt.addView(rbPtt); rgStt.addView(rbManual); rgStt.addView(rbAuto)
-        rgStt.check(when (sttInputMode) { STT_MODE_MANUAL -> rbManual.id; STT_MODE_AUTO -> rbAuto.id; else -> rbPtt.id })
-        rgStt.setOnCheckedChangeListener { _, checkedId ->
-            sttInputMode = when (checkedId) { rbManual.id -> STT_MODE_MANUAL; rbAuto.id -> STT_MODE_AUTO; else -> STT_MODE_PTT }
-            savePrefs()
-            if (currentScreen == AppScreen.PRACTICE) updatePracticeDockMicUi()
-        }
-        root.addView(rgStt)
-
-        // 3. 문장 글자 크기
-        root.addView(sectionTitle("문장 글자 크기"))
-        val rgFont = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rbF1 = RadioButton(this).apply { id = View.generateViewId(); text = "보통"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(4), 0, dp(18), 0) }
-        val rbF2 = RadioButton(this).apply { id = View.generateViewId(); text = "크게"; setTextColor(t.textPrimary); textSize = 13f }
-        rgFont.addView(rbF1); rgFont.addView(rbF2)
-        rgFont.check(if (isLargeFont) rbF2.id else rbF1.id)
-        rgFont.setOnCheckedChangeListener { _, checkedId ->
-            isLargeFont = (checkedId == rbF2.id); savePrefs()
-            if (currentScreen == AppScreen.PRACTICE) renderPractice()
-        }
-        root.addView(rgFont)
-
-        // 4. 상대방 음성 & 내 음성 선택 (추가된 음성 3·4 포함!)
-        if (ttsReady && offlineEnglishVoices.isEmpty()) resolveGenderVoices()
-        activeSettingsVoiceRefresh = buildVoiceSelectionSection(root, t, showSectionHeaders = true)
-
-        // 5. 티키타카 통과 기준
-        root.addView(sectionTitle("티키타카 통과 기준"))
-        val rgPass = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rbP60 = RadioButton(this).apply { id = View.generateViewId(); text = "60%"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(2), 0, dp(12), 0) }
-        val rbP70 = RadioButton(this).apply { id = View.generateViewId(); text = "70% (추천)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(2), 0, dp(12), 0) }
-        val rbP80 = RadioButton(this).apply { id = View.generateViewId(); text = "80%"; setTextColor(t.textPrimary); textSize = 13f }
-        rgPass.addView(rbP60); rgPass.addView(rbP70); rgPass.addView(rbP80)
-        rgPass.check(when (tikiTakaPassThreshold) { 60 -> rbP60.id; 80 -> rbP80.id; else -> rbP70.id })
-        rgPass.setOnCheckedChangeListener { _, checkedId ->
-            tikiTakaPassThreshold = when (checkedId) { rbP60.id -> 60; rbP80.id -> 80; else -> 70 }
-            savePrefs()
-        }
-        root.addView(rgPass)
-
-        root.addView(CheckBox(this).apply {
-            text = "상대방 말 끝난 뒤 자동 마이크 켜기 (여유/자동 모드)"
-            isChecked = autoMicAfterPartner; setTextColor(t.textSecondary); textSize = 12f
-            setOnCheckedChangeListener { _, checked -> autoMicAfterPartner = checked; savePrefs() }
-        })
-
-        // 6. 앱 정보
-        root.addView(sectionTitle("앱 정보"))
-        root.addView(TextView(this).apply {
-            text = "Speaking Trainer ${getAppVersionDisplay()}\n제작: Made by JB\n기본 ${defaultItems.size}문장 (9개 환경 · 45개 주제) · 내 자료 ${customItems.size}문장"
-            setTextColor(t.textSecondary); textSize = 12f; setLineSpacing(0f, 1.3f)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = roundedBgInt(t.surfaceMuted, 10)
-        })
-
-        activeSettingsDialog = dialogBuilder()
-            .setTitle("설정")
-            .setView(scroll)
-            .setPositiveButton("닫기", null)
-            .setOnDismissListener { activeSettingsVoiceRefresh = null; activeSettingsDialog = null }
-            .show()
-    }
-
-    private fun buildVoiceSelectionSection(
-        root: LinearLayout,
-        t: AppTheme,
-        showSectionHeaders: Boolean
-    ): () -> Unit {
-        fun header(txt: String) = TextView(this).apply {
-            text = txt; setTextColor(t.accentText); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(12), 0, dp(6))
-        }
-
-        // A. 상대방 음성 선택 (미국 여성 · 미국 남성 · 음성 3 · 4)
-        if (showSectionHeaders) root.addView(header("상대방 음성 선택"))
-        val rgPartner = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val rbP1 = RadioButton(this).apply { id = View.generateViewId(); text = "미국 여성 (기본)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbP2 = RadioButton(this).apply { id = View.generateViewId(); text = "미국 남성 (기본)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbP3 = RadioButton(this).apply { id = View.generateViewId(); setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbP4 = RadioButton(this).apply { id = View.generateViewId(); setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        rgPartner.addView(rbP1); rgPartner.addView(rbP2); rgPartner.addView(rbP3); rgPartner.addView(rbP4)
-        root.addView(rgPartner)
-
-        // B. 내 음성 선택 (예시 발음 · 사용자 지정 단독 문장 · 단어)
-        if (showSectionHeaders) root.addView(header("내 음성 · 예시 발음 선택"))
-        val rgMy = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val rbM0 = RadioButton(this).apply { id = View.generateViewId(); text = "자동 (상대방과 다른 성별)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbM1 = RadioButton(this).apply { id = View.generateViewId(); text = "미국 여성 (기본)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbM2 = RadioButton(this).apply { id = View.generateViewId(); text = "미국 남성 (기본)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbM3 = RadioButton(this).apply { id = View.generateViewId(); setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        val rbM4 = RadioButton(this).apply { id = View.generateViewId(); setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(6), dp(3), 0, dp(3)) }
-        rgMy.addView(rbM0); rgMy.addView(rbM1); rgMy.addView(rbM2); rgMy.addView(rbM3); rgMy.addView(rbM4)
-        root.addView(rgMy)
-
-        // C. 미리듣기 4버튼 + 내장 음성 3·4 지정 버튼
-        val previewRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(6)) }
-        previewRow1.addView(makeTonalBtn("미국 여성", 1.15f) { speakPreview(VOICE_FEMALE, "Hello, how can I help you today?") })
-        previewRow1.addView(space(5))
-        previewRow1.addView(makeTonalBtn("미국 남성", 1.15f) { speakPreview(VOICE_MALE, "Hello, how can I help you today?") })
-        previewRow1.addView(space(5))
-        previewRow1.addView(makeTonalBtn("음성 3", 0.85f) {
-            if (isCustomSlotInstalled(VOICE_CUSTOM_3)) speakPreview(VOICE_CUSTOM_3, "Hello, how can I help you today?")
-            else showCustomVoicePickerDialog(VOICE_CUSTOM_3, assignRole = 2)
-        })
-        previewRow1.addView(space(5))
-        previewRow1.addView(makeTonalBtn("음성 4", 0.85f) {
-            if (isCustomSlotInstalled(VOICE_CUSTOM_4)) speakPreview(VOICE_CUSTOM_4, "Hello, how can I help you today?")
-            else showCustomVoicePickerDialog(VOICE_CUSTOM_4, assignRole = 2)
-        })
-        root.addView(previewRow1)
-
-        root.addView(Button(this).apply {
-            text = "기기 내장 음성 3 · 4 지정하기"
-            setTextColor(t.onAccent); textSize = 13f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = roundedBgInt(t.accent, 11)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
-            setOnClickListener { showCustomVoicePickerDialog(VOICE_CUSTOM_3, assignRole = 2) }
-        })
-
-        val tvVoiceNote = TextView(this).apply { setTextColor(t.textSecondary); textSize = 11.5f; setPadding(0, dp(5), 0, dp(2)) }
-        root.addView(tvVoiceNote)
-
-        var suppress = false
-        val refreshFn = {
-            suppress = true
-            val v3Ok = isCustomSlotInstalled(VOICE_CUSTOM_3)
-            val v4Ok = isCustomSlotInstalled(VOICE_CUSTOM_4)
-            val v3Txt = when {
-                voice3Id.isBlank() -> "음성 3 (탭하여 내장 음성 지정)"
-                v3Ok -> "음성 3 (${voice3Label.ifBlank { "사용자 지정" }})"
-                else -> "음성 3 (${voice3Label.ifBlank { "미설치" }} · 탭하여 다시 지정)"
-            }
-            val v4Txt = when {
-                voice4Id.isBlank() -> "음성 4 (탭하여 내장 음성 지정)"
-                v4Ok -> "음성 4 (${voice4Label.ifBlank { "사용자 지정" }})"
-                else -> "음성 4 (${voice4Label.ifBlank { "미설치" }} · 탭하여 다시 지정)"
-            }
-            rbP3.text = v3Txt; rbP4.text = v4Txt
-            rbM3.text = v3Txt; rbM4.text = v4Txt
-
-            rgPartner.check(when (effectivePartnerVoiceSlot()) {
-                VOICE_MALE -> rbP2.id; VOICE_CUSTOM_3 -> rbP3.id; VOICE_CUSTOM_4 -> rbP4.id; else -> rbP1.id
-            })
-            val checkedMyId = when (exampleVoiceMode) {
-                VOICE_FEMALE -> rbM1.id
-                VOICE_MALE -> rbM2.id
-                VOICE_CUSTOM_3 -> if (v3Ok) rbM3.id else rbM0.id
-                VOICE_CUSTOM_4 -> if (v4Ok) rbM4.id else rbM0.id
-                else -> rbM0.id
-            }
-            rgMy.check(checkedMyId)
-            val usCount = offlineEnglishVoices.count { it.localeTag.equals("en-US", true) }
-            tvVoiceNote.text = if (usCount > 0 || offlineEnglishVoices.isEmpty()) {
-                "설치된 오프라인 영어 음성 ${offlineEnglishVoices.size}개 (미국 ${usCount}개) · 음성 3·4를 상대방과 내 음성에 각각 배정할 수 있습니다."
-            } else {
-                "미국 영어 음성이 없어 설치된 영어 음성(${offlineEnglishVoices.size}개)으로 재생 중입니다 · [지정하기 → 음성 더 받기]에서 미국 영어를 받을 수 있습니다."
-            }
-            suppress = false
-        }
-        refreshFn()
-
-        rgPartner.setOnCheckedChangeListener { _, checkedId ->
-            if (suppress) return@setOnCheckedChangeListener
-            when (checkedId) {
-                rbP1.id -> { partnerVoiceSlot = VOICE_FEMALE; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice() }
-                rbP2.id -> { partnerVoiceSlot = VOICE_MALE; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice() }
-                rbP3.id -> {
-                    if (isCustomSlotInstalled(VOICE_CUSTOM_3)) {
-                        partnerVoiceSlot = VOICE_CUSTOM_3; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice()
-                    } else {
-                        refreshFn(); showCustomVoicePickerDialog(VOICE_CUSTOM_3, assignRole = 0)
-                    }
-                }
-                rbP4.id -> {
-                    if (isCustomSlotInstalled(VOICE_CUSTOM_4)) {
-                        partnerVoiceSlot = VOICE_CUSTOM_4; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice()
-                    } else {
-                        refreshFn(); showCustomVoicePickerDialog(VOICE_CUSTOM_4, assignRole = 0)
-                    }
-                }
-            }
-        }
-
-        rgMy.setOnCheckedChangeListener { _, checkedId ->
-            if (suppress) return@setOnCheckedChangeListener
-            when (checkedId) {
-                rbM0.id -> { exampleVoiceMode = EXAMPLE_VOICE_AUTO; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice() }
-                rbM1.id -> { exampleVoiceMode = VOICE_FEMALE; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice() }
-                rbM2.id -> { exampleVoiceMode = VOICE_MALE; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice() }
-                rbM3.id -> {
-                    if (isCustomSlotInstalled(VOICE_CUSTOM_3)) {
-                        exampleVoiceMode = VOICE_CUSTOM_3; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice()
-                    } else {
-                        refreshFn(); showCustomVoicePickerDialog(VOICE_CUSTOM_3, assignRole = 1)
-                    }
-                }
-                rbM4.id -> {
-                    if (isCustomSlotInstalled(VOICE_CUSTOM_4)) {
-                        exampleVoiceMode = VOICE_CUSTOM_4; savePrefs(); if (currentScreen == AppScreen.PRACTICE) renderPractice()
-                    } else {
-                        refreshFn(); showCustomVoicePickerDialog(VOICE_CUSTOM_4, assignRole = 1)
-                    }
-                }
-            }
-        }
-
-        return refreshFn
-    }
-
-    // assignRole: 0 = 상대방 음성에 즉시 적용, 1 = 내 음성에 즉시 적용, 2 = 슬롯만 지정(현재 상대방/내 선택 유지)
-    private fun showCustomVoicePickerDialog(initialSlot: Int = VOICE_CUSTOM_3, assignRole: Int = 2) {
-        if (activeVoicePickerDialog?.isShowing == true) return
-        stopAllAudio(false)
-        if (ttsReady) resolveGenderVoices()
-        val t = uiTheme
-        var editingSlot = if (initialSlot == VOICE_CUSTOM_4) VOICE_CUSTOM_4 else VOICE_CUSTOM_3
-
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(14))
-        }
-
-        // 1. 지정할 슬롯 선택 (음성 3에 지정 | 음성 4에 지정)
-        outer.addView(TextView(this).apply {
-            text = "지정할 슬롯 선택"
-            setTextColor(t.textSecondary); textSize = 12.5f; setPadding(dp(2), 0, 0, dp(8))
-        })
-
-        val slotRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val btnSlot3 = Button(this).apply {
-            text = "음성 3에 지정"; textSize = 13.5f; isAllCaps = false; minHeight = 0; minimumHeight = 0
-            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
-        }
-        val btnSlot4 = Button(this).apply {
-            text = "음성 4에 지정"; textSize = 13.5f; isAllCaps = false; minHeight = 0; minimumHeight = 0
-            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
-        }
-        slotRow.addView(btnSlot3); slotRow.addView(space(8)); slotRow.addView(btnSlot4)
-        outer.addView(slotRow)
-        outer.addView(spaceV(10))
-
-        // 2. 현재 선택된 슬롯 지정 상태 박스
-        val statusBox = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = borderedBg(t.surfaceMuted, t.divider, 11)
-        }
-        val tvSlotStatus = TextView(this).apply {
-            textSize = 12.5f; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val tvSlotClear = TextView(this).apply {
-            text = "해제"; setTextColor(t.danger); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-            setPadding(dp(8), dp(2), dp(2), dp(2))
-        }
-        statusBox.addView(tvSlotStatus); statusBox.addView(tvSlotClear)
-        outer.addView(statusBox)
-        outer.addView(spaceV(12))
-
-        // 3. 목록 헤더 + 새로고침 버튼
-        val listHeadRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val tvHeader = TextView(this).apply {
-            setTextColor(t.textSecondary); textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val btnRefresh = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = roundedBgInt(t.accentSoft, 10)
-            setOnClickListener {
+        @JavascriptInterface
+        fun refreshTtsVoices() {
+            handler.post {
                 if (ttsInitializing) {
                     Toast.makeText(this@MainActivity, "음성 목록을 불러오는 중입니다...", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
+                    return@post
                 }
                 if (ttsReady) {
                     resolveGenderVoices()
-                    activeVoicePickerRefresh?.invoke()
-                    activeSettingsVoiceRefresh?.invoke()
-                    if (offlineEnglishVoices.isEmpty()) reinitializeTts(notifyUser = true)
-                    else Toast.makeText(this@MainActivity, "오프라인 영어 음성 ${offlineEnglishVoices.size}개 확인됨", Toast.LENGTH_SHORT).show()
+                    if (offlineEnglishVoices.isEmpty()) {
+                        reinitializeTts(notifyUser = true)
+                    } else {
+                        pushTtsStatusToJs(notifyUser = true)
+                    }
                 } else {
                     reinitializeTts(notifyUser = true)
                 }
             }
         }
-        btnRefresh.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_refresh); setColorFilter(t.accent)
-            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
-        })
-        btnRefresh.addView(space(4))
-        btnRefresh.addView(TextView(this).apply {
-            text = "새로고침"; setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
-        })
-        listHeadRow.addView(tvHeader); listHeadRow.addView(space(8)); listHeadRow.addView(btnRefresh)
-        outer.addView(listHeadRow)
-        outer.addView(spaceV(8))
 
-        // 4. 설치된 오프라인 영어 음성 카드 목록 (카드 전체 탭 -> 현재 슬롯에 즉시 지정!)
-        val listH = (resources.displayMetrics.heightPixels * 0.34f).toInt().coerceIn(dp(160), dp(290))
-        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, listH) }
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(container)
-        outer.addView(scroll)
-        outer.addView(spaceV(12))
-
-        // 5. 하단 외부 도구 2버튼 (기기에서 음성 더 받기 | TTS 엔진 설정)
-        val extRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun makeIconActionPill(iconRes: Int, label: String, onClick: () -> Unit): LinearLayout =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                background = borderedBg(t.surfaceMuted, t.divider, 11)
-                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
-                setOnClickListener { onClick() }
-                addView(ImageView(context).apply {
-                    setImageResource(iconRes); setColorFilter(t.textPrimary)
-                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
-                })
-                addView(space(5))
-                addView(TextView(context).apply {
-                    text = label; setTextColor(t.textPrimary); textSize = 12f; setTypeface(null, Typeface.BOLD)
-                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                })
-            }
-        extRow.addView(makeIconActionPill(R.drawable.ic_download, "기기에서 음성 더 받기") { openDeviceTtsInstallData() })
-        extRow.addView(space(8))
-        extRow.addView(makeIconActionPill(R.drawable.ic_settings, "TTS 엔진 설정") { openDeviceTtsSettings() })
-        outer.addView(extRow)
-        outer.addView(spaceV(10))
-
-        // 6. 안내 박스
-        outer.addView(TextView(this).apply {
-            text = "이미 설치된 오프라인 음성은 다운로드 없이 바로 선택할 수 있습니다. 새 음성을 내려받고 돌아오면 목록에 자동 반영됩니다."
-            setTextColor(t.textSecondary); textSize = 11.5f; setLineSpacing(0f, 1.3f)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = roundedBgInt(t.surfaceMuted, 11)
-        })
-        outer.addView(spaceV(12))
-
-        // 7. 깔끔한 하단 닫기 버튼
-        val btnClose = Button(this).apply {
-            text = "닫기"; setTextColor(t.textPrimary); textSize = 14f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = borderedBg(t.surfaceMuted, t.divider, 12)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
-            setOnClickListener { activeVoicePickerDialog?.dismiss() }
+        @JavascriptInterface
+        fun openTtsInstall() {
+            handler.post { openDeviceTtsInstallData() }
         }
-        outer.addView(btnClose)
 
-        lateinit var refresh: () -> Unit
-        refresh = {
-            // Update slot toggle buttons
-            val sel3 = (editingSlot == VOICE_CUSTOM_3)
-            btnSlot3.background = if (sel3) borderedBg(t.accentSoft, t.accent, 11) else borderedBg(t.surfaceMuted, t.divider, 11)
-            btnSlot3.setTextColor(if (sel3) t.accentText else t.textSecondary)
-            btnSlot3.setTypeface(null, if (sel3) Typeface.BOLD else Typeface.NORMAL)
+        @JavascriptInterface
+        fun openTtsSettings() {
+            handler.post { openDeviceTtsSettings() }
+        }
 
-            btnSlot4.background = if (!sel3) borderedBg(t.accentSoft, t.accent, 11) else borderedBg(t.surfaceMuted, t.divider, 11)
-            btnSlot4.setTextColor(if (!sel3) t.accentText else t.textSecondary)
-            btnSlot4.setTypeface(null, if (!sel3) Typeface.BOLD else Typeface.NORMAL)
-
-            // Update current slot status
-            val curId = if (sel3) voice3Id else voice4Id
-            val curLbl = if (sel3) voice3Label else voice4Label
-            val curOk = isCustomSlotInstalled(editingSlot)
-            tvSlotStatus.text = when {
-                curId.isBlank() -> "음성 $editingSlot: 아직 지정되지 않음"
-                curOk -> "음성 $editingSlot: ${curLbl.ifBlank { "사용자 지정" }}"
-                else -> "음성 $editingSlot: ${curLbl.ifBlank { "미설치" }} (목록에서 다시 선택)"
+        @JavascriptInterface
+        fun startStt(mode: Int, isDrill: Boolean) {
+            handler.post {
+                if (!hasMicPermission()) {
+                    pendingMicAction = "STT"
+                    pendingSttMode = mode
+                    pendingSttIsDrill = isDrill
+                    if (mode == STT_MODE_PTT && !isDrill) {
+                        evalJs("window.__onNativeAudioStopped && window.__onNativeAudioStopped()")
+                    }
+                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    return@post
+                }
+                startSttInternal(mode, isDrill)
             }
-            tvSlotStatus.setTextColor(when { curId.isBlank() -> t.textSecondary; curOk -> t.accentText; else -> t.warning })
-            tvSlotClear.visibility = if (curId.isNotBlank()) View.VISIBLE else View.GONE
-            tvSlotClear.setOnClickListener { clearCustomVoiceSlot(editingSlot); refresh() }
+        }
 
-            tvHeader.text = "설치된 오프라인 영어 음성 ${offlineEnglishVoices.size}개 · 눌러서 지정"
-            container.removeAllViews()
+        @JavascriptInterface
+        fun stopStt() {
+            handler.post { requestSttFinishAndGrade() }
+        }
 
-            if (offlineEnglishVoices.isEmpty()) {
-                container.addView(TextView(this).apply {
-                    text = "설치된 오프라인 영어 TTS 음성이 감지되지 않았습니다.\n상단 [새로고침]을 누르거나 아래 [기기에서 음성 더 받기]에서 영어 오프라인 음성을 설치해 주세요."
-                    setTextColor(t.textSecondary); textSize = 12.5f; setLineSpacing(0f, 1.35f)
-                    gravity = Gravity.CENTER; setPadding(dp(12), dp(24), dp(12), dp(24))
-                })
-            } else {
-                offlineEnglishVoices.forEachIndexed { idx, opt ->
-                    if (idx > 0) container.addView(spaceV(8))
-                    val is3 = (voice3Id == opt.id)
-                    val is4 = (voice4Id == opt.id)
-                    val isSelectedForEditing = (sel3 && is3) || (!sel3 && is4)
+        @JavascriptInterface
+        fun cancelStt() {
+            handler.post { cancelSttInternal() }
+        }
 
-                    val card = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(14), dp(12), dp(10), dp(12))
-                        background = if (isSelectedForEditing) borderedBg(t.accentSoft, t.accent, 12)
-                        else borderedBg(t.cardBg, t.divider, 12)
-                        setOnClickListener {
-                            assignCustomVoiceSlot(editingSlot, opt, assignRole)
-                            refresh()
-                        }
-                    }
+        @JavascriptInterface
+        fun startRecording(itemKeyStr: String) {
+            handler.post {
+                pendingRecItemKey = itemKeyStr.ifBlank { null }
+                if (!hasMicPermission()) {
+                    pendingMicAction = "RECORD"
+                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    return@post
+                }
+                stopAllNativeAudio(keepRecording = true)
+                startPcmRecording(pendingRecItemKey)
+            }
+        }
 
-                    val textCol = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    }
-                    val badgeSuffix = when {
-                        is3 -> "  ·  음성 3"
-                        is4 -> "  ·  음성 4"
-                        else -> ""
-                    }
-                    textCol.addView(TextView(this).apply {
-                        text = "${opt.label}$badgeSuffix"
-                        setTextColor(if (isSelectedForEditing) t.accentText else t.textPrimary)
-                        textSize = 14.5f; setTypeface(null, Typeface.BOLD)
-                    })
-                    textCol.addView(TextView(this).apply {
-                        text = "${opt.localeTag} · 오프라인 내장"
-                        setTextColor(t.textSecondary); textSize = 12f; setPadding(0, dp(3), 0, 0)
-                    })
+        @JavascriptInterface
+        fun stopRecordingAndAnalyze(targetEn: String, voiceSlot: Int, voice3Id: String, voice4Id: String) {
+            handler.post {
+                stopPcmRecordingAndAnalyze(targetEn, voiceSlot, voice3Id, voice4Id)
+            }
+        }
 
-                    val spkWrap = FrameLayout(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-                        background = roundedBgInt(t.surfaceMuted, 11)
-                        setOnClickListener { previewOfflineVoice(opt) }
-                    }
-                    spkWrap.addView(ImageView(this).apply {
-                        setImageResource(R.drawable.ic_speaker); setColorFilter(t.accent)
-                        layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
-                    })
+        @JavascriptInterface
+        fun stopRecordingSilently() {
+            handler.post { stopPcmRecordingSilently() }
+        }
 
-                    card.addView(textCol)
-                    card.addView(space(10))
-                    card.addView(spkWrap)
-                    container.addView(card)
+        @JavascriptInterface
+        fun playMyRecording(expectedItemKey: String) {
+            handler.post { playMyRecordingInternal(expectedItemKey.ifBlank { null }) }
+        }
+
+        @JavascriptInterface
+        fun startAbCompare(targetEn: String, voiceSlot: Int, voice3Id: String, voice4Id: String, rate: Float, expectedItemKey: String) {
+            handler.post {
+                val expKey = expectedItemKey.ifBlank { null }
+                if (!userWavFile.exists() || userWavFile.length() <= 44L || (expKey != null && recordedItemKey != null && recordedItemKey != expKey)) {
+                    Toast.makeText(this@MainActivity, "먼저 현재 문장을 녹음해 주세요.", Toast.LENGTH_SHORT).show()
+                    return@post
+                }
+                if (!hasInstalledEnglishTts()) {
+                    playMyRecordingInternal(expKey)
+                    return@post
+                }
+                stopAllNativeAudio(keepRecording = false)
+                applyVoiceSlot(voiceSlot, voice3Id, voice4Id, rate.coerceIn(0.5f, 2.0f))
+                val res = tts?.speak(targetEn, TextToSpeech.QUEUE_FLUSH, null, "AB_COMPARE") ?: TextToSpeech.ERROR
+                if (res != TextToSpeech.SUCCESS) playMyRecordingInternal(expKey)
+            }
+        }
+
+        @JavascriptInterface
+        fun stopAllAudio() {
+            handler.post { stopAllNativeAudio(keepRecording = false) }
+        }
+
+        @JavascriptInterface
+        fun importCsv() {
+            handler.post {
+                try {
+                    importCsvLauncher.launch(arrayOf("text/*", "*/*"))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "파일 선택기를 열 수 없습니다.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
 
-        btnSlot3.setOnClickListener { editingSlot = VOICE_CUSTOM_3; refresh() }
-        btnSlot4.setOnClickListener { editingSlot = VOICE_CUSTOM_4; refresh() }
-
-        refresh()
-        activeVoicePickerRefresh = refresh
-
-        activeVoicePickerDialog = dialogBuilder()
-            .setTitle("기기 내장 영어 음성 선택")
-            .setView(outer)
-            .setOnDismissListener { activeVoicePickerRefresh = null; activeVoicePickerDialog = null }
-            .show()
-    }
-
-    private fun assignCustomVoiceSlot(slot: Int, option: OfflineVoiceOption, assignRole: Int = 2) {
-        val cleanLabel = sanitizeTextField(option.label, 40)
-        when (slot) {
-            VOICE_CUSTOM_3 -> {
-                if (voice4Id == option.id) {
-                    voice4Id = ""; voice4Label = ""
-                    if (partnerVoiceSlot == VOICE_CUSTOM_4) partnerVoiceSlot = VOICE_FEMALE
-                    if (exampleVoiceMode == VOICE_CUSTOM_4) exampleVoiceMode = EXAMPLE_VOICE_AUTO
+        @JavascriptInterface
+        fun exportCsv(fileName: String, csvText: String) {
+            handler.post {
+                pendingExportCsvText = csvText
+                try {
+                    exportCsvLauncher.launch(fileName.ifBlank { "custom_speaking.csv" })
+                } catch (_: Exception) {
+                    pendingExportCsvText = null
+                    Toast.makeText(this@MainActivity, "파일 저장 창을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
                 }
-                voice3Id = option.id; voice3Label = cleanLabel
-            }
-            VOICE_CUSTOM_4 -> {
-                if (voice3Id == option.id) {
-                    voice3Id = ""; voice3Label = ""
-                    if (partnerVoiceSlot == VOICE_CUSTOM_3) partnerVoiceSlot = VOICE_FEMALE
-                    if (exampleVoiceMode == VOICE_CUSTOM_3) exampleVoiceMode = EXAMPLE_VOICE_AUTO
-                }
-                voice4Id = option.id; voice4Label = cleanLabel
             }
         }
-        when (assignRole) {
-            0 -> partnerVoiceSlot = slot
-            1 -> exampleVoiceMode = slot
+
+        @JavascriptInterface
+        fun getLegacyCustomCsv(): String {
+            return try {
+                val f = File(filesDir, "custom_sentences.csv")
+                if (f.exists() && f.length() in 1L..(4L * 1024L * 1024L)) f.readText(Charsets.UTF_8) else ""
+            } catch (_: Exception) { "" }
         }
-        savePrefs()
-        if (currentScreen == AppScreen.PRACTICE) renderPractice()
-        activeSettingsVoiceRefresh?.invoke()
-        val roleSuffix = when (assignRole) { 0 -> " (상대방 적용)"; 1 -> " (내 음성 적용)"; else -> "" }
-        Toast.makeText(this, "음성 $slot 지정: $cleanLabel$roleSuffix", Toast.LENGTH_SHORT).show()
+
     }
 
-    private fun clearCustomVoiceSlot(slot: Int) {
-        when (slot) {
-            VOICE_CUSTOM_3 -> { voice3Id = ""; voice3Label = "" }
-            VOICE_CUSTOM_4 -> { voice4Id = ""; voice4Label = "" }
-        }
-        if (partnerVoiceSlot == slot) partnerVoiceSlot = VOICE_FEMALE
-        if (exampleVoiceMode == slot) exampleVoiceMode = EXAMPLE_VOICE_AUTO
-        savePrefs()
-        if (currentScreen == AppScreen.PRACTICE) renderPractice()
-        activeSettingsVoiceRefresh?.invoke()
-    }
-
-    private fun previewOfflineVoice(option: OfflineVoiceOption) {
-        if (!ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false)
-        try { tts?.voice = option.voice } catch (_: Exception) { tts?.language = Locale.US }
-        tts?.setPitch(1.0f); tts?.setSpeechRate(speechRate)
-        tts?.speak("Hello, nice to meet you. How can I help you today?", TextToSpeech.QUEUE_FLUSH, null, "VOICE_PREVIEW")
-    }
-
-    private fun openDeviceTtsInstallData() {
-        stopAllAudio(false); needsTtsReloadOnResume = true
-        val activeEnginePkg = try { tts?.defaultEngine.orEmpty() } catch (_: Exception) { "" }
-        if (activeEnginePkg.isNotBlank()) {
-            try {
-                val targeted = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(activeEnginePkg)
-                if (targeted.resolveActivity(packageManager) != null) {
-                    startActivity(targeted)
-                    return
-                }
-            } catch (_: Exception) {}
-        }
-        try { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } catch (_: Exception) { openDeviceTtsSettings() }
-    }
-
-    private fun openDeviceTtsSettings() {
-        stopAllAudio(false); needsTtsReloadOnResume = true
-        try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
-        catch (_: Exception) {
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            catch (_: Exception) {
-                try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                catch (_: Exception) { needsTtsReloadOnResume = false; Toast.makeText(this, "TTS 설정을 열 수 없습니다.", Toast.LENGTH_SHORT).show() }
-            }
-        }
-    }
-
+    // ==================== NATIVE TTS ENGINE ====================
     private fun initTtsEngine(notifyUser: Boolean, isAutoRetry: Boolean = false) {
         ttsReloadRetryRunnable?.let { handler.removeCallbacks(it) }; ttsReloadRetryRunnable = null
         if (!isAutoRetry) ttsReloadRetryPending = notifyUser
-        val gen = ++ttsGeneration; ttsReady = false; ttsInitializing = true; notifyTtsReloadResult = notifyUser
+        val gen = ++ttsGeneration
+        ttsReady = false
+        ttsInitializing = true
+        hasEnglishTtsCached = false
+        cachedTtsStatusJson = buildTtsStatusJson(notifyUser = false)
+        notifyTtsReloadResult = notifyUser
         try { tts?.stop() } catch (_: Exception) {}
         try { tts?.shutdown() } catch (_: Exception) {}
         tts = TextToSpeech(this) { status ->
-            handler.post { if (!isDestroyed && !isFinishing && gen == ttsGeneration) handleTtsInitialized(status, gen) }
-        }
-    }
-
-    private fun reinitializeTts(notifyUser: Boolean) { stopAllAudio(false); initTtsEngine(notifyUser) }
-
-    // --- Clickable 1.0x Single Word Pronunciation ---
-    private fun speakSingleWordAt1x(rawToken: String, usePartnerVoice: Boolean = false) {
-        val cleanWord = rawToken.trim().trim { ch -> !ch.isLetterOrDigit() && ch != '\'' && ch != '-' }
-        if (cleanWord.isBlank()) return
-        if (!ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false)
-        applyVoiceSlot(if (usePartnerVoice) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot(), 1.0f)
-        tts?.speak(cleanWord, TextToSpeech.QUEUE_FLUSH, null, "SINGLE_WORD_1X")
-        Toast.makeText(this, "\"$cleanWord\" (1.0x)", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun buildClickableSentence(sentence: String, textColor: Int, usePartnerVoice: Boolean = false): SpannableStringBuilder {
-        val sb = SpannableStringBuilder(sentence)
-        for (match in Regex("[A-Za-z0-9'’-]+").findAll(sentence)) {
-            val word = match.value.replace('’', '\'')
-            val span = object : ClickableSpan() {
-                override fun onClick(widget: View) { speakSingleWordAt1x(word, usePartnerVoice = usePartnerVoice) }
-                override fun updateDrawState(ds: TextPaint) { ds.color = textColor; ds.isUnderlineText = false }
+            handler.post {
+                if (!isDestroyed && !isFinishing && gen == ttsGeneration) {
+                    handleTtsInitialized(status, gen)
+                }
             }
-            sb.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        return sb
-    }
-
-    private fun itemKey(item: DialogueItem): String = "${item.env}|${item.category}|${item.en}"
-
-    private fun pruneOrphanWeakKeys() {
-        if (weakSet.isEmpty()) return
-        val validKeys = HashSet<String>(defaultItems.size + customItems.size)
-        defaultItems.forEach { validKeys.add(itemKey(it)) }
-        customItems.forEach { validKeys.add(itemKey(it)) }
-        if (weakSet.retainAll(validKeys)) savePrefs()
-    }
-
-    private fun getActiveList(): List<DialogueItem> {
-        val unifiedFilter = !selectedIsCustom && selectedEnv == ENV_ALL && (bookmarkOnly || weakOnly || searchQuery.isNotBlank())
-        val baseList = when {
-            unifiedFilter -> defaultItems + customItems
-            selectedIsCustom -> customItems
-            else -> defaultItems
-        }
-        return baseList.filter { item ->
-            val envOk = (selectedEnv == ENV_ALL) || (item.env == selectedEnv)
-            val catOk = selectedCategory == "전체" || item.category == selectedCategory
-            val bmOk = !bookmarkOnly || item.bookmarked
-            val wkOk = !weakOnly || itemKey(item) in weakSet
-            val qOk = searchQuery.isBlank() ||
-                item.kr.contains(searchQuery, true) || item.en.contains(searchQuery, true) ||
-                item.category.contains(searchQuery, true) || item.env.contains(searchQuery, true)
-            envOk && catOk && bmOk && wkOk && qOk
         }
     }
 
-    private fun resetFeedbackPanels() {
-        revealTemp = false
-        resultCardVisible = false
-        resultSheetCard.visibility = View.GONE
-        pitchJobCounter.incrementAndGet()
-        activePitchGraphView?.setContours(emptyList(), emptyList())
+    private fun reinitializeTts(notifyUser: Boolean) {
+        stopAllNativeAudio(keepRecording = false)
+        initTtsEngine(notifyUser)
     }
 
-    private fun showResultSheet(
-        header: String,
-        body: CharSequence,
-        headerColor: Int = uiTheme.textPrimary,
-        isTransient: Boolean = false
-    ) {
-        resultCardVisible = true
-        isSttTransientBanner = isTransient
-        tvResultHeader.text = header
-        tvResultHeader.setTextColor(headerColor)
-        tvResultBody.text = body
-        tvResultBody.setTextColor(uiTheme.textSecondary)
-        tvResultBody.movementMethod = LinkMovementMethod.getInstance()
-        resultSheetCard.visibility = View.VISIBLE
-    }
-
-    // ==================== UNIFIED AUDIO CLEANUP ====================
-    private fun stopPlayback() {
-        abCompareRunnable?.let { handler.removeCallbacks(it) }; abCompareRunnable = null
-        tikiTakaAdvanceRunnable?.let { handler.removeCallbacks(it) }; tikiTakaAdvanceRunnable = null
-        autoMicRunnable?.let { handler.removeCallbacks(it) }; autoMicRunnable = null
-        synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
-        stopWrongWordLoop()
-        isPartnerSpeaking = false
-        try { mediaPlayer?.stop() } catch (_: Exception) {}
-        try { mediaPlayer?.release() } catch (_: Exception) {}
-        mediaPlayer = null
-    }
-
-    private fun cancelStt() {
-        sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
-        sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
-        sttFinishRequested = false; isPttHolding = false; drillTargetWord = null
-        accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
-        if (isSttListening) {
-            try { speechRecognizer?.cancel() } catch (_: Exception) {}
-            isSttListening = false
-            updatePracticeDockMicUi()
-        }
-        if (isSttTransientBanner) {
-            isSttTransientBanner = false
-            resultCardVisible = false
-            resultSheetCard.visibility = View.GONE
-        }
-    }
-
-    private fun stopAllAudio(keepRecording: Boolean) {
-        stopAutoLoops(); stopPlayback(); cancelStt()
-        if (!keepRecording && isRecording) stopPcmRecordingSilently()
-    }
-
-    // ==================== TTS ENGINE ====================
     private fun hasInstalledEnglishTts(): Boolean {
         if (!ttsReady) return false
         if (offlineEnglishVoices.isNotEmpty()) return true
@@ -3454,68 +640,18 @@ class MainActivity : AppCompatActivity() {
         return usAvail >= TextToSpeech.LANG_AVAILABLE
     }
 
-    private fun showMissingEnglishTtsDialog(reasonMsg: String? = null) {
-        if (isDestroyed || isFinishing) return
-        if (activeMissingTtsDialog?.isShowing == true) return
-        val t = uiTheme
-        val bodyText = reasonMsg ?: (
-            "원어민 발음 재생과 말하기 연습을 위해 기기에 영어(미국) 오프라인 TTS 음성이 필요합니다.\n\n" +
-                "[지금 설치하기]를 눌러 영어(미국) 음성을 받은 뒤 뒤로가기를 누르면 자동으로 적용됩니다."
-            )
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(8))
-        }
-        box.addView(TextView(this).apply {
-            text = bodyText; setTextColor(t.textPrimary); textSize = 13.5f; setLineSpacing(0f, 1.32f)
-        })
-        box.addView(spaceV(14))
-        val subBtnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        subBtnRow.addView(makeTonalBtn("설치 완료 · 다시 확인", 1.15f) {
-            activeMissingTtsDialog?.dismiss()
-            reinitializeTts(notifyUser = true)
-        })
-        subBtnRow.addView(space(8))
-        subBtnRow.addView(makeTonalBtn("TTS 엔진 설정", 0.95f) {
-            activeMissingTtsDialog?.dismiss()
-            openDeviceTtsSettings()
-        })
-        box.addView(subBtnRow)
-
-        activeMissingTtsDialog = dialogBuilder()
-            .setTitle("영어 음성 데이터 설치 필요")
-            .setView(box)
-            .setPositiveButton("지금 설치하기") { _, _ -> openDeviceTtsInstallData() }
-            .setNegativeButton("나중에", null)
-            .setOnDismissListener { activeMissingTtsDialog = null }
-            .show()
-    }
-
-    private fun ensureEnglishTtsReadyOrPrompt(): Boolean {
-        if (hasInstalledEnglishTts()) return true
-        if (ttsInitializing) {
-            Toast.makeText(this, "음성 엔진 준비 중입니다. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show()
-            return false
-        }
-        showMissingEnglishTtsDialog()
-        return false
-    }
-
     private fun handleTtsInitialized(status: Int, gen: Int) {
         ttsInitializing = false
         if (status != TextToSpeech.SUCCESS) {
-            ttsReady = false; pendingPartnerSpeak = false
-            offlineEnglishVoices = emptyList(); offlineVoiceById = emptyMap()
-            if (currentScreen == AppScreen.PRACTICE) renderPractice()
-            activeVoicePickerRefresh?.invoke(); activeSettingsVoiceRefresh?.invoke()
+            ttsReady = false
+            offlineEnglishVoices = emptyList()
+            offlineVoiceById = emptyMap()
             notifyTtsReloadResult = false
-            showMissingEnglishTtsDialog(
-                "기기에서 TTS 음성 엔진을 시작할 수 없습니다.\n[TTS 엔진 설정]에서 Google 또는 Samsung TTS를 선택한 뒤 영어(미국) 음성을 설치해 주세요."
-            )
+            ttsReloadRetryPending = false
+            pushTtsStatusToJs(notifyUser = false)
             return
         }
 
-        // 언어 먼저 바인딩 후 음성 테이블 조회 (일부 Samsung/Google TTS 엔진에서 초기 voices 빈 목록 방지)
         val usRes = tts?.setLanguage(Locale.US) ?: TextToSpeech.LANG_NOT_SUPPORTED
         var langOk = (usRes != TextToSpeech.LANG_MISSING_DATA && usRes != TextToSpeech.LANG_NOT_SUPPORTED)
         resolveGenderVoices()
@@ -3525,28 +661,53 @@ class MainActivity : AppCompatActivity() {
             langOk = (altRes != TextToSpeech.LANG_MISSING_DATA && altRes != TextToSpeech.LANG_NOT_SUPPORTED)
         }
         ttsReady = langOk || offlineEnglishVoices.isNotEmpty()
-
-        if (currentScreen == AppScreen.PRACTICE) renderPractice()
-        activeVoicePickerRefresh?.invoke(); activeSettingsVoiceRefresh?.invoke()
+        hasEnglishTtsCached = hasInstalledEnglishTts()
+        cachedTtsStatusJson = buildTtsStatusJson(notifyUser = false)
 
         val wasReload = notifyTtsReloadResult
         notifyTtsReloadResult = false
 
-        var autoStartPartnerAfterReload = false
-        if (hasInstalledEnglishTts()) {
-            // 영어 음성이 설치되어 있으면 팝업 없이 바로 정상 동작!
-            ttsReloadRetryPending = false
-            try { activeMissingTtsDialog?.dismiss() } catch (_: Exception) {}
-            activeMissingTtsDialog = null
-            if (wasReload) {
-                val cntInfo = if (offlineEnglishVoices.isNotEmpty()) " (${offlineEnglishVoices.size}개)" else ""
-                Toast.makeText(this, "영어 음성 준비 완료$cntInfo · 바로 연습할 수 있습니다.", Toast.LENGTH_SHORT).show()
-                if (currentScreen == AppScreen.PRACTICE && isTikiTakaActiveContext()) {
-                    autoStartPartnerAfterReload = true
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                handler.post {
+                    if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
+                    when (utteranceId) {
+                        "AB_COMPARE" -> {
+                            val delayedPlay = Runnable { playMyRecordingInternal(recordedItemKey) }
+                            abCompareRunnable = delayedPlay
+                            handler.postDelayed(delayedPlay, 350L)
+                        }
+                        "SYNTH_REF" -> {
+                            synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
+                            runPitchAnalysisInBackground()
+                        }
+                        else -> {
+                            evalJs("window.__onNativeTtsDone && window.__onNativeTtsDone(${JSONObject.quote(utteranceId.orEmpty())})")
+                        }
+                    }
                 }
             }
+            private fun onErr(utteranceId: String?) {
+                handler.post {
+                    if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
+                    if (utteranceId == "SYNTH_REF") {
+                        synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
+                        runPitchAnalysisInBackground()
+                    } else {
+                        evalJs("window.__onNativeTtsError && window.__onNativeTtsError(${JSONObject.quote(utteranceId.orEmpty())})")
+                    }
+                }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { onErr(utteranceId) }
+            override fun onError(utteranceId: String?, errorCode: Int) { onErr(utteranceId) }
+        })
+
+        if (hasInstalledEnglishTts()) {
+            ttsReloadRetryPending = false
+            pushTtsStatusToJs(notifyUser = wasReload)
         } else if (wasReload && ttsReloadRetryPending) {
-            // 방금 설치 화면에서 돌아온 직후 엔진이 새 음성 팩을 반영 중일 수 있어 1.5초 후 1회 자동 재확인
             ttsReloadRetryPending = false
             val retryTask = Runnable {
                 ttsReloadRetryRunnable = null
@@ -3558,119 +719,44 @@ class MainActivity : AppCompatActivity() {
             handler.postDelayed(retryTask, 1500L)
         } else {
             ttsReloadRetryPending = false
-            // 영어 오프라인 음성이 없으면 설치 화면으로 안내 후 복귀 시 자동 적용
-            showMissingEnglishTtsDialog()
+            pushTtsStatusToJs(notifyUser = false)
         }
+    }
 
-        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) {
-                handler.post {
-                    if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
-                    when (utteranceId) {
-                        "SHADOW_ITEM" -> {
-                            if (isShadowing) {
-                                val list = getActiveList()
-                                if (list.isNotEmpty()) {
-                                    currentIndex = (currentIndex + 1) % list.size
-                                    resetFeedbackPanels(); renderPractice(); savePrefs(); speakCurrent("SHADOW_ITEM")
-                                }
-                            }
-                        }
-                        "HANDSFREE_ITEM" -> {
-                            if (isHandsFree) {
-                                val item = getActiveList().getOrNull(currentIndex)
-                                val pauseMs = ((item?.en?.split(Regex("\\s+"))?.size ?: 6) * 430L + 1400L).coerceIn(2200L, 6500L)
-                                tvDockCaption.text = "따라 말해 보세요..."
-                                val nextTask = Runnable {
-                                    if (isHandsFree) {
-                                        val list = getActiveList()
-                                        if (list.isNotEmpty()) {
-                                            currentIndex = (currentIndex + 1) % list.size
-                                            resetFeedbackPanels(); renderPractice(); savePrefs(); speakCurrent("HANDSFREE_ITEM")
-                                        }
-                                    }
-                                }
-                                handsFreeRunnable = nextTask
-                                handler.postDelayed(nextTask, pauseMs)
-                            }
-                        }
-                        "WRONG_WORD_LOOP" -> {
-                            if (isWrongWordLooping) {
-                                wrongWordLoopIndex++
-                                val task = Runnable { speakNextWrongWordInLoop() }
-                                wrongWordLoopRunnable = task
-                                handler.postDelayed(task, 1100L)
-                            }
-                        }
-                        "TIKITAKA_PARTNER" -> {
-                            isPartnerSpeaking = false
-                            if (isTikiTakaActiveContext()) {
-                                val list = getActiveList()
-                                val cur = list.getOrNull(currentIndex)
-                                val next = list.getOrNull(currentIndex + 1)
-                                if (cur != null && next != null && next.env == cur.env && next.category == cur.category) {
-                                    currentIndex += 1; revealTemp = false; renderPractice(); savePrefs()
-                                    if (isAiPartnerTurn(next)) {
-                                        startCurrentTikiTakaTurnIfPartner()
-                                    } else if (autoMicAfterPartner && sttInputMode != STT_MODE_PTT && hasMicPermission()) {
-                                        val micTask = Runnable {
-                                            if (isTikiTakaActiveContext() && !isSttListening && !isRecording) startSttSession(false)
-                                        }
-                                        autoMicRunnable = micTask
-                                        handler.postDelayed(micTask, 450L)
-                                    }
-                                } else {
-                                    dialogueFinishedFlag = true; renderPractice()
-                                }
-                            } else renderPractice()
-                        }
-                        "AB_COMPARE" -> {
-                            val delayedPlay = Runnable { playMyRecording() }
-                            abCompareRunnable = delayedPlay; handler.postDelayed(delayedPlay, 350L)
-                        }
-                        "SYNTH_REF" -> {
-                            synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
-                            runPitchAnalysisInBackground()
-                        }
-                    }
-                }
-            }
-            private fun handleUtteranceError(utteranceId: String?) {
-                handler.post {
-                    if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
-                    when (utteranceId) {
-                        "TIKITAKA_PARTNER" -> { isPartnerSpeaking = false; renderPractice() }
-                        "SHADOW_ITEM", "HANDSFREE_ITEM" -> {
-                            stopAutoLoops()
-                            Toast.makeText(this@MainActivity, "음성 재생 오류로 자동 반복을 중지했습니다.", Toast.LENGTH_SHORT).show()
-                        }
-                        "SYNTH_REF" -> { synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
-                        "WRONG_WORD_LOOP" -> { stopWrongWordLoop(); activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody() }
-                    }
-                }
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { handleUtteranceError(utteranceId) }
-            override fun onError(utteranceId: String?, errorCode: Int) { handleUtteranceError(utteranceId) }
-        })
+    private fun buildTtsStatusJson(notifyUser: Boolean): String {
+        val obj = JSONObject()
+        obj.put("ready", ttsReady)
+        obj.put("initializing", ttsInitializing)
+        obj.put("hasEnglish", hasInstalledEnglishTts())
+        obj.put("notifyUser", notifyUser)
+        val usCount = offlineEnglishVoices.count { it.localeTag.equals("en-US", true) }
+        obj.put("usCount", usCount)
+        obj.put("totalCount", offlineEnglishVoices.size)
+        val arr = JSONArray()
+        offlineEnglishVoices.forEach { opt ->
+            arr.put(
+                JSONObject()
+                    .put("id", opt.id)
+                    .put("label", opt.label)
+                    .put("localeTag", opt.localeTag)
+                    .put("gender", opt.gender)
+            )
+        }
+        obj.put("voices", arr)
+        return obj.toString()
+    }
 
-        val shouldTriggerPartner = pendingPartnerSpeak || autoStartPartnerAfterReload
-        pendingPartnerSpeak = false
-        if (shouldTriggerPartner && hasInstalledEnglishTts() && currentScreen == AppScreen.PRACTICE) startCurrentTikiTakaTurnIfPartner()
+    private fun pushTtsStatusToJs(notifyUser: Boolean) {
+        hasEnglishTtsCached = hasInstalledEnglishTts()
+        cachedTtsStatusJson = buildTtsStatusJson(notifyUser = false)
+        val json = if (notifyUser) buildTtsStatusJson(notifyUser = true) else cachedTtsStatusJson
+        evalJs("window.__onNativeTtsStatus && window.__onNativeTtsStatus($json)")
     }
 
     private fun normalizeCountryCode(locale: Locale?): String = when (locale?.country?.uppercase(Locale.US).orEmpty()) {
-        "US", "USA" -> "US"
-        "GB", "GBR", "UK" -> "GB"
-        "AU", "AUS" -> "AU"
-        "CA", "CAN" -> "CA"
-        "IN", "IND" -> "IN"
-        "IE", "IRL" -> "IE"
-        "NZ", "NZL" -> "NZ"
-        "SG", "SGP" -> "SG"
-        "ZA", "ZAF" -> "ZA"
-        "PH", "PHL" -> "PH"
+        "US", "USA" -> "US"; "GB", "GBR", "UK" -> "GB"; "AU", "AUS" -> "AU"; "CA", "CAN" -> "CA"
+        "IN", "IND" -> "IN"; "IE", "IRL" -> "IE"; "NZ", "NZL" -> "NZ"; "SG", "SGP" -> "SG"
+        "ZA", "ZAF" -> "ZA"; "PH", "PHL" -> "PH"
         else -> locale?.country?.uppercase(Locale.US).orEmpty()
     }
 
@@ -3730,14 +816,13 @@ class MainActivity : AppCompatActivity() {
             val finalLabel = if ((totalCounts[base] ?: 0) > 1) "$base $idxNum" else base
             val normCtry = normalizeCountryCode(v.locale)
             val locTag = if (normCtry.length == 2) "en-$normCtry" else (v.locale?.toLanguageTag()?.ifBlank { "en-US" } ?: "en-US")
-            builtOptions.add(OfflineVoiceOption(v.name, finalLabel, locTag, v))
+            builtOptions.add(OfflineVoiceOption(v.name, finalLabel, locTag, detectVoiceGender(v), v))
             byId[v.name] = v
         }
         offlineEnglishVoices = builtOptions
         offlineVoiceById = byId
 
         val offlineUs = sortedOffline.filter { normalizeCountryCode(it.locale) == "US" }
-        // 미국 영어 음성이 1개라도 있으면 미국 여성/남성은 미국 음성만 사용 (인도·영국 억양 혼입 방지)
         val pool = if (offlineUs.isNotEmpty()) offlineUs else sortedOffline
         val matchedFemale = pool.firstOrNull { detectVoiceGender(it) == "여성" }
         val matchedMale = pool.firstOrNull { it.name != matchedFemale?.name && detectVoiceGender(it) == "남성" }
@@ -3746,15 +831,13 @@ class MainActivity : AppCompatActivity() {
         } else if (pool.size >= 2) {
             femaleVoice = matchedFemale ?: pool[0]
             maleVoice = matchedMale ?: pool.firstOrNull { it.name != femaleVoice?.name } ?: pool[1]
-            hasDistinctGenderVoices = (matchedFemale != null && matchedMale != null)
+            hasDistinctGenderVoices = false
         } else {
             femaleVoice = pool.firstOrNull(); maleVoice = pool.firstOrNull(); hasDistinctGenderVoices = false
         }
-        if (voice3Id.isNotBlank()) builtOptions.firstOrNull { it.id == voice3Id }?.let { voice3Label = it.label }
-        if (voice4Id.isNotBlank()) builtOptions.firstOrNull { it.id == voice4Id }?.let { voice4Label = it.label }
     }
 
-    private fun applyVoiceSlot(slot: Int, rate: Float) {
+    private fun applyVoiceSlot(slot: Int, voice3Id: String, voice4Id: String, rate: Float) {
         val customVoice: Voice? = when (slot) {
             VOICE_CUSTOM_3 -> if (voice3Id.isNotBlank()) offlineVoiceById[voice3Id] else null
             VOICE_CUSTOM_4 -> if (voice4Id.isNotBlank()) offlineVoiceById[voice4Id] else null
@@ -3768,88 +851,204 @@ class MainActivity : AppCompatActivity() {
         val targetVoice = if (effectiveSlot == VOICE_FEMALE) femaleVoice else maleVoice
         if (targetVoice != null) {
             try { tts?.voice = targetVoice } catch (_: Exception) { tts?.language = Locale.US }
-        } else tts?.language = Locale.US
+        } else {
+            tts?.language = Locale.US
+        }
         val pitch = if (hasDistinctGenderVoices) (if (effectiveSlot == VOICE_FEMALE) 1.02f else 0.96f) else (if (effectiveSlot == VOICE_FEMALE) 1.12f else 0.82f)
         tts?.setPitch(pitch); tts?.setSpeechRate(rate)
     }
 
-    private fun speakPreview(slot: Int, sampleText: String) {
-        if (!ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false); applyVoiceSlot(slot, speechRate)
-        tts?.speak(sampleText, TextToSpeech.QUEUE_FLUSH, null, "VOICE_PREVIEW")
-    }
-
-    private fun configureVoiceForItem(item: DialogueItem, overrideRate: Float? = null) {
-        applyVoiceSlot(if (isAiPartnerTurn(item)) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot(), overrideRate ?: speechRate)
-    }
-
-    private fun getActivePracticeTargetItem(): DialogueItem? {
-        val list = getActiveList()
-        val item = list.getOrNull(currentIndex) ?: return null
-        if (isTikiTakaActiveContext() && isAiPartnerTurn(item)) {
-            val next = list.getOrNull(currentIndex + 1)
-            if (next != null && next.env == item.env && next.category == item.category && !isAiPartnerTurn(next)) return next
+    private fun openDeviceTtsInstallData() {
+        stopAllNativeAudio(keepRecording = false); needsTtsReloadOnResume = true
+        val activeEnginePkg = try { tts?.defaultEngine.orEmpty() } catch (_: Exception) { "" }
+        if (activeEnginePkg.isNotBlank()) {
+            try {
+                val targeted = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).setPackage(activeEnginePkg)
+                if (targeted.resolveActivity(packageManager) != null) {
+                    startActivity(targeted)
+                    return
+                }
+            } catch (_: Exception) {}
         }
-        return item
+        try { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } catch (_: Exception) { openDeviceTtsSettings() }
     }
 
-    private fun speakCurrent(utteranceId: String) {
-        if (!ensureEnglishTtsReadyOrPrompt()) {
-            if (isPartnerSpeaking || isShadowing || isHandsFree) {
-                isPartnerSpeaking = false; isShadowing = false; isHandsFree = false
-                if (currentScreen == AppScreen.PRACTICE) renderPractice()
+    private fun openDeviceTtsSettings() {
+        stopAllNativeAudio(keepRecording = false); needsTtsReloadOnResume = true
+        try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+        catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                catch (_: Exception) { needsTtsReloadOnResume = false; Toast.makeText(this, "TTS 설정을 열 수 없습니다.", Toast.LENGTH_SHORT).show() }
             }
-            return
-        }
-        if (dialogueFinishedFlag && utteranceId == "SINGLE_ITEM") { Toast.makeText(this, "이 상황 대화가 완료되었습니다.", Toast.LENGTH_SHORT).show(); return }
-        val useDirectIndex = utteranceId == "TIKITAKA_PARTNER" || utteranceId == "SHADOW_ITEM" || utteranceId == "HANDSFREE_ITEM"
-        val item = (if (useDirectIndex) getActiveList().getOrNull(currentIndex) else getActivePracticeTargetItem()) ?: return
-        configureVoiceForItem(item)
-        val res = tts?.speak(item.en, TextToSpeech.QUEUE_FLUSH, null, utteranceId) ?: TextToSpeech.ERROR
-        if (res != TextToSpeech.SUCCESS) {
-            isPartnerSpeaking = false; isShadowing = false; isHandsFree = false
-            if (currentScreen == AppScreen.PRACTICE) renderPractice()
-            Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun startShadowing() {
-        if (getActiveList().isEmpty() || !ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false); dialogueFinishedFlag = false; isShadowing = true
-        renderPractice(); speakCurrent("SHADOW_ITEM")
-    }
+    // ==================== NATIVE STT ENGINE ====================
+    private fun isContinuousMode(): Boolean = !activeSttIsDrill && (activeSttMode == STT_MODE_PTT || activeSttMode == STT_MODE_MANUAL)
 
-    private fun startHandsFree() {
-        if (getActiveList().isEmpty() || !ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false); dialogueFinishedFlag = false; isHandsFree = true
-        Toast.makeText(this, "핸즈프리 모드: 원음 후 따라 말할 시간을 자동으로 줍니다.", Toast.LENGTH_SHORT).show()
-        renderPractice(); speakCurrent("HANDSFREE_ITEM")
-    }
+    private fun canContinueSttSession(): Boolean =
+        sttSegmentCount < MAX_STT_SEGMENTS && (System.currentTimeMillis() - sttSessionStartMs) < MAX_STT_SESSION_MS
 
-    private fun stopAutoLoops() {
-        val wasRunning = isShadowing || isHandsFree
-        isShadowing = false; isHandsFree = false
-        handsFreeRunnable?.let { handler.removeCallbacks(it) }; handsFreeRunnable = null
-        tts?.stop()
-        if (wasRunning && !isDestroyed && !isFinishing && currentScreen == AppScreen.PRACTICE) renderPractice()
-    }
+    private fun initSpeechRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    if (!isSttListening) return
+                    evalJs("window.__onNativeSttReady && window.__onNativeSttReady()")
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
 
-    private fun startABCompare() {
-        val targetItem = getActivePracticeTargetItem() ?: return
-        if (!userWavFile.exists() || userWavFile.length() <= 44L || recordedItemKey != itemKey(targetItem)) {
-            Toast.makeText(this, "먼저 현재 문장을 녹음해 주세요.", Toast.LENGTH_SHORT).show(); return
+                override fun onError(error: Int) {
+                    if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { try { speechRecognizer?.cancel() } catch (_: Exception) {} }
+                    if (!isSttListening) return
+
+                    val isSoftCutoff = (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH)
+                    if (isContinuousMode() && !sttFinishRequested && isSoftCutoff) {
+                        if (canContinueSttSession()) { scheduleNextSttSegment(); return }
+                        else if (accumulatedTopChunks.isNotEmpty() || lastPartialText.isNotBlank()) { finalizeAccumulatedStt(); return }
+                    }
+                    if (sttFinishRequested && (accumulatedTopChunks.isNotEmpty() || lastPartialText.isNotBlank())) {
+                        finalizeAccumulatedStt(); return
+                    }
+
+                    sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
+                    isSttListening = false; sttFinishRequested = false
+                    val isDrill = activeSttIsDrill
+                    val reason = when (error) {
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "네트워크 오류 (오프라인 영어 음성 팩 설치 권장)"
+                        SpeechRecognizer.ERROR_AUDIO -> "오디오 입력 오류 (다른 앱이 마이크를 사용 중일 수 있습니다)"
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "음성 입력 시간이 초과되었습니다."
+                        SpeechRecognizer.ERROR_NO_MATCH -> "음성이 뚜렷하게 인식되지 않았습니다."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "음성인식기가 바쁩니다. 잠시 후 다시 시도해 주세요."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "마이크 권한이 필요합니다."
+                        else -> "인식 실패 (코드: $error)"
+                    }
+                    evalJs("window.__onNativeSttError && window.__onNativeSttError($error, ${JSONObject.quote(reason)}, $isDrill)")
+                }
+
+                override fun onResults(results: Bundle?) {
+                    if (!isSttListening) return
+                    val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.filter { it.isNotBlank() }.orEmpty()
+                    lastPartialText = ""
+                    if (candidates.isNotEmpty()) {
+                        accumulatedTopChunks.add(candidates.first())
+                        accumulatedAllCandidates.addAll(candidates)
+                    }
+                    if (!isContinuousMode() || sttFinishRequested || !canContinueSttSession()) finalizeAccumulatedStt()
+                    else {
+                        val combined = accumulatedTopChunks.joinToString(" ")
+                        evalJs("window.__onNativeSttPartial && window.__onNativeSttPartial(${JSONObject.quote(combined)})")
+                        scheduleNextSttSegment()
+                    }
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    if (!isSttListening) return
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                    if (partial.isBlank()) return
+                    lastPartialText = partial
+                    val combined = buildString {
+                        if (accumulatedTopChunks.isNotEmpty()) append(accumulatedTopChunks.joinToString(" "))
+                        if (isNotEmpty()) append(" ")
+                        append(partial)
+                    }
+                    evalJs("window.__onNativeSttPartial && window.__onNativeSttPartial(${JSONObject.quote(combined)})")
+                }
+
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
         }
-        stopAllAudio(false); speakCurrent("AB_COMPARE")
     }
 
-    // ==================== 16kHz PCM RECORDING & PITCH ANALYSIS ====================
-    private fun toggleRecording() {
-        if (!hasMicPermission()) { pendingMicAction = "RECORD"; micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO); return }
-        if (getActiveList().isEmpty()) return
-        stopAllAudio(keepRecording = true)
-        if (!isRecording) startPcmRecording() else stopPcmRecordingAndAnalyze()
+    private fun startSttInternal(mode: Int, isDrill: Boolean) {
+        if (speechRecognizer == null) {
+            initSpeechRecognizer()
+            if (speechRecognizer == null) {
+                evalJs("window.__onNativeSttError && window.__onNativeSttError(-1, ${JSONObject.quote("음성인식 서비스를 사용할 수 없습니다.")}, $isDrill)")
+                return
+            }
+        }
+        stopAllNativeAudio(keepRecording = false)
+        activeSttMode = mode.coerceIn(STT_MODE_PTT, STT_MODE_AUTO)
+        activeSttIsDrill = isDrill
+        accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
+        sttSessionStartMs = System.currentTimeMillis(); sttSegmentCount = 0
+        sttFinishRequested = false; isSttListening = true
+        launchSttSegment()
     }
 
+    private fun launchSttSegment() {
+        if (!isSttListening || isDestroyed || isFinishing) return
+        sttSegmentCount++
+        val isLongWait = !activeSttIsDrill && activeSttMode != STT_MODE_AUTO
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, if (activeSttIsDrill) 2200L else if (isLongWait) 5500L else 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, if (activeSttIsDrill) 1800L else if (isLongWait) 4500L else 3200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, if (activeSttIsDrill) 1500L else if (isLongWait) 8000L else 4000L)
+        }
+        try { speechRecognizer?.startListening(intent) } catch (_: Exception) { finalizeAccumulatedStt() }
+    }
+
+    private fun scheduleNextSttSegment() {
+        sttRestartRunnable?.let { handler.removeCallbacks(it) }
+        val task = Runnable {
+            sttRestartRunnable = null
+            if (isSttListening && !sttFinishRequested && !isDestroyed && !isFinishing) launchSttSegment()
+        }
+        sttRestartRunnable = task; handler.postDelayed(task, 180L)
+    }
+
+    private fun requestSttFinishAndGrade() {
+        if (!isSttListening) return
+        sttFinishRequested = true
+        sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
+        try { speechRecognizer?.stopListening() } catch (_: Exception) {}
+        sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }
+        val fallback = Runnable { sttFinishFallbackRunnable = null; if (isSttListening) finalizeAccumulatedStt() }
+        sttFinishFallbackRunnable = fallback; handler.postDelayed(fallback, 1100L)
+    }
+
+    private fun finalizeAccumulatedStt() {
+        sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
+        sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
+        if (lastPartialText.isNotBlank()) {
+            accumulatedTopChunks.add(lastPartialText); accumulatedAllCandidates.add(lastPartialText); lastPartialText = ""
+        }
+        val combinedTop = accumulatedTopChunks.joinToString(" ").trim()
+        val combined = mutableListOf<String>()
+        if (combinedTop.isNotBlank()) combined.add(combinedTop)
+        combined.addAll(accumulatedAllCandidates)
+        accumulatedTopChunks.clear(); accumulatedAllCandidates.clear()
+        val isDrill = activeSttIsDrill
+        sttFinishRequested = false; isSttListening = false
+        try { speechRecognizer?.cancel() } catch (_: Exception) {}
+        val arr = JSONArray()
+        combined.forEach { arr.put(it) }
+        evalJs("window.__onNativeSttResult && window.__onNativeSttResult($arr, $isDrill)")
+    }
+
+    private fun cancelSttInternal() {
+        sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
+        sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
+        sttFinishRequested = false
+        accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
+        if (isSttListening) {
+            isSttListening = false
+            try { speechRecognizer?.cancel() } catch (_: Exception) {}
+        }
+    }
+
+    // ==================== NATIVE 16kHz PCM RECORDING & PITCH ====================
     private fun createAudioRecorder(sampleRate: Int, bufSize: Int): AudioRecord? {
         for (src in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
             try {
@@ -3861,24 +1060,26 @@ class MainActivity : AppCompatActivity() {
         return null
     }
 
-    private fun startPcmRecording() {
+    private fun startPcmRecording(itemKeyStr: String?) {
         val sampleRate = 16000
         val minBuf = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
         try {
             val recorder = createAudioRecorder(sampleRate, minBuf * 2)
-            if (recorder == null) { Toast.makeText(this, "마이크 초기화에 실패했습니다.", Toast.LENGTH_LONG).show(); return }
+            if (recorder == null) {
+                evalJs("window.__onNativeRecState && window.__onNativeRecState(false, ${JSONObject.quote("마이크 초기화에 실패했습니다.")})")
+                return
+            }
             audioRecord = recorder; isRecording = true
-            recordedItemKey = getActivePracticeTargetItem()?.let { itemKey(it) }
-            activePitchRecBtn?.apply { text = "중지 · 분석"; background = roundedBgInt(uiTheme.danger, 11) }
-            activePitchSummaryView?.text = "녹음 중입니다. 문장을 말한 뒤 중지 버튼을 누르세요."
+            recordedItemKey = itemKeyStr
             recorder.startRecording()
+            evalJs("window.__onNativeRecState && window.__onNativeRecState(true, ${JSONObject.quote("녹음 중입니다. 문장을 말한 뒤 중지 버튼을 누르세요.")})")
             recordThread = Thread { writePcmToWav(recorder, userWavFile, sampleRate, minBuf) }.apply { start() }
         } catch (_: SecurityException) {
             stopPcmRecordingSilently()
-            Toast.makeText(this, "마이크 권한이 필요합니다.", Toast.LENGTH_SHORT).show()
+            evalJs("window.__onNativeRecState && window.__onNativeRecState(false, ${JSONObject.quote("마이크 권한이 필요합니다.")})")
         } catch (_: Exception) {
             stopPcmRecordingSilently()
-            Toast.makeText(this, "녹음을 시작할 수 없습니다.", Toast.LENGTH_SHORT).show()
+            evalJs("window.__onNativeRecState && window.__onNativeRecState(false, ${JSONObject.quote("녹음을 시작할 수 없습니다.")})")
         }
     }
 
@@ -3905,7 +1106,12 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {}
         if (hitLimit) {
-            handler.post { if (!isDestroyed && !isFinishing && isRecording) stopPcmRecordingAndAnalyze() }
+            handler.post {
+                if (!isDestroyed && !isFinishing && isRecording) {
+                    stopPcmRecordingSilently()
+                    evalJs("window.__onNativeRecState && window.__onNativeRecState(false, ${JSONObject.quote("최대 녹음 시간(60초)에 도달했습니다.")})")
+                }
+            }
         }
     }
 
@@ -3915,43 +1121,49 @@ class MainActivity : AppCompatActivity() {
         try { recordThread?.join(700) } catch (_: Exception) {}
         try { audioRecord?.release() } catch (_: Exception) {}
         audioRecord = null; recordThread = null
-        activePitchRecBtn?.apply { text = "억양 녹음"; background = roundedBgInt(uiTheme.accent, 11) }
     }
 
-    private fun stopPcmRecordingAndAnalyze() {
+    private fun stopPcmRecordingAndAnalyze(targetEn: String, voiceSlot: Int, voice3Id: String, voice4Id: String) {
         stopPcmRecordingSilently()
-        val item = getActivePracticeTargetItem() ?: return
-        activePitchSummaryView?.text = "원어민 억양과 비교 분석 중..."
-        if (tts != null && hasInstalledEnglishTts()) {
+        lastPitchTargetEn = targetEn
+        evalJs("window.__onNativeRecState && window.__onNativeRecState(false, ${JSONObject.quote("원어민 억양과 비교 분석 중...")})")
+        if (tts != null && hasInstalledEnglishTts() && targetEn.isNotBlank()) {
             if (refWavFile.exists()) refWavFile.delete()
-            configureVoiceForItem(item, overrideRate = 1.0f)
-            val res = tts?.synthesizeToFile(item.en, Bundle(), refWavFile, "SYNTH_REF")
+            applyVoiceSlot(voiceSlot, voice3Id, voice4Id, 1.0f)
+            val res = tts?.synthesizeToFile(targetEn, Bundle(), refWavFile, "SYNTH_REF")
             if (res != TextToSpeech.SUCCESS) runPitchAnalysisInBackground()
             else {
                 val timeoutTask = Runnable { synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
                 synthTimeoutRunnable = timeoutTask; handler.postDelayed(timeoutTask, 3500L)
             }
-        } else runPitchAnalysisInBackground()
+        } else {
+            runPitchAnalysisInBackground()
+        }
     }
 
     private fun runPitchAnalysisInBackground() {
-        val item = getActivePracticeTargetItem() ?: return
         val jobId = pitchJobCounter.incrementAndGet()
-        val targetEn = item.en
+        val targetEn = lastPitchTargetEn
         Thread {
             try {
                 val userAudio = readWavSamples(userWavFile)
                 if (userAudio == null || userAudio.first.size < 1600) {
-                    handler.post { if (!isDestroyed && !isFinishing && pitchJobCounter.get() == jobId) activePitchSummaryView?.text = "녹음 길이가 너무 짧습니다." }
+                    sendPitchJson(jobId, emptyList(), emptyList(), "녹음 길이가 너무 짧습니다.")
                     return@Thread
                 }
                 val userResult = extractNormalizedContour(userAudio.first, userAudio.second, 60)
                 val refAudio = readWavSamples(refWavFile)
-                val refContour = if (refAudio != null && refAudio.first.size >= 1600) extractNormalizedContour(refAudio.first, refAudio.second, 60).contour else emptyList()
+                val refContour = if (refAudio != null && refAudio.first.size >= 1600) {
+                    extractNormalizedContour(refAudio.first, refAudio.second, 60).contour
+                } else emptyList()
 
-                val wordCount = targetEn.split(Regex("\\s+")).count { it.isNotBlank() }
+                val wordCount = targetEn.split(Regex("\\s+")).count { it.isNotBlank() }.coerceAtLeast(1)
                 val wpm = ((wordCount / userResult.activeDurationSec.coerceAtLeast(0.5f)) * 60f).toInt()
-                val speedFeedback = when { wpm < 95 -> "조금 느림 (${wpm} WPM)"; wpm > 185 -> "조금 빠름 (${wpm} WPM)"; else -> "자연스러운 속도 (${wpm} WPM)" }
+                val speedFeedback = when {
+                    wpm < 95 -> "조금 느림 (${wpm} WPM)"
+                    wpm > 185 -> "조금 빠름 (${wpm} WPM)"
+                    else -> "자연스러운 속도 (${wpm} WPM)"
+                }
 
                 val isQuestion = targetEn.trim().endsWith("?")
                 val validPoints = userResult.contour.mapIndexedNotNull { idx, v -> if (v != null) idx to v else null }
@@ -3977,17 +1189,24 @@ class MainActivity : AppCompatActivity() {
                     if (pairs >= 10) "억양 일치도 ${(100.0 - sqrt(sqErr / pairs) * 12.5).toInt().coerceIn(25, 99)}% · " else ""
                 } else ""
 
-                val summaryText = "${contourScoreStr}${endingFeedback}\n속도: $speedFeedback"
-                handler.post {
-                    if (!isDestroyed && !isFinishing && pitchJobCounter.get() == jobId) {
-                        activePitchGraphView?.setContours(refContour, userResult.contour)
-                        activePitchSummaryView?.text = summaryText
-                    }
-                }
+                sendPitchJson(jobId, refContour, userResult.contour, "${contourScoreStr}${endingFeedback}\n속도: $speedFeedback")
             } catch (_: Exception) {
-                handler.post { if (!isDestroyed && !isFinishing && pitchJobCounter.get() == jobId) activePitchSummaryView?.text = "억양 분석 중 오류가 발생했습니다." }
+                sendPitchJson(jobId, emptyList(), emptyList(), "억양 분석 중 오류가 발생했습니다.")
             }
         }.start()
+    }
+
+    private fun sendPitchJson(jobId: Int, ref: List<Float?>, user: List<Float?>, summary: String) {
+        handler.post {
+            if (isDestroyed || isFinishing || pitchJobCounter.get() != jobId) return@post
+            val obj = JSONObject()
+            val refArr = JSONArray(); ref.forEach { if (it == null) refArr.put(JSONObject.NULL) else refArr.put(it.toDouble()) }
+            val usrArr = JSONArray(); user.forEach { if (it == null) usrArr.put(JSONObject.NULL) else usrArr.put(it.toDouble()) }
+            obj.put("refContour", refArr)
+            obj.put("userContour", usrArr)
+            obj.put("summary", summary)
+            evalJs("window.__onNativePitchResult && window.__onNativePitchResult($obj)")
+        }
     }
 
     private fun readWavSamples(file: File): Pair<FloatArray, Int>? {
@@ -4101,804 +1320,61 @@ class MainActivity : AppCompatActivity() {
         return if (denom > 1e-8) cross / denom else 0.0
     }
 
-    private fun playMyRecording() {
-        val targetItem = getActivePracticeTargetItem()
-        if (!userWavFile.exists() || userWavFile.length() <= 44L) { Toast.makeText(this, "먼저 현재 문장을 녹음해 주세요.", Toast.LENGTH_SHORT).show(); return }
-        if (targetItem != null && recordedItemKey != null && recordedItemKey != itemKey(targetItem)) { Toast.makeText(this, "현재 문장의 녹음이 없습니다.", Toast.LENGTH_SHORT).show(); return }
-        stopAllAudio(false)
+    private fun playMyRecordingInternal(expectedItemKey: String? = null) {
+        if (!userWavFile.exists() || userWavFile.length() <= 44L) {
+            Toast.makeText(this, "먼저 현재 문장을 녹음해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (expectedItemKey != null && recordedItemKey != null && recordedItemKey != expectedItemKey) {
+            Toast.makeText(this, "현재 문장의 녹음이 없습니다.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stopAllNativeAudio(keepRecording = false)
         try {
             mediaPlayer = MediaPlayer().apply {
                 setDataSource(userWavFile.absolutePath)
                 setOnCompletionListener { mp -> try { mp.release() } catch (_: Exception) {}; if (mediaPlayer === mp) mediaPlayer = null }
                 prepare(); start()
             }
-        } catch (_: Exception) { Toast.makeText(this, "녹음 재생 오류. 다시 녹음해 주세요.", Toast.LENGTH_SHORT).show() }
-    }
-
-    // ==================== PUSH-TO-TALK + CONTINUOUS STT ====================
-    private fun handlePttPressDown() {
-        if (isPttHolding) return
-        pttPressStartMs = System.currentTimeMillis()
-        isPttHolding = true
-        startSttSession(fromPtt = true)
-    }
-
-    private fun handlePttRelease() {
-        if (!isPttHolding) return
-        isPttHolding = false
-        if (!isSttListening) { updatePracticeDockMicUi(); return }
-        val heldMs = System.currentTimeMillis() - pttPressStartMs
-        if (heldMs < 350L && accumulatedTopChunks.isEmpty() && lastPartialText.isBlank()) {
-            cancelStt()
-            showResultSheet("안내", "마이크 버튼을 꾹 누른 채로 말씀하고, 다 말하면 손을 떼세요.", uiTheme.accentText)
-            return
+        } catch (_: Exception) {
+            Toast.makeText(this, "녹음 재생 오류. 다시 녹음해 주세요.", Toast.LENGTH_SHORT).show()
         }
-        requestSttFinishAndGrade()
     }
 
-    private fun isContinuousActive(): Boolean =
-        (sttInputMode == STT_MODE_PTT && isPttHolding) || sttInputMode == STT_MODE_MANUAL
-
-    private fun initSpeechRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
-            setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    if (!isSttListening) return
-                    if (drillTargetWord == null) updateLiveListeningBanner()
+    // ==================== NATIVE CSV SAF IMPORT ====================
+    private fun handleCsvImportUri(uri: Uri) {
+        val fileName = extractFileNameWithoutExt(uri)
+        try {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val rawBytes = readBoundedBytes(stream, 5 * 1024 * 1024)
+                if (rawBytes == null) {
+                    Toast.makeText(this, "CSV 파일 크기가 너무 큽니다 (최대 5MB).", Toast.LENGTH_LONG).show()
+                    return
                 }
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    if (!isSttListening && drillTargetWord == null) return
-                    if (drillTargetWord != null) setWrongWordBanner("발음 확인 중...")
-                    else if (sttFinishRequested || !isContinuousActive()) showResultSheet("채점 중", "발음을 분석하고 있습니다...", uiTheme.accentText, isTransient = true)
-                }
-                override fun onError(error: Int) {
-                    if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { try { speechRecognizer?.cancel() } catch (_: Exception) {} }
-                    if (!isSttListening && drillTargetWord == null) return
-
-                    val drillWord = drillTargetWord
-                    if (drillWord != null) {
-                        drillTargetWord = null; isSttListening = false
-                        setWrongWordBanner("\"$drillWord\" 인식이 잘 안 됐습니다. 다시 시도해 보세요.")
-                        activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody()
-                        return
-                    }
-
-                    val isSoftCutoff = (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH)
-                    if (isSttListening && isContinuousActive() && !sttFinishRequested && isSoftCutoff) {
-                        if (canContinueSttSession()) { scheduleNextSttSegment(); return }
-                        else if (accumulatedTopChunks.isNotEmpty() || lastPartialText.isNotBlank()) { finalizeAccumulatedStt(); return }
-                    }
-
-                    if (sttFinishRequested && (accumulatedTopChunks.isNotEmpty() || lastPartialText.isNotBlank())) {
-                        finalizeAccumulatedStt(); return
-                    }
-
-                    sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
-                    isSttListening = false; isPttHolding = false; sttFinishRequested = false
-                    updatePracticeDockMicUi()
-
-                    val reason = when (error) {
-                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "네트워크 오류 (기기 설정에서 오프라인 영어 음성 팩 설치 권장)"
-                        SpeechRecognizer.ERROR_AUDIO -> "오디오 입력 오류 (다른 앱이 마이크를 사용 중일 수 있습니다)"
-                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "음성 입력 시간이 초과되었습니다."
-                        SpeechRecognizer.ERROR_NO_MATCH -> "음성이 뚜렷하게 인식되지 않았습니다."
-                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "음성인식기가 바쁩니다. 잠시 후 다시 시도해 주세요."
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "마이크 권한이 필요합니다."
-                        else -> "인식 실패 (코드: $error)"
-                    }
-                    showResultSheet("인식 실패", reason, uiTheme.danger)
-                }
-
-                override fun onResults(results: Bundle?) {
-                    if (!isSttListening && drillTargetWord == null) return
-                    val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.filter { it.isNotBlank() }.orEmpty()
-                    val drillWord = drillTargetWord
-                    if (drillWord != null) { evaluateSingleWordDrill(drillWord, candidates); return }
-
-                    lastPartialText = ""
-                    if (candidates.isNotEmpty()) {
-                        accumulatedTopChunks.add(candidates.first())
-                        accumulatedAllCandidates.addAll(candidates)
-                    }
-                    if (!isContinuousActive() || sttFinishRequested || !canContinueSttSession()) finalizeAccumulatedStt()
-                    else { updateLiveListeningBanner(); scheduleNextSttSegment() }
-                }
-
-                override fun onPartialResults(partialResults: Bundle?) {
-                    if (!isSttListening && drillTargetWord == null) return
-                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                    if (partial.isBlank()) return
-                    if (drillTargetWord != null) setWrongWordBanner("듣는 중: \"$partial\"")
-                    else { lastPartialText = partial; updateLiveListeningBanner() }
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
+                val text = decodeCsvBytesSmart(rawBytes)
+                evalJs("window.__onNativeCsvImported && window.__onNativeCsvImported(${JSONObject.quote(fileName)}, ${JSONObject.quote(text)})")
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "CSV 파일을 읽는 중 오류가 발생했습니다.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun canContinueSttSession(): Boolean =
-        sttSegmentCount < MAX_STT_SEGMENTS && (System.currentTimeMillis() - sttSessionStartMs) < MAX_STT_SESSION_MS
-
-    private fun updateLiveListeningBanner() {
-        val combinedPreview = buildString {
-            if (accumulatedTopChunks.isNotEmpty()) append(accumulatedTopChunks.joinToString(" "))
-            if (lastPartialText.isNotBlank()) { if (isNotEmpty()) append(" "); append(lastPartialText) }
-        }
-        val title = if (sttInputMode == STT_MODE_PTT) "듣는 중 · 손을 떼면 채점" else "듣는 중"
-        val body = if (combinedPreview.isNotBlank()) "\"$combinedPreview\"" else "영어로 말씀해 주세요..."
-        showResultSheet(title, body, uiTheme.success, isTransient = true)
+    private fun extractFileNameWithoutExt(uri: Uri): String {
+        var name = ""
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) { val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (idx >= 0) name = c.getString(idx).orEmpty() }
+            }
+        } catch (_: Exception) {}
+        if (name.isBlank()) name = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+        return name.substringBeforeLast('.').take(80).trim()
     }
 
-    private fun startSttSession(fromPtt: Boolean) {
-        if (!hasMicPermission()) {
-            isPttHolding = false; pendingMicAction = "STT"
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO); return
-        }
-        if (getActiveList().isEmpty()) { isPttHolding = false; return }
-        if (isTikiTakaActiveContext() && dialogueFinishedFlag) { isPttHolding = false; return }
-        if (speechRecognizer == null) {
-            initSpeechRecognizer()
-            if (speechRecognizer == null) { isPttHolding = false; Toast.makeText(this, "음성인식 서비스를 사용할 수 없습니다.", Toast.LENGTH_LONG).show(); return }
-        }
-
-        val list = getActiveList()
-        val cur = list.getOrNull(currentIndex)
-        if (isTikiTakaActiveContext() && cur != null && isAiPartnerTurn(cur)) {
-            val next = list.getOrNull(currentIndex + 1)
-            if (next != null && next.env == cur.env && next.category == cur.category && !isAiPartnerTurn(next)) {
-                currentIndex += 1
-            } else {
-                isPttHolding = false
-                Toast.makeText(this, "상대방 마무리 대사입니다. 스피커를 눌러 들어보세요.", Toast.LENGTH_SHORT).show()
-                return
-            }
-        }
-
-        stopAllAudio(false)
-        drillTargetWord = null; isPttHolding = fromPtt
-        renderPractice()
-
-        accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
-        sttSessionStartMs = System.currentTimeMillis(); sttSegmentCount = 0; sttFinishRequested = false; isSttListening = true
-        updatePracticeDockMicUi()
-        updateLiveListeningBanner()
-        launchSttSegment()
+    private fun readBoundedBytes(stream: InputStream, maxBytes: Int): ByteArray? {
+        val out = ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0
+        while (true) { val n = stream.read(buf); if (n <= 0) break; total += n; if (total > maxBytes) return null; out.write(buf, 0, n) }
+        return out.toByteArray()
     }
-
-    private fun launchSttSegment() {
-        if (!isSttListening || isDestroyed || isFinishing) return
-        sttSegmentCount++
-        val isLongWait = (sttInputMode != STT_MODE_AUTO)
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, if (isLongWait) 5500L else 4000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, if (isLongWait) 4500L else 3200L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, if (isLongWait) 8000L else 4000L)
-        }
-        try { speechRecognizer?.startListening(intent) } catch (_: Exception) { finalizeAccumulatedStt() }
-    }
-
-    private fun scheduleNextSttSegment() {
-        sttRestartRunnable?.let { handler.removeCallbacks(it) }
-        val task = Runnable {
-            sttRestartRunnable = null
-            if (isSttListening && !sttFinishRequested && !isDestroyed && !isFinishing) launchSttSegment()
-        }
-        sttRestartRunnable = task; handler.postDelayed(task, 180L)
-    }
-
-    private fun requestSttFinishAndGrade() {
-        if (!isSttListening) return
-        sttFinishRequested = true; isPttHolding = false
-        sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
-        showResultSheet("채점 중", "발음을 분석하고 있습니다...", uiTheme.accentText, isTransient = true)
-        updatePracticeDockMicUi()
-        try { speechRecognizer?.stopListening() } catch (_: Exception) {}
-
-        sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }
-        val fallback = Runnable { sttFinishFallbackRunnable = null; if (isSttListening) finalizeAccumulatedStt() }
-        sttFinishFallbackRunnable = fallback; handler.postDelayed(fallback, 1100L)
-    }
-
-    private fun finalizeAccumulatedStt() {
-        sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
-        sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
-
-        if (lastPartialText.isNotBlank()) {
-            accumulatedTopChunks.add(lastPartialText); accumulatedAllCandidates.add(lastPartialText); lastPartialText = ""
-        }
-        val combinedTop = accumulatedTopChunks.joinToString(" ").trim()
-        val combinedCandidates = mutableListOf<String>()
-        if (combinedTop.isNotBlank()) combinedCandidates.add(combinedTop)
-        combinedCandidates.addAll(accumulatedAllCandidates)
-
-        accumulatedTopChunks.clear(); accumulatedAllCandidates.clear()
-        sttFinishRequested = false; isPttHolding = false; isSttListening = false
-        try { speechRecognizer?.cancel() } catch (_: Exception) {}
-        updatePracticeDockMicUi()
-
-        if (combinedCandidates.isEmpty()) {
-            showResultSheet("음성 없음", "인식된 음성이 없습니다. 다시 말씀해 보세요.", uiTheme.warning)
-            return
-        }
-        evaluatePronunciation(combinedCandidates)
-    }
-
-    private fun evaluatePronunciation(candidates: List<String>) {
-        val t = uiTheme
-        val item = getActivePracticeTargetItem() ?: return
-        if (candidates.isEmpty()) return
-
-        val topSpoken = candidates.first()
-        val topWords = buildExpandedTokenSet(expandAndNormalize(topSpoken))
-        val allCandidateWords = candidates.flatMap { buildExpandedTokenSet(expandAndNormalize(it)) }.toSet()
-
-        val targetTokens = item.en.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        val builder = SpannableStringBuilder()
-        var weightedScore = 0.0; var greenCount = 0; var yellowCount = 0; var addedWrongCount = 0
-
-        targetTokens.forEachIndexed { idx, token ->
-            val normParts = expandAndNormalize(token).split(Regex("\\s+")).filter { it.isNotBlank() }
-            val tier = when {
-                normParts.isEmpty() -> 2
-                normParts.all { it in topWords } -> 2
-                normParts.all { it in allCandidateWords } -> 1
-                normParts.any { p -> isPhoneticallyClose(p, allCandidateWords) } -> 1
-                else -> 0
-            }
-            when (tier) {
-                2 -> { greenCount++; weightedScore += 1.0 }
-                1 -> { yellowCount++; weightedScore += 0.65; recordWrongWord(token); addedWrongCount++ }
-                else -> { recordWrongWord(token); addedWrongCount++ }
-            }
-            val start = builder.length
-            builder.append(token)
-            val color = when (tier) { 2 -> t.wordGreen; 1 -> t.wordYellow; else -> t.wordRed }
-            val cleanWord = token.replace('’', '\'').trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
-            val clickSpan = object : ClickableSpan() {
-                override fun onClick(widget: View) { speakSingleWordAt1x(cleanWord, usePartnerVoice = isAiPartnerTurn(item)) }
-                override fun updateDrawState(ds: TextPaint) { ds.color = color; ds.isUnderlineText = false }
-            }
-            builder.setSpan(clickSpan, start, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            builder.setSpan(ForegroundColorSpan(color), start, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (idx < targetTokens.lastIndex) builder.append(" ")
-        }
-
-        val score = if (targetTokens.isNotEmpty()) ((weightedScore / targetTokens.size) * 100.0).toInt().coerceIn(0, 100) else 0
-        val key = itemKey(item)
-        val clearedWeakItem = weakOnly && score >= 80 && key in weakSet
-        if (score < 80) weakSet.add(key) else weakSet.remove(key)
-
-        updateDailyStatsData(); todayPracticeCount++; todayScoreSum += score; savePrefs()
-        val updatedList = getActiveList()
-        if (updatedList.isNotEmpty() && currentIndex !in updatedList.indices) {
-            currentIndex = updatedList.lastIndex
-        }
-        renderPractice()
-
-        val headerText: String
-        val headerColor: Int
-        if (isTikiTakaActiveContext()) {
-            val list = getActiveList()
-            val next = list.getOrNull(currentIndex + 1)
-            val hasNext = next != null && next.env == item.env && next.category == item.category
-            if (score >= tikiTakaPassThreshold) {
-                if (hasNext) {
-                    scheduleTikiTakaNextTurn()
-                    headerText = "통과 · ${score}% · 다음 대사로 넘어갑니다"
-                } else {
-                    dialogueFinishedFlag = true; renderPractice()
-                    headerText = "대화 완료 · ${score}%"
-                }
-                headerColor = t.success
-            } else {
-                headerText = "다시 도전 · ${score}% (기준 ${tikiTakaPassThreshold}%)"
-                headerColor = t.warning
-            }
-        } else {
-            val yellowPart = if (yellowCount > 0) " · 주의 $yellowCount" else ""
-            val note = if (addedWrongCount > 0) " · 틀린 단어 저장됨" else ""
-            val prefix = if (clearedWeakItem) "약점 해결 · " else ""
-            headerText = "${prefix}정확도 ${score}% (정확 $greenCount$yellowPart / ${targetTokens.size}$note)"
-            headerColor = if (score >= 80) t.success else t.warning
-        }
-
-        val out = SpannableStringBuilder("인식: \"$topSpoken\"\n")
-        out.append(builder)
-        showResultSheet(headerText, out, headerColor)
-    }
-
-    private fun scheduleTikiTakaNextTurn() {
-        tikiTakaAdvanceRunnable?.let { handler.removeCallbacks(it) }
-        val task = Runnable {
-            if (!isTikiTakaActiveContext()) return@Runnable
-            val list = getActiveList()
-            val cur = list.getOrNull(currentIndex) ?: return@Runnable
-            val next = list.getOrNull(currentIndex + 1)
-            if (next != null && next.env == cur.env && next.category == cur.category) {
-                currentIndex += 1; revealTemp = false; resultCardVisible = false
-                renderPractice(); savePrefs()
-                if (isAiPartnerTurn(next)) startCurrentTikiTakaTurnIfPartner()
-            }
-        }
-        tikiTakaAdvanceRunnable = task; handler.postDelayed(task, 1250L)
-    }
-
-    private fun buildExpandedTokenSet(normalized: String): Set<String> {
-        val raw = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
-        val out = raw.toMutableSet()
-        for (i in raw.indices) {
-            val sb = StringBuilder(raw[i])
-            for (len in 2..4) { if (i + len <= raw.size) { sb.append(raw[i + len - 1]); out.add(sb.toString()) } }
-        }
-        return out
-    }
-
-    private fun isPhoneticallyClose(targetWord: String, spokenSet: Set<String>): Boolean {
-        if (targetWord.length !in 3..40) return false
-        val targetCons = consonantSkeleton(targetWord)
-        for (sw in spokenSet) {
-            if (sw.length > 40 || abs(sw.length - targetWord.length) > 2) continue
-            if (1f - (levenshtein(targetWord, sw) / max(targetWord.length, sw.length).toFloat()) >= 0.72f) return true
-            if (targetCons.length >= 2 && targetCons == consonantSkeleton(sw)) return true
-        }
-        return false
-    }
-
-    private fun consonantSkeleton(w: String): String = w.replace(Regex("[aeiouy]"), "")
-
-    private fun levenshtein(a: String, b: String): Int {
-        val s1 = if (a.length <= b.length) a else b; val s2 = if (a.length <= b.length) b else a
-        var prev = IntArray(s1.length + 1) { it }; var curr = IntArray(s1.length + 1)
-        for (i in 1..s2.length) {
-            curr[0] = i
-            for (j in 1..s1.length) {
-                val cost = if (s2[i - 1] == s1[j - 1]) 0 else 1
-                curr[j] = min(min(prev[j] + 1, curr[j - 1] + 1), prev[j - 1] + cost)
-            }
-            val tmp = prev; prev = curr; curr = tmp
-        }
-        return prev[s1.length]
-    }
-
-    private fun expandAndNormalize(s: String): String {
-        var text = s.replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"').lowercase(Locale.US)
-        val contractions = mapOf(
-            "i'm" to "i am", "you're" to "you are", "we're" to "we are", "they're" to "they are",
-            "he's" to "he is", "she's" to "she is", "it's" to "it is", "that's" to "that is",
-            "there's" to "there is", "here's" to "here is", "what's" to "what is",
-            "who's" to "who is", "where's" to "where is", "how's" to "how is", "let's" to "let us",
-            "don't" to "do not", "doesn't" to "does not", "didn't" to "did not",
-            "isn't" to "is not", "aren't" to "are not", "wasn't" to "was not", "weren't" to "were not",
-            "can't" to "can not", "cannot" to "can not", "won't" to "will not",
-            "wouldn't" to "would not", "couldn't" to "could not", "shouldn't" to "should not",
-            "haven't" to "have not", "hasn't" to "has not",
-            "i'll" to "i will", "we'll" to "we will", "you'll" to "you will", "they'll" to "they will",
-            "he'll" to "he will", "she'll" to "she will", "it'll" to "it will", "that'll" to "that will",
-            "i've" to "i have", "we've" to "we have", "you've" to "you have", "they've" to "they have",
-            "could've" to "could have", "would've" to "would have", "should've" to "should have",
-            "o'clock" to "oclock"
-        )
-        for ((k, v) in contractions) text = Regex("\\b${Regex.escape(k)}\\b").replace(text, v)
-        val ordinals = mapOf(
-            "1st" to "first", "2nd" to "second", "3rd" to "third", "4th" to "fourth", "5th" to "fifth", "6th" to "sixth",
-            "7th" to "seventh", "8th" to "eighth", "9th" to "ninth", "10th" to "tenth", "11th" to "eleventh", "12th" to "twelfth"
-        )
-        for ((k, v) in ordinals) text = Regex("\\b${Regex.escape(k)}\\b").replace(text, v)
-        val techAliases = mapOf(
-            "s/w" to "software", "h/w" to "hardware", "sw" to "software", "hw" to "hardware",
-            "iso/sae" to "iso sae", "bus-off" to "bus off", "carry-on" to "carry on",
-            "hil" to "hill", "hils" to "hills", "ota" to "ota", "ecu" to "ecu", "oem" to "oem",
-            "asil" to "asil", "uds" to "uds", "dtc" to "dtc", "crc" to "crc", "sbom" to "sbom", "tara" to "tara"
-        )
-        for ((k, v) in techAliases) text = Regex("\\b${Regex.escape(k)}\\b").replace(text, v)
-        text = Regex("(\\d{1,2}):(\\d{2})").replace(text) { m ->
-            val h = numberToWords(m.groupValues[1].toIntOrNull() ?: 0)
-            val minVal = m.groupValues[2].toIntOrNull() ?: 0
-            if (minVal == 0) h else "$h ${numberToWords(minVal)}"
-        }
-        text = Regex("\\$(\\d+)\\.(\\d{2})").replace(text) { m ->
-            "${numberToWords(m.groupValues[1].toIntOrNull() ?: 0)} ${numberToWords(m.groupValues[2].toIntOrNull() ?: 0)}"
-        }
-        text = Regex("\\b\\d{1,2}\\b").replace(text) { m -> numberToWords(m.value.toIntOrNull() ?: 0) }
-        return text.replace("'", "").replace("-", " ").replace(Regex("[^a-z0-9\\s]"), " ").replace(Regex("\\s+"), " ").trim()
-    }
-
-    private fun numberToWords(n: Int): String {
-        val ones = arrayOf(
-            "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
-            "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"
-        )
-        val tens = arrayOf("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
-        return when {
-            n < 0 -> ""; n < 20 -> ones[n]
-            n < 100 -> { val t = tens[n / 10]; val r = n % 10; if (r == 0) t else "$t ${ones[r]}" }
-            else -> n.toString()
-        }
-    }
-
-    // ==================== CSV DATA MANAGEMENT ====================
-    private class DirectTurnFields(
-        val tvTitle: TextView,
-        val btnRemove: TextView,
-        val etPartnerKr: EditText,
-        val etPartnerEn: EditText,
-        val etMeKr: EditText,
-        val etMeEn: EditText,
-        val etTip: EditText
-    )
-
-    private fun showDirectAddDialogueDialog() {
-        if (activeDirectAddDialog?.isShowing == true) return
-        stopAllAudio(false)
-        val t = uiTheme
-        val todayTag = todayDateTag()
-        // 내 자료 탭에서 새 대화를 만들 때는 항상 깔끔하게 개인연습 · 오늘 날짜 기본값 적용
-        val defaultGroup = "개인연습"
-        val defaultCat = todayTag
-
-        fun makeStyledEt(
-            hintStr: String,
-            initVal: String = "",
-            singleLineField: Boolean = false,
-            capitalizeSentence: Boolean = false
-        ): EditText = EditText(this).apply {
-            hint = hintStr; setText(initVal)
-            setTextColor(t.textPrimary); setHintTextColor(t.textTertiary); textSize = 13.5f
-            setPadding(dp(11), dp(9), dp(11), dp(9))
-            background = borderedBg(t.cardBg, t.divider, 10)
-            inputType = if (capitalizeSentence) {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            } else {
-                InputType.TYPE_CLASS_TEXT
-            }
-            imeOptions = EditorInfo.IME_ACTION_NEXT
-            if (singleLineField) {
-                isSingleLine = true
-            } else {
-                setHorizontallyScrolling(false)
-                maxLines = 3
-            }
-        }
-
-        val scroll = ScrollView(this)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(10))
-        }
-        scroll.addView(root)
-
-        // 1. 공통 분류 입력 (대분류 · 소분류)
-        root.addView(TextView(this).apply {
-            text = "분류 설정"
-            setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
-            setPadding(dp(2), 0, 0, dp(6))
-        })
-        val etGroup = makeStyledEt("대분류 (예: 개인연습, 기능안전, 사이버보안)", defaultGroup, singleLineField = true)
-        val etCat = makeStyledEt("소분류 (예: $todayTag, HARA·안전목표)", defaultCat, singleLineField = true)
-        root.addView(etGroup); root.addView(spaceV(6)); root.addView(etCat)
-        root.addView(spaceV(12))
-
-        root.addView(TextView(this).apply {
-            text = "상대방 말과 내 말을 한 세트로 입력하세요. 한쪽만 입력해도 저장됩니다."
-            setTextColor(t.textSecondary); textSize = 11.5f; setPadding(dp(2), 0, 0, dp(8))
-        })
-
-        // 2. 동적 대화 턴 카드 컨테이너
-        val turnsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val turnRows = mutableListOf<DirectTurnFields>()
-        root.addView(turnsContainer)
-
-        fun refreshTurnHeaders() {
-            turnRows.forEachIndexed { idx, row ->
-                row.tvTitle.text = "대화 ${idx + 1}"
-                row.btnRemove.visibility = if (turnRows.size > 1) View.VISIBLE else View.GONE
-            }
-        }
-
-        fun addTurnCard(focusNew: Boolean = false) {
-            if (turnRows.size >= 20) {
-                Toast.makeText(this, "한 번에 최대 20개 대화(40문장)까지 추가할 수 있습니다.", Toast.LENGTH_SHORT).show()
-                return
-            }
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(11), dp(12), dp(12))
-                background = borderedBg(t.surfaceMuted, t.divider, 12)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) }
-            }
-
-            val headRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            }
-            val tvTitle = TextView(this).apply {
-                setTextColor(t.textPrimary); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val btnRemove = TextView(this).apply {
-                text = "삭제"; setTextColor(t.danger); textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(8), dp(2), dp(2), dp(2))
-            }
-            headRow.addView(tvTitle); headRow.addView(btnRemove)
-            card.addView(headRow)
-            card.addView(spaceV(8))
-
-            // 상대방 (Partner) 입력 영역
-            card.addView(TextView(this).apply {
-                text = "상대방 말 (Partner)"
-                setTextColor(t.textSecondary); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(2), 0, 0, dp(4))
-            })
-            val etPartnerKr = makeStyledEt("상대방 한글 (예: 어떻게 도와드릴까요?)")
-            val etPartnerEn = makeStyledEt("상대방 영어 (예: How can I help you?)", capitalizeSentence = true)
-            card.addView(etPartnerKr); card.addView(spaceV(5)); card.addView(etPartnerEn)
-            card.addView(spaceV(10))
-
-            // 내 말 (Me) 입력 영역
-            card.addView(TextView(this).apply {
-                text = "내 말 (Me)"
-                setTextColor(t.accentText); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(2), 0, 0, dp(4))
-            })
-            val etMeKr = makeStyledEt("내 한글 (예: 아메리카노 한 잔 주세요.)")
-            val etMeEn = makeStyledEt("내 영어 (예: I'd like an Americano, please.)", capitalizeSentence = true)
-            val etTip = makeStyledEt("발음·표현 팁 (선택)")
-            card.addView(etMeKr); card.addView(spaceV(5)); card.addView(etMeEn); card.addView(spaceV(5)); card.addView(etTip)
-
-            val tf = DirectTurnFields(tvTitle, btnRemove, etPartnerKr, etPartnerEn, etMeKr, etMeEn, etTip)
-            btnRemove.setOnClickListener {
-                if (turnRows.size > 1) {
-                    turnRows.remove(tf)
-                    turnsContainer.removeView(card)
-                    refreshTurnHeaders()
-                }
-            }
-            turnRows.add(tf)
-            turnsContainer.addView(card)
-            refreshTurnHeaders()
-
-            if (focusNew) {
-                scroll.post {
-                    scroll.smoothScrollTo(0, card.top)
-                    etPartnerKr.requestFocus()
-                }
-            }
-        }
-
-        // 기본 1세트 생성
-        addTurnCard(focusNew = false)
-
-        // 3. 다음 대화 이어서 추가 버튼
-        val btnAddNextTurn = Button(this).apply {
-            text = "+ 다음 대화 추가"
-            setTextColor(t.accentText); textSize = 13.5f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = borderedBg(t.accentSoft, t.accent, 11)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
-            setOnClickListener { addTurnCard(focusNew = true) }
-        }
-        root.addView(btnAddNextTurn)
-
-        val dlg = dialogBuilder()
-            .setTitle("대화 직접 추가")
-            .setView(scroll)
-            .setPositiveButton("저장", null)
-            .setNegativeButton("취소", null)
-            .setOnDismissListener { hideKeyboard(); activeDirectAddDialog = null }
-            .create()
-        // 바깥 영역 오터치로 작성 중인 대화가 날아가는 사고 방지
-        dlg.setCanceledOnTouchOutside(false)
-
-        activeDirectAddDialog = dlg
-        dlg.show()
-
-        // 유효성 검사 실패 시 창이 닫혀 입력 내용이 사라지지 않도록 커스텀 클릭 핸들러 연결
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            val rawGrp = sanitizeTextField(etGroup.text.toString(), 60)
-            val grp = if (rawGrp.isBlank() || rawGrp == ENV_CUSTOM || rawGrp == ENV_ALL) "개인연습" else rawGrp
-            val rawCat = sanitizeTextField(etCat.text.toString(), 80)
-            val cat = if (rawCat.isBlank() || rawCat == "전체") todayTag else rawCat
-            val built = mutableListOf<DialogueItem>()
-
-            for ((idx, row) in turnRows.withIndex()) {
-                val pKr = sanitizeTextField(row.etPartnerKr.text.toString(), 500)
-                val pEn = sanitizeTextField(row.etPartnerEn.text.toString(), 500)
-                val mKr = sanitizeTextField(row.etMeKr.text.toString(), 500)
-                val mEn = sanitizeTextField(row.etMeEn.text.toString(), 500)
-                val tip = sanitizeTextField(row.etTip.text.toString(), 500)
-
-                val pHasAny = pKr.isNotBlank() || pEn.isNotBlank()
-                val mHasAny = mKr.isNotBlank() || mEn.isNotBlank()
-
-                if (pHasAny && (pKr.isBlank() || pEn.isBlank())) {
-                    Toast.makeText(this, "대화 ${idx + 1}의 상대방 한글과 영어를 모두 입력해 주세요.", Toast.LENGTH_SHORT).show()
-                    if (pKr.isBlank()) row.etPartnerKr.requestFocus() else row.etPartnerEn.requestFocus()
-                    return@setOnClickListener
-                }
-                if (mHasAny && (mKr.isBlank() || mEn.isBlank())) {
-                    Toast.makeText(this, "대화 ${idx + 1}의 내 한글과 영어를 모두 입력해 주세요.", Toast.LENGTH_SHORT).show()
-                    if (mKr.isBlank()) row.etMeKr.requestFocus() else row.etMeEn.requestFocus()
-                    return@setOnClickListener
-                }
-                if (pHasAny) {
-                    val pTip = if (!mHasAny) tip else ""
-                    built.add(DialogueItem(grp, cat, "Partner", pKr, pEn, pTip, false))
-                }
-                if (mHasAny) {
-                    built.add(DialogueItem(grp, cat, "Me", mKr, mEn, tip, false))
-                }
-            }
-
-            if (built.isEmpty()) {
-                Toast.makeText(this, "최소 1개 이상의 문장을 입력해 주세요.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-
-            val remain = (MAX_CUSTOM_TOTAL_ROWS - customItems.size).coerceAtLeast(0)
-            if (remain == 0) {
-                Toast.makeText(this, "최대 ${MAX_CUSTOM_TOTAL_ROWS}문장까지 저장할 수 있습니다.", Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
-            val toAdd = built.take(remain)
-            customItems.addAll(toAdd)
-            saveCustomDataToLocal()
-            dlg.dismiss()
-
-            val launchTiki = customSetHasDialogue(grp, cat) && isTikiTakaMode
-            enterCategory(isCustom = true, env = grp, category = cat, useTikiTaka = launchTiki, openFocusListFirst = !launchTiki)
-            val capSuffix = if (toAdd.size < built.size) " (최대 ${MAX_CUSTOM_TOTAL_ROWS}문장 제한)" else ""
-            Toast.makeText(this, "${toAdd.size}개 문장 저장 완료 ($grp · $cat)$capSuffix", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showEditCustomSentenceDialog(editTarget: DialogueItem) {
-        if (activeEditSentenceDialog?.isShowing == true) return
-        stopAllAudio(false)
-        val t = uiTheme
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), dp(4)) }
-        val todayTag = todayDateTag()
-        fun makeEt(
-            hintStr: String,
-            initVal: String,
-            singleLineField: Boolean = false,
-            capitalizeSentence: Boolean = false
-        ) = EditText(this).apply {
-            hint = hintStr; setText(initVal)
-            setTextColor(t.textPrimary); setHintTextColor(t.textTertiary); textSize = 14f
-            setPadding(dp(11), dp(9), dp(11), dp(9))
-            background = borderedBg(t.cardBg, t.divider, 10)
-            inputType = if (capitalizeSentence) {
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            } else {
-                InputType.TYPE_CLASS_TEXT
-            }
-            imeOptions = EditorInfo.IME_ACTION_NEXT
-            if (singleLineField) {
-                isSingleLine = true
-            } else {
-                setHorizontallyScrolling(false)
-                maxLines = 3
-            }
-        }
-        val etGroup = makeEt("대분류 (예: 개인연습, 기능안전, 사이버보안)", editTarget.env, singleLineField = true)
-        val etCat = makeEt("소분류 (예: $todayTag, HARA·안전목표)", editTarget.category, singleLineField = true)
-        val rgSpeaker = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rbSpkMe = RadioButton(this).apply {
-            id = View.generateViewId(); text = "나 (Me)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(4), 0, dp(16), 0)
-        }
-        val rbSpkPartner = RadioButton(this).apply {
-            id = View.generateViewId(); text = "상대방 (Partner)"; setTextColor(t.textPrimary); textSize = 13f
-        }
-        rgSpeaker.addView(rbSpkMe); rgSpeaker.addView(rbSpkPartner)
-        rgSpeaker.check(if (editTarget.speaker.equals("Partner", true)) rbSpkPartner.id else rbSpkMe.id)
-
-        val etKr = makeEt("한글 상황 / 문장", editTarget.kr)
-        val etEn = makeEt("영어 문장", editTarget.en, capitalizeSentence = true)
-        val etTip = makeEt("발음·표현 팁 (선택)", editTarget.tip)
-        layout.addView(etGroup); layout.addView(spaceV(6)); layout.addView(etCat); layout.addView(spaceV(6))
-        layout.addView(rgSpeaker); layout.addView(spaceV(6))
-        layout.addView(etKr); layout.addView(spaceV(8)); layout.addView(etEn); layout.addView(spaceV(8)); layout.addView(etTip)
-
-        val scroll = ScrollView(this).apply { addView(layout) }
-        val dlg = dialogBuilder()
-            .setTitle("문장 수정")
-            .setView(scroll)
-            .setPositiveButton("저장", null)
-            .setNeutralButton("삭제") { _, _ ->
-                val rmIdx = customItems.indexOfFirst { it === editTarget }.takeIf { it >= 0 } ?: customItems.indexOf(editTarget)
-                if (rmIdx >= 0) customItems.removeAt(rmIdx)
-                pruneOrphanWeakKeys()
-                saveCustomDataToLocal()
-                val remaining = getActiveList()
-                if (remaining.isEmpty()) {
-                    currentIndex = 0; activeHomeTab = TAB_MY_DATA; savePrefs(); showScreen(AppScreen.HOME)
-                } else {
-                    currentIndex = currentIndex.coerceIn(0, remaining.lastIndex); savePrefs(); showScreen(AppScreen.FOCUS_LIST)
-                }
-            }
-            .setNegativeButton("취소", null)
-            .setOnDismissListener { hideKeyboard(); activeEditSentenceDialog = null }
-            .create()
-        dlg.setCanceledOnTouchOutside(false)
-        activeEditSentenceDialog = dlg
-        dlg.show()
-
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            val rawGrp = sanitizeTextField(etGroup.text.toString(), 60)
-            val grp = if (rawGrp.isBlank() || rawGrp == ENV_CUSTOM || rawGrp == ENV_ALL) "개인연습" else rawGrp
-            val rawCat = sanitizeTextField(etCat.text.toString(), 80)
-            val cat = if (rawCat.isBlank() || rawCat == "전체") todayTag else rawCat
-            val speaker = if (rgSpeaker.checkedRadioButtonId == rbSpkPartner.id) "Partner" else "Me"
-            val kr = sanitizeTextField(etKr.text.toString(), 500)
-            val en = sanitizeTextField(etEn.text.toString(), 500)
-            val tip = sanitizeTextField(etTip.text.toString(), 500)
-            if (kr.isBlank() || en.isBlank()) {
-                Toast.makeText(this, "한글과 영어 문장을 모두 입력해 주세요.", Toast.LENGTH_SHORT).show()
-                if (kr.isBlank()) etKr.requestFocus() else etEn.requestFocus()
-                return@setOnClickListener
-            }
-            val newItem = DialogueItem(grp, cat, speaker, kr, en, tip, editTarget.bookmarked)
-            val idx = customItems.indexOfFirst { it === editTarget }.takeIf { it >= 0 } ?: customItems.indexOf(editTarget)
-            if (idx >= 0) customItems[idx] = newItem
-            pruneOrphanWeakKeys()
-            saveCustomDataToLocal()
-            dlg.dismiss()
-            val launchTiki = customSetHasDialogue(grp, cat) && isTikiTakaMode
-            enterCategory(isCustom = true, env = grp, category = cat, useTikiTaka = launchTiki, openFocusListFirst = !launchTiki)
-        }
-    }
-
-    private fun confirmDeleteCustomGroup(groupName: String) {
-        val count = customItems.count { it.env == groupName }
-        dialogBuilder()
-            .setTitle("대분류 삭제")
-            .setMessage("'$groupName' 대분류 전체(${count}문장)를 삭제할까요?")
-            .setPositiveButton("삭제") { _, _ ->
-                customItems.removeAll { it.env == groupName }
-                if (selectedIsCustom && selectedEnv == groupName) {
-                    selectedIsCustom = false; selectedEnv = ENV_ALL; selectedCategory = "전체"; currentIndex = 0; savePrefs()
-                }
-                pruneOrphanWeakKeys(); saveCustomDataToLocal()
-                activeHomeTab = TAB_MY_DATA
-                if (currentScreen == AppScreen.HOME) renderHomeBody() else showScreen(AppScreen.HOME)
-                Toast.makeText(this, "'$groupName' 대분류가 삭제되었습니다.", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
-    private fun confirmDeleteCustomSubCategory(groupName: String, catName: String) {
-        val count = customItems.count { it.env == groupName && it.category == catName }
-        dialogBuilder()
-            .setTitle("소분류 삭제")
-            .setMessage("'$groupName > $catName' (${count}문장)를 삭제할까요?")
-            .setPositiveButton("삭제") { _, _ ->
-                customItems.removeAll { it.env == groupName && it.category == catName }
-                if (selectedIsCustom && selectedEnv == groupName && selectedCategory == catName) {
-                    selectedCategory = "전체"; currentIndex = 0; savePrefs()
-                }
-                pruneOrphanWeakKeys(); saveCustomDataToLocal()
-                if (customItems.none { it.env == groupName }) {
-                    activeHomeTab = TAB_MY_DATA; showScreen(AppScreen.HOME)
-                } else {
-                    renderSubcats()
-                }
-                Toast.makeText(this, "'$catName' 소분류가 삭제되었습니다.", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
-    private fun todayDateTag(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
     private fun decodeCsvBytesSmart(bytes: ByteArray): String {
         if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
@@ -4913,548 +1389,60 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun readBoundedBytes(stream: InputStream, maxBytes: Int): ByteArray? {
-        val out = ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0
-        while (true) { val n = stream.read(buf); if (n <= 0) break; total += n; if (total > maxBytes) return null; out.write(buf, 0, n) }
-        return out.toByteArray()
+    // ==================== AUDIO CLEANUP & LIFECYCLE ====================
+    private fun stopPlaybackOnly() {
+        abCompareRunnable?.let { handler.removeCallbacks(it) }; abCompareRunnable = null
+        synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
+        try { tts?.stop() } catch (_: Exception) {}
+        try { mediaPlayer?.stop() } catch (_: Exception) {}
+        try { mediaPlayer?.release() } catch (_: Exception) {}
+        mediaPlayer = null
     }
 
-    private fun deriveDefaultGroupAndSubFromFileName(fileName: String): Pair<String, String> {
-        val clean = sanitizeTextField(fileName, 80)
-        val today = todayDateTag()
-        if (clean.isBlank()) return "개인연습" to today
-        if (looksLikeDateLabel(clean)) return "개인연습" to dateSortKey(clean)
-        val dateMatch = Regex("(20\\d{2})[-./_]?(\\d{2})[-./_]?(\\d{2})").find(clean)
-        if (dateMatch != null) {
-            val formattedDate = "${dateMatch.groupValues[1]}-${dateMatch.groupValues[2]}-${dateMatch.groupValues[3]}"
-            val prefix = clean.substring(0, dateMatch.range.first).trim(' ', '_', '-', '·')
-            val suffix = clean.substring(dateMatch.range.last + 1).trim(' ', '_', '-', '·')
-            val grp = prefix.ifBlank { "개인연습" }
-            val sub = if (suffix.isNotBlank()) "${formattedDate}_$suffix" else formattedDate
-            return grp to sub
-        }
-        return clean to today
-    }
-
-    private fun loadCustomCsvFromUri(uri: Uri) {
-        val (defGroup, defSub) = deriveDefaultGroupAndSubFromFileName(extractFileNameWithoutExt(uri))
-        try {
-            contentResolver.openInputStream(uri)?.use { stream ->
-                val rawBytes = readBoundedBytes(stream, 5 * 1024 * 1024)
-                if (rawBytes == null) { Toast.makeText(this, "CSV 파일 크기가 너무 큽니다 (최대 5MB).", Toast.LENGTH_LONG).show(); return }
-                val parsed = parseCustomCsvLines(decodeCsvBytesSmart(rawBytes).lines(), defGroup, defSub)
-                if (parsed.isEmpty()) { Toast.makeText(this, "CSV에서 읽을 수 있는 문장을 찾지 못했습니다.", Toast.LENGTH_LONG).show(); return }
-                mergeCustomItems(parsed)
-            }
-        } catch (_: Exception) { Toast.makeText(this, "CSV 파일을 읽는 중 오류가 발생했습니다.", Toast.LENGTH_SHORT).show() }
-    }
-
-    private fun mergeCustomItems(parsed: List<DialogueItem>) {
-        if (parsed.isEmpty()) return
-        val existingKeys = customItems.map { "${it.env}|${it.category}|${it.speaker}|${it.en.lowercase(Locale.US).trim()}" }.toMutableSet()
-        var addedCount = 0; var skippedCount = 0; var cappedCount = 0
-        for (item in parsed) {
-            if (customItems.size >= MAX_CUSTOM_TOTAL_ROWS) { cappedCount++; continue }
-            val dupKey = "${item.env}|${item.category}|${item.speaker}|${item.en.lowercase(Locale.US).trim()}"
-            if (dupKey in existingKeys) skippedCount++ else { existingKeys.add(dupKey); customItems.add(item); addedCount++ }
-        }
-        saveCustomDataToLocal()
-        activeHomeTab = TAB_MY_DATA
-        val distinctGroups = parsed.map { it.env }.distinct()
-        val distinctSubCats = parsed.map { "${it.env}|${it.category}" }.distinct()
-        val singleGrp = distinctGroups.singleOrNull()
-        if (singleGrp != null && customItems.any { it.env == singleGrp }) {
-            browsingIsCustom = true
-            browsingEnv = singleGrp
-            showScreen(AppScreen.SUBCATS)
-        } else {
-            showScreen(AppScreen.HOME)
-        }
-        val msg = when {
-            cappedCount > 0 -> "새 문장 ${addedCount}개 추가됨 (최대 ${MAX_CUSTOM_TOTAL_ROWS}문장 제한)"
-            skippedCount > 0 -> "새 문장 ${addedCount}개 추가됨 (중복 ${skippedCount}개 건너뜀)"
-            else -> "${addedCount}개 문장 등록 완료 (${distinctGroups.size}개 대분류 · ${distinctSubCats.size}개 소분류)"
-        }
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun extractFileNameWithoutExt(uri: Uri): String {
-        var name = ""
-        try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) { val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (idx >= 0) name = c.getString(idx).orEmpty() }
-            }
-        } catch (_: Exception) {}
-        if (name.isBlank()) name = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-        return sanitizeTextField(name.substringBeforeLast('.'), 80)
-    }
-
-    private fun saveCsvToUri(uri: Uri, isCustom: Boolean) {
-        val list = if (isCustom) customItems else defaultItems
-        try {
-            contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
-                stream.write(buildCsvText(list, sanitizeForExcel = true).toByteArray(Charsets.UTF_8))
-                Toast.makeText(this, "CSV 내보내기 완료 (${list.size}문장)", Toast.LENGTH_SHORT).show()
-            }
-        } catch (_: Exception) { Toast.makeText(this, "CSV 저장 중 오류가 발생했습니다.", Toast.LENGTH_SHORT).show() }
-    }
-
-    private fun loadInitialData() {
-        val bundled = try { readDefaultCsvFromAssets() } catch (_: Exception) { emptyList() }
-        val defaultLocal = File(filesDir, "user_dialogues.csv")
-        if (defaultLocal.exists()) {
-            try {
-                defaultItems.addAll(parseDefaultCsvLines(defaultLocal.readLines(Charsets.UTF_8)))
-                val existingKeys = defaultItems.map { itemKey(it) }.toHashSet()
-                var newlyMerged = 0
-                for (bItem in bundled) {
-                    if (itemKey(bItem) !in existingKeys) { defaultItems.add(bItem); existingKeys.add(itemKey(bItem)); newlyMerged++ }
-                }
-                if (newlyMerged > 0) saveDefaultDataToLocal()
-            } catch (_: Exception) { defaultItems.clear() }
-        }
-        if (defaultItems.isEmpty() && bundled.isNotEmpty()) { defaultItems.addAll(bundled); saveDefaultDataToLocal() }
-        val customLocal = File(filesDir, "custom_sentences.csv")
-        if (customLocal.exists()) {
-            try {
-                customItems.addAll(
-                    parseCustomCsvLines(
-                        lines = customLocal.readLines(Charsets.UTF_8),
-                        defaultGroupName = "개인연습",
-                        defaultSubName = "일반",
-                        maxRows = MAX_CUSTOM_TOTAL_ROWS,
-                        preserveExactSaved = true
-                    )
-                )
-            } catch (_: Exception) {}
-        }
-    }
-
-    private fun readDefaultCsvFromAssets(): List<DialogueItem> =
-        assets.open("starter_sentences.csv").bufferedReader(Charsets.UTF_8).use { parseDefaultCsvLines(it.readLines()) }
-
-    private fun atomicWriteUtf8(target: File, text: String) {
-        try {
-            val tmp = File(target.parentFile, "${target.name}.tmp")
-            tmp.writeText(text, Charsets.UTF_8)
-            if (!tmp.renameTo(target)) { target.writeText(text, Charsets.UTF_8); tmp.delete() }
-        } catch (_: Exception) { try { target.writeText(text, Charsets.UTF_8) } catch (_: Exception) {} }
-    }
-
-    private fun saveDefaultDataToLocal() = atomicWriteUtf8(File(filesDir, "user_dialogues.csv"), buildCsvText(defaultItems))
-    private fun saveCustomDataToLocal() = atomicWriteUtf8(File(filesDir, "custom_sentences.csv"), buildCsvText(customItems))
-
-    private fun buildCsvText(items: List<DialogueItem>, sanitizeForExcel: Boolean = false): String {
-        val sb = StringBuilder("Env,Category,Speaker,KR,EN,Tip,Bookmarked\n")
-        items.forEach {
-            sb.append(
-                "\"${escCsvCell(it.env, sanitizeForExcel)}\",\"${escCsvCell(it.category, sanitizeForExcel)}\"," +
-                    "\"${escCsvCell(it.speaker, sanitizeForExcel)}\",\"${escCsvCell(it.kr, sanitizeForExcel)}\"," +
-                    "\"${escCsvCell(it.en, sanitizeForExcel)}\",\"${escCsvCell(it.tip, sanitizeForExcel)}\",${it.bookmarked}\n"
-            )
-        }
-        return sb.toString()
-    }
-
-    private fun escCsvCell(raw: String, sanitizeForExcel: Boolean): String {
-        val safe = if (sanitizeForExcel) {
-            val first = raw.trimStart(' ').firstOrNull()
-            if (first != null && first in charArrayOf('=', '+', '-', '@', '\t', '\r')) "'$raw" else raw
-        } else raw
-        return esc(safe)
-    }
-
-    private fun sanitizeTextField(raw: String, maxLen: Int): String {
-        val sb = StringBuilder(min(raw.length, maxLen))
-        for (ch in raw) {
-            if (sb.length >= maxLen) break
-            val code = ch.code
-            val isControl = (code in 0x00..0x1F && ch != ' ') || code == 0x7F
-            val isBidi = code in 0x202A..0x202E || code in 0x2066..0x2069 || code == 0x200E || code == 0x200F
-            if (ch == '\n' || ch == '\r' || ch == '\t') sb.append(' ')
-            else if (!isControl && !isBidi) sb.append(ch)
-        }
-        return sb.toString().trim()
-    }
-
-    private fun parseDefaultCsvLines(lines: List<String>): List<DialogueItem> {
-        val out = mutableListOf<DialogueItem>(); var seenFirstNonBlank = false
-        lines.forEach { raw ->
-            val cleanLine = raw.removePrefix("\uFEFF")
-            if (cleanLine.isBlank()) return@forEach
-            val cols = splitCsvRow(cleanLine)
-            if (!seenFirstNonBlank) { seenFirstNonBlank = true; if (isHeaderRow(cols)) return@forEach }
-            if (cols.size >= 5) {
-                out.add(DialogueItem(cols[0].ifBlank { "기타" }, cols[1].ifBlank { "일반" }, cols[2].ifBlank { "Me" }, cols[3], cols[4], cols.getOrElse(5) { "" }, cols.getOrElse(6) { "false" }.equals("true", true)))
-            }
-        }
-        return out
-    }
-
-    private fun isSpeakerToken(raw: String): Boolean {
-        val v = raw.trim().lowercase(Locale.US)
-        return v in setOf(
-            "partner", "상대", "상대방", "a", "ai", "oem", "customer", "assessor",
-            "coach", "tutor", "teacher", "interviewer", "reviewer", "manager", "client", "lead",
-            "코치", "강사", "면접관", "고객", "심사원", "평가자",
-            "me", "나", "본인", "b", "user", "engineer", "learner", "student", "엔지니어"
-        )
-    }
-
-    private fun normalizeSpeaker(raw: String): String {
-        val v = raw.trim().lowercase(Locale.US)
-        return if (v in setOf(
-                "partner", "상대", "상대방", "a", "ai", "oem", "customer", "assessor",
-                "coach", "tutor", "teacher", "interviewer", "reviewer", "manager", "client", "lead",
-                "코치", "강사", "면접관", "고객", "심사원", "평가자"
-            )
-        ) "Partner" else "Me"
-    }
-
-    private fun looksLikeDateLabel(s: String): Boolean =
-        Regex("^20\\d{2}[-./_]?\\d{2}[-./_]?\\d{2}(?:\\b|[^\\d]).*").matches(s.trim())
-
-    private fun dateSortKey(s: String): String {
-        val m = Regex("^(20\\d{2})[-./_]?(\\d{2})[-./_]?(\\d{2})(.*)$").find(s.trim())
-        return if (m != null) "${m.groupValues[1]}-${m.groupValues[2]}-${m.groupValues[3]}${m.groupValues[4]}" else s.trim()
-    }
-
-    private fun splitGroupAndSub(
-        rawGroup: String,
-        rawSub: String,
-        fallbackGroup: String,
-        fallbackSub: String
-    ): Pair<String, String> {
-        val g = sanitizeTextField(rawGroup, 60)
-        val s = sanitizeTextField(rawSub, 80)
-        val safeSubFallback = fallbackSub.ifBlank { todayDateTag() }
-        val isLegacyGeneric = g.isBlank() || g == ENV_CUSTOM || g == ENV_ALL || g.contains("사용자 지정")
-        if (!isLegacyGeneric) {
-            if (looksLikeDateLabel(g) && (s.isBlank() || s == "일반" || s == "전체")) {
-                return "개인연습" to dateSortKey(g)
-            }
-            val finalSub = if (s.isBlank() || s == "일반" || s == "전체") safeSubFallback else if (looksLikeDateLabel(s)) dateSortKey(s) else s
-            return g to finalSub
-        }
-        // 기존 "사이버보안·주간현황/취약점", "개인연습·2026-12-07", "기능안전 > HARA" 자동 2단계 분리
-        for (sep in listOf(">", "·", "|")) {
-            if (sep in s) {
-                val left = s.substringBefore(sep).trim()
-                val right = s.substringAfter(sep).trim()
-                if (left.isNotBlank() && right.isNotBlank()) {
-                    return left to (if (looksLikeDateLabel(right)) dateSortKey(right) else right)
-                }
-            }
-        }
-        if (looksLikeDateLabel(s)) {
-            val targetGroup = if (fallbackGroup.isBlank() || fallbackGroup == ENV_CUSTOM || looksLikeDateLabel(fallbackGroup)) "개인연습" else fallbackGroup
-            return targetGroup to dateSortKey(s)
-        }
-        if (looksLikeDateLabel(fallbackGroup) && (s.isBlank() || s == "일반")) {
-            return "개인연습" to dateSortKey(fallbackGroup)
-        }
-        val finalGroup = if (fallbackGroup.isBlank() || fallbackGroup == ENV_ALL || fallbackGroup == ENV_CUSTOM) "개인연습" else fallbackGroup
-        val finalSub = if (s.isBlank() || s == "일반" || s == "전체") safeSubFallback else s
-        return finalGroup to finalSub
-    }
-
-    private fun parseCustomCsvLines(
-        lines: List<String>,
-        defaultGroupName: String,
-        defaultSubName: String = todayDateTag(),
-        maxRows: Int = MAX_CUSTOM_IMPORT_ROWS,
-        preserveExactSaved: Boolean = false
-    ): List<DialogueItem> {
-        val out = mutableListOf<DialogueItem>()
-        val safeDefaultGroup = sanitizeTextField(defaultGroupName, 60).ifBlank { "개인연습" }
-        val safeDefaultSub = sanitizeTextField(defaultSubName, 80).ifBlank { todayDateTag() }
-        var seenFirstNonBlank = false
-        for (raw in lines) {
-            if (out.size >= maxRows) break
-            val cleanLine = raw.removePrefix("\uFEFF").replace('“', '"').replace('”', '"')
-            if (cleanLine.isBlank()) continue
-            val cols = if ('\t' in cleanLine) cleanLine.split('\t').map { it.trim().trim('"') } else splitCsvRow(cleanLine)
-            if (!seenFirstNonBlank) { seenFirstNonBlank = true; if (isHeaderRow(cols)) continue }
-            when {
-                cols.size >= 6 -> {
-                    // 6~7열 표준: MainCategory(대분류), SubCategory(소분류·날짜), Speaker, KR, EN, Tip [, Bookmarked]
-                    val (grp, sub) = if (preserveExactSaved && cols[0].isNotBlank() && cols[0] != ENV_CUSTOM && !cols[0].contains("사용자 지정")) {
-                        sanitizeTextField(cols[0], 60) to sanitizeTextField(cols[1], 80).ifBlank { safeDefaultSub }
-                    } else {
-                        splitGroupAndSub(cols[0], cols[1], safeDefaultGroup, safeDefaultSub)
-                    }
-                    val spk = if (isSpeakerToken(cols[2])) normalizeSpeaker(cols[2]) else "Me"
-                    val kr = sanitizeTextField(cols[3], 500); val en = sanitizeTextField(cols[4], 500)
-                    val tip = sanitizeTextField(cols.getOrElse(5) { "" }, 500)
-                    if (kr.isNotBlank() && en.isNotBlank()) {
-                        out.add(DialogueItem(grp, sub, spk, kr, en, tip, cols.getOrElse(6) { "false" }.equals("true", true)))
-                    }
-                }
-                cols.size == 5 -> {
-                    when {
-                        isSpeakerToken(cols[1]) -> {
-                            // 5열 대화형: SubCategory(날짜 또는 대분류·소분류), Speaker, KR, EN, Tip
-                            val (grp, sub) = splitGroupAndSub("", cols[0], safeDefaultGroup, safeDefaultSub)
-                            val spk = normalizeSpeaker(cols[1])
-                            val kr = sanitizeTextField(cols[2], 500); val en = sanitizeTextField(cols[3], 500)
-                            val tip = sanitizeTextField(cols[4], 500)
-                            if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(grp, sub, spk, kr, en, tip))
-                        }
-                        isSpeakerToken(cols[2]) -> {
-                            // 5열 2단계 대화형(팁 없음): MainCategory, SubCategory(날짜), Speaker, KR, EN
-                            val (grp, sub) = splitGroupAndSub(cols[0], cols[1], safeDefaultGroup, safeDefaultSub)
-                            val spk = normalizeSpeaker(cols[2])
-                            val kr = sanitizeTextField(cols[3], 500); val en = sanitizeTextField(cols[4], 500)
-                            if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(grp, sub, spk, kr, en, ""))
-                        }
-                        else -> {
-                            // 5열 2단계 단독 문장: MainCategory, SubCategory(날짜), KR, EN, Tip
-                            val (grp, sub) = splitGroupAndSub(cols[0], cols[1], safeDefaultGroup, safeDefaultSub)
-                            val kr = sanitizeTextField(cols[2], 500); val en = sanitizeTextField(cols[3], 500)
-                            val tip = sanitizeTextField(cols[4], 500)
-                            if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(grp, sub, "Me", kr, en, tip))
-                        }
-                    }
-                }
-                cols.size == 4 -> {
-                    when {
-                        isSpeakerToken(cols[1]) -> {
-                            val (grp, sub) = splitGroupAndSub("", cols[0], safeDefaultGroup, safeDefaultSub)
-                            val spk = normalizeSpeaker(cols[1])
-                            val kr = sanitizeTextField(cols[2], 500); val en = sanitizeTextField(cols[3], 500)
-                            if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(grp, sub, spk, kr, en, ""))
-                        }
-                        isSpeakerToken(cols[0]) -> {
-                            val spk = normalizeSpeaker(cols[0])
-                            val kr = sanitizeTextField(cols[1], 500); val en = sanitizeTextField(cols[2], 500)
-                            val tip = sanitizeTextField(cols[3], 500)
-                            if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(safeDefaultGroup, safeDefaultSub, spk, kr, en, tip))
-                        }
-                        else -> {
-                            val (grp, sub) = splitGroupAndSub("", cols[0], safeDefaultGroup, safeDefaultSub)
-                            val kr = sanitizeTextField(cols[1], 500); val en = sanitizeTextField(cols[2], 500)
-                            val tip = sanitizeTextField(cols[3], 500)
-                            if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(grp, sub, "Me", kr, en, tip))
-                        }
-                    }
-                }
-                cols.size == 3 -> {
-                    if (isSpeakerToken(cols[0])) {
-                        val spk = normalizeSpeaker(cols[0])
-                        val kr = sanitizeTextField(cols[1], 500); val en = sanitizeTextField(cols[2], 500)
-                        if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(safeDefaultGroup, safeDefaultSub, spk, kr, en, ""))
-                    } else if (looksLikeEnglishSentence(cols[1]) && !looksLikeEnglishSentence(cols[2])) {
-                        val kr = sanitizeTextField(cols[0], 500); val en = sanitizeTextField(cols[1], 500); val tip = sanitizeTextField(cols[2], 500)
-                        if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(safeDefaultGroup, safeDefaultSub, "Me", kr, en, tip))
-                    } else {
-                        val (grp, sub) = splitGroupAndSub("", cols[0], safeDefaultGroup, safeDefaultSub)
-                        val kr = sanitizeTextField(cols[1], 500); val en = sanitizeTextField(cols[2], 500)
-                        if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(grp, sub, "Me", kr, en, ""))
-                    }
-                }
-                cols.size == 2 -> {
-                    val swap = looksLikeEnglishSentence(cols[0]) && !looksLikeEnglishSentence(cols[1])
-                    val kr = sanitizeTextField(if (swap) cols[1] else cols[0], 500); val en = sanitizeTextField(if (swap) cols[0] else cols[1], 500)
-                    if (kr.isNotBlank() && en.isNotBlank()) out.add(DialogueItem(safeDefaultGroup, safeDefaultSub, "Me", kr, en, ""))
-                }
-            }
-        }
-        return out
-    }
-
-    private fun isHeaderRow(cols: List<String>): Boolean {
-        val first = cols.firstOrNull()?.lowercase(Locale.US)?.trim().orEmpty()
-        val second = cols.getOrNull(1)?.lowercase(Locale.US)?.trim().orEmpty()
-        val third = cols.getOrNull(2)?.lowercase(Locale.US)?.trim().orEmpty()
-        val keys = setOf(
-            "env", "group", "maincategory", "main_category", "subcategory", "sub_category",
-            "category", "speaker", "kr", "en", "korean", "english", "prompt_kr", "target_en",
-            "date", "topic", "tip", "대분류", "소분류", "날짜", "화자", "한글", "한국어", "영어",
-            "카테고리", "상황", "환경", "주제", "팁", "번호", "no"
-        )
-        return first in keys || (second in keys && third in keys)
-    }
-
-    private fun looksLikeEnglishSentence(s: String): Boolean {
-        val latinCount = s.count { it in 'A'..'Z' || it in 'a'..'z' }
-        val hangulCount = s.count { it in '\uAC00'..'\uD7A3' }
-        return latinCount >= 3 && latinCount > hangulCount
-    }
-
-    private fun splitCsvRow(line: String): List<String> {
-        val res = mutableListOf<String>(); val cur = StringBuilder(); var inQuotes = false; var i = 0
-        while (i < line.length) {
-            val ch = line[i]
-            when {
-                ch == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
-                ch == '"' -> inQuotes = !inQuotes
-                ch == ',' && !inQuotes -> { res.add(cur.toString().trim()); cur.clear() }
-                else -> cur.append(ch)
-            }
-            i++
-        }
-        res.add(cur.toString().trim())
-        return res
-    }
-
-    private fun esc(s: String) = s.replace("\"", "\"\"")
-
-    // ==================== PREFERENCES & CLEAN UI HELPERS ====================
-    private fun loadPrefs() {
-        val p = getSharedPreferences("speak_prefs_v3", Context.MODE_PRIVATE)
-        appThemeIndex = p.getInt("appThemeIndex_v2", 0).coerceIn(0, ThemeRegistry.themes.lastIndex)
-        selectedIsCustom = p.getBoolean("selectedIsCustom", false)
-        isTikiTakaMode = p.getBoolean("isTikiTakaMode", true)
-        isRoleSwapped = p.getBoolean("isRoleSwapped", false)
-        sttInputMode = p.getInt("sttInputMode", STT_MODE_PTT).coerceIn(STT_MODE_PTT, STT_MODE_AUTO)
-        tikiTakaPassThreshold = p.getInt("tikiTakaPassThreshold", 70).coerceIn(60, 80)
-        autoMicAfterPartner = p.getBoolean("autoMicAfterPartner", false)
-        isLargeFont = p.getBoolean("isLargeFont", false)
-        speechRate = p.getFloat("speechRate", 1.0f)
-        partnerVoiceSlot = p.getInt("partnerVoiceSlot", VOICE_FEMALE).coerceIn(VOICE_FEMALE, VOICE_CUSTOM_4)
-        voice3Id = sanitizeTextField(p.getString("voice3Id", "").orEmpty(), 120)
-        voice3Label = sanitizeTextField(p.getString("voice3Label", "").orEmpty(), 60)
-        voice4Id = sanitizeTextField(p.getString("voice4Id", "").orEmpty(), 120)
-        voice4Label = sanitizeTextField(p.getString("voice4Label", "").orEmpty(), 60)
-        exampleVoiceMode = p.getInt("exampleVoiceMode", EXAMPLE_VOICE_AUTO).coerceIn(EXAMPLE_VOICE_AUTO, VOICE_CUSTOM_4)
-        hideEnglish = p.getBoolean("hideEnglish", false)
-        selectedEnv = p.getString("selectedEnv", ENV_ALL) ?: ENV_ALL
-        selectedCategory = p.getString("selectedCategory", "전체") ?: "전체"
-        currentIndex = p.getInt("currentIndex", 0)
-        todayDateStr = p.getString("todayDateStr", "").orEmpty()
-        todayPracticeCount = p.getInt("todayPracticeCount", 0)
-        todayScoreSum = p.getInt("todayScoreSum", 0)
-        weakSet.clear(); weakSet.addAll(p.getStringSet("weakSet", emptySet()).orEmpty())
-
-        wrongWords.clear()
-        p.getString("wrongWordsOrder", "").orEmpty().split('\n').forEach { w ->
-            val clean = extractCleanWordForWrongList(w)
-            if (clean.isNotBlank() && wrongWords.none { it.equals(clean, true) } && wrongWords.size < MAX_WRONG_WORDS) wrongWords.add(clean)
-        }
-    }
-
-    private fun savePrefs() {
-        getSharedPreferences("speak_prefs_v3", Context.MODE_PRIVATE).edit()
-            .putInt("appThemeIndex_v2", appThemeIndex)
-            .putBoolean("selectedIsCustom", selectedIsCustom)
-            .putBoolean("isTikiTakaMode", isTikiTakaMode)
-            .putBoolean("isRoleSwapped", isRoleSwapped)
-            .putInt("sttInputMode", sttInputMode)
-            .putInt("tikiTakaPassThreshold", tikiTakaPassThreshold)
-            .putBoolean("autoMicAfterPartner", autoMicAfterPartner)
-            .putBoolean("isLargeFont", isLargeFont)
-            .putFloat("speechRate", speechRate)
-            .putInt("partnerVoiceSlot", partnerVoiceSlot)
-            .putString("voice3Id", voice3Id)
-            .putString("voice3Label", voice3Label)
-            .putString("voice4Id", voice4Id)
-            .putString("voice4Label", voice4Label)
-            .putInt("exampleVoiceMode", exampleVoiceMode)
-            .putBoolean("hideEnglish", hideEnglish)
-            .putString("selectedEnv", selectedEnv)
-            .putString("selectedCategory", selectedCategory)
-            .putInt("currentIndex", currentIndex)
-            .putString("todayDateStr", todayDateStr)
-            .putInt("todayPracticeCount", todayPracticeCount)
-            .putInt("todayScoreSum", todayScoreSum)
-            .putStringSet("weakSet", weakSet.toSet())
-            .putString("wrongWordsOrder", wrongWords.joinToString("\n"))
-            .apply()
+    private fun stopAllNativeAudio(keepRecording: Boolean) {
+        stopPlaybackOnly()
+        cancelSttInternal()
+        if (!keepRecording && isRecording) stopPcmRecordingSilently()
     }
 
     private fun hasMicPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-    private fun hideKeyboard() {
-        try {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            val target = currentFocus ?: window?.decorView
-            target?.windowToken?.let { imm?.hideSoftInputFromWindow(it, 0) }
-        } catch (_: Exception) {}
-    }
-
-    private fun makeCleanCard(padHDp: Int, padVDp: Int): LinearLayout {
-        val t = uiTheme
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(padHDp), dp(padVDp), dp(padHDp), dp(padVDp))
-            background = if (t.isDark) borderedBg(t.cardBg, t.divider, 14) else roundedBgInt(t.cardBg, 14)
-            elevation = if (t.isDark) 0f else dp(1).toFloat()
-        }
-    }
-
-    private fun makeIconBtn(iconRes: Int, sizeDp: Int, tintColor: Int? = null, onClick: () -> Unit): ImageView =
-        ImageView(this).apply {
-            setImageResource(iconRes)
-            tintColor?.let { setColorFilter(it) }
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            val pad = dp((sizeDp - 20).coerceAtLeast(6) / 2)
-            setPadding(pad, pad, pad, pad)
-            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
-            setOnClickListener { onClick() }
-        }
-
-    private fun makeTonalBtn(label: String, weight: Float, onClick: () -> Unit): Button {
-        val t = uiTheme
-        return Button(this).apply {
-            text = label; setTextColor(t.textPrimary); textSize = 12.5f; isAllCaps = false
-            background = roundedBgInt(t.surfaceMuted, 11)
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), weight)
-            setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { onClick() }
-        }
-    }
-
-    private fun roundedBgInt(colorInt: Int, radiusDp: Int = 10) = GradientDrawable().apply {
-        setColor(colorInt); cornerRadius = dp(radiusDp).toFloat()
-    }
-
-    private fun ovalBg(colorInt: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL; setColor(colorInt)
-    }
-
-    private fun borderedBg(fillColor: Int, strokeColor: Int, radiusDp: Int) = GradientDrawable().apply {
-        setColor(fillColor); cornerRadius = dp(radiusDp).toFloat(); setStroke(dp(1), strokeColor)
-    }
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun space(wDp: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(wDp), 1) }
-    private fun spaceV(hDp: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(hDp)) }
-
-    override fun onResume() {
-        super.onResume()
-        if (needsTtsReloadOnResume) { needsTtsReloadOnResume = false; reinitializeTts(notifyUser = true) }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        ttsReloadRetryRunnable?.let { handler.removeCallbacks(it) }; ttsReloadRetryRunnable = null
-        stopAllAudio(false); savePrefs()
-    }
 
     private fun cleanupTempAudioFiles() {
         try { if (userWavFile.exists()) userWavFile.delete() } catch (_: Exception) {}
         try { if (refWavFile.exists()) refWavFile.delete() } catch (_: Exception) {}
     }
 
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+        if (needsTtsReloadOnResume) {
+            needsTtsReloadOnResume = false
+            reinitializeTts(notifyUser = true)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ttsReloadRetryRunnable?.let { handler.removeCallbacks(it) }; ttsReloadRetryRunnable = null
+        stopAllNativeAudio(keepRecording = false)
+        try { webView.evaluateJavascript("window.__onNativeAudioStopped && window.__onNativeAudioStopped()", null) } catch (_: Exception) {}
+        webView.onPause()
+    }
+
     override fun onDestroy() {
         ttsGeneration++
-        try { activePitchDialog?.dismiss() } catch (_: Exception) {}
-        try { activeWrongWordsDialog?.dismiss() } catch (_: Exception) {}
-        try { activeVoicePickerDialog?.dismiss() } catch (_: Exception) {}
-        try { activeDirectAddDialog?.dismiss() } catch (_: Exception) {}
-        try { activeEditSentenceDialog?.dismiss() } catch (_: Exception) {}
-        try { activeQuickVoiceDialog?.dismiss() } catch (_: Exception) {}
-        try { activeMissingTtsDialog?.dismiss() } catch (_: Exception) {}
-        try { activeSettingsDialog?.dismiss() } catch (_: Exception) {}
-        activePitchDialog = null; activePitchGraphView = null; activePitchSummaryView = null; activePitchRecBtn = null
-        activeWrongWordsDialog = null; activeVoicePickerDialog = null; activeDirectAddDialog = null; activeEditSentenceDialog = null; activeQuickVoiceDialog = null; activeSettingsDialog = null; activeMissingTtsDialog = null
-        activeWrongWordsRefresh = null; activeWrongWordBannerUpdate = null
-        activeVoicePickerRefresh = null; activeSettingsVoiceRefresh = null
-        stopAllAudio(false); handler.removeCallbacksAndMessages(null); cleanupTempAudioFiles()
+        pitchJobCounter.incrementAndGet()
+        stopAllNativeAudio(keepRecording = false)
+        handler.removeCallbacksAndMessages(null)
+        cleanupTempAudioFiles()
         try { tts?.shutdown() } catch (_: Exception) {}
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
+        try {
+            webView.removeJavascriptInterface("Android")
+            rootContainer.removeView(webView)
+            webView.destroy()
+        } catch (_: Exception) {}
         super.onDestroy()
     }
 }

@@ -1,0 +1,56 @@
+name: Deploy Offline PWA (GitHub Pages)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'app/src/main/assets/index.html'
+      - 'app/src/main/assets/starter_sentences.csv'
+      - 'pwa/**'
+      - '.github/workflows/deploy-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble Unified PWA Bundle
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp app/src/main/assets/index.html _site/index.html
+          cp app/src/main/assets/starter_sentences.csv _site/starter_sentences.csv
+          cp pwa/manifest.webmanifest _site/manifest.webmanifest
+          cp pwa/sw.js _site/sw.js
+          cp pwa/icon-192.png _site/icon-192.png
+          cp pwa/icon-512.png _site/icon-512.png
+          cp pwa/apple-touch-icon.png _site/apple-touch-icon.png
+          touch _site/.nojekyll
+          ls -la _site
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
