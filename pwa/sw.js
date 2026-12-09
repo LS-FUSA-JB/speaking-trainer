@@ -1,4 +1,4 @@
-const CACHE_NAME = 'speaking-trainer-pwa-v1.0.6';
+const CACHE_NAME = 'speaking-trainer-pwa-v1.0.7';
 const PRECACHE_URLS = [
   './',
   './index.html',
