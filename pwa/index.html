@@ -133,7 +133,6 @@
     .card.highlight { border: 2px solid var(--accent); }
     .card.in-progress { background: var(--prog-bg); border: 2px solid var(--accent); }
     .card.accent-soft { background: var(--accent-soft); border: 1.5px solid var(--accent); }
-    .card.success-soft { background: var(--success-soft); border: 1.5px solid var(--success); }
     .card.done-card { background: var(--done-bg); border: 2px solid var(--success); }
     .card.done-card.highlight { background: var(--done-bg); border: 2px solid var(--accent); }
     .mini-prog-track { height: 4px; background: var(--divider); border-radius: 3px; overflow: hidden; margin-top: 8px; }
@@ -570,7 +569,6 @@
     const TAB_MY_DATA = 2;
 
     const MAX_CUSTOM_TOTAL_ROWS = 5000;
-    const MAX_WRONG_WORDS = 500;
     const LS_PREFS = 'speaklab_prefs_v1';
     const LS_CUSTOM = 'speaklab_custom_v1';
     const LS_BOOKMARKS = 'speaklab_default_bm_v1';
@@ -589,7 +587,6 @@
       next: '<svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>',
       speaker: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
       mic: '<svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V21h2v-3.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>',
-      stop: '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>',
       close: '<svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
       eye: '<svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>',
       eyeOff: '<svg viewBox="0 0 24 24"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2z"/></svg>',
@@ -684,7 +681,6 @@
     let lastSession = null;
     let lastCustomSession = null;
     let lastGradedRecord = null;
-    let wrongWords = [];
 
     let prefs = {
       appThemeIndex: 0,
@@ -733,20 +729,10 @@
     let pttPressStartMs = 0;
     let pendingPartnerSpeak = false;
 
-    // Wrong word loop & drill
-    let drillTargetWord = null;
-    let passedDrillWords = new Set();
-    let isWrongWordLooping = false;
-    let wrongWordLoopIndex = 0;
-    let lastWrongWordBannerMsg = '';
-    let activeWrongWordBannerUpdater = null;
-    let activeWrongWordsModalRefresh = null;
-
     // Timers
     let handsFreeTimer = null;
     let tikiTakaAdvanceTimer = null;
     let autoMicTimer = null;
-    let wrongWordLoopTimer = null;
     let toastTimer = null;
     let webTtsWatchdog = null;
     let abCompareTimer = null;
@@ -1018,7 +1004,6 @@
           }
           lastSession = (obj.lastSession && typeof obj.lastSession === 'object') ? obj.lastSession : null;
           lastCustomSession = (obj.lastCustomSession && typeof obj.lastCustomSession === 'object') ? obj.lastCustomSession : null;
-          wrongWords = Array.isArray(obj.wrongWords) ? obj.wrongWords.slice(0, MAX_WRONG_WORDS) : [];
         }
       } catch (_) {}
       try {
@@ -1047,8 +1032,7 @@
           lastResults,
           resumePositions,
           lastSession,
-          lastCustomSession,
-          wrongWords
+          lastCustomSession
         }));
       } catch (_) {}
     }
@@ -1416,31 +1400,6 @@
       return false;
     }
 
-    function extractCleanWordForWrongList(rawToken) {
-      const cleaned = String(rawToken || '').replace(/’/g, "'").replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '');
-      if (cleaned.length < 2 || cleaned.length > 40) return '';
-      if ((cleaned.match(/[A-Za-z]/g) || []).length < 2) return '';
-      const uppers = (cleaned.match(/[A-Z]/g) || []).length;
-      const hasInnerUpper = /[A-Z]/.test(cleaned.slice(1));
-      return (uppers >= 2 || hasInnerUpper) ? cleaned : cleaned.toLowerCase();
-    }
-
-    function recordWrongWord(rawToken) {
-      const w = extractCleanWordForWrongList(rawToken);
-      if (!w) return;
-      wrongWords = wrongWords.filter((x) => x.toLowerCase() !== w.toLowerCase());
-      wrongWords.unshift(w);
-      if (wrongWords.length > MAX_WRONG_WORDS) wrongWords.length = MAX_WRONG_WORDS;
-    }
-
-    function removeWrongWord(word) {
-      wrongWords = wrongWords.filter((x) => x.toLowerCase() !== word.toLowerCase());
-      passedDrillWords.delete(word.toLowerCase());
-      savePrefs();
-      if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-      if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-    }
-
     // ==================== UNIFIED TTS ENGINE (window.Android vs Web/iOS) ====================
     function isCustomSlotInstalled(slot) {
       const id = slot === VOICE_CUSTOM_3 ? prefs.voice3Id : (slot === VOICE_CUSTOM_4 ? prefs.voice4Id : '');
@@ -1652,18 +1611,11 @@
       if (wasRunning && currentScreen === 'PRACTICE') renderPractice();
     }
 
-    function stopWrongWordLoop() {
-      isWrongWordLooping = false;
-      clearTimeout(wrongWordLoopTimer); wrongWordLoopTimer = null;
-      ttsStop();
-    }
-
     function stopPlayback() {
       clearTimeout(tikiTakaAdvanceTimer); tikiTakaAdvanceTimer = null;
       clearTimeout(autoMicTimer); autoMicTimer = null;
       clearTimeout(abCompareTimer); abCompareTimer = null;
       const bp = $('btnResultPause'); if (bp) bp.style.display = 'none';
-      stopWrongWordLoop();
       isPartnerSpeaking = false;
       if (webAudioEl) { try { webAudioEl.pause(); } catch (_) {} webAudioEl = null; }
       ttsStop();
@@ -1673,7 +1625,6 @@
       clearTimeout(webSttRestartTimer); webSttRestartTimer = null;
       clearTimeout(webSttFallbackTimer); webSttFallbackTimer = null;
       isPttHolding = false;
-      drillTargetWord = null;
       webSttFinishRequested = false;
       webSttTopChunks = []; webSttAllCandidates = []; webSttPartial = '';
       if (IS_NATIVE) {
@@ -1703,7 +1654,7 @@
       }
     }
 
-    // ==================== TTS UTTERANCE FLOW (SHADOWING / HANDSFREE / TIKITAKA / WRONG WORDS) ====================
+    // ==================== TTS UTTERANCE FLOW (SHADOWING / HANDSFREE / TIKITAKA) ====================
     function speakCurrentItem(utteranceId) {
       if (dialogueFinishedFlag && utteranceId === 'SINGLE_ITEM') {
         showToast('이 상황 대화가 완료되었습니다.');
@@ -1744,10 +1695,6 @@
             resetFeedbackPanels(); renderPractice(); speakCurrentItem('HANDSFREE_ITEM');
           }
         }, pauseMs);
-      } else if (utteranceId === 'WRONG_WORD_LOOP') {
-        if (!isWrongWordLooping) return;
-        wrongWordLoopIndex++;
-        wrongWordLoopTimer = setTimeout(() => speakNextWrongWordInLoop(), 1100);
       } else if (utteranceId === 'TIKITAKA_PARTNER') {
         isPartnerSpeaking = false;
         if (isTikiTakaActiveContext()) {
@@ -1782,10 +1729,6 @@
         isPartnerSpeaking = false; renderPractice();
       } else if (utteranceId === 'SHADOW_ITEM' || utteranceId === 'HANDSFREE_ITEM') {
         stopAutoLoops(); showToast('음성 재생 오류로 자동 반복을 중지했습니다.');
-      } else if (utteranceId === 'WRONG_WORD_LOOP') {
-        stopWrongWordLoop();
-        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
       }
     }
 
@@ -1865,7 +1808,6 @@
       }
 
       stopAllAudio(false);
-      drillTargetWord = null;
       isPttHolding = fromPtt;
       renderPractice();
 
@@ -1876,51 +1818,31 @@
         updateLiveListeningBanner('');
         window.Android.startStt(prefs.sttInputMode, false);
       } else {
-        startWebStt(false);
+        startWebStt();
       }
     }
 
-    function startSingleWordDrillStt(word) {
-      stopAllAudio(false);
-      drillTargetWord = word;
-      setWrongWordBanner(`"${word}" 발음해 보세요...`);
-      if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-      if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-      if (IS_NATIVE) {
-        isSttListening = true;
-        window.Android.startStt(STT_MODE_AUTO, true);
-      } else {
-        startWebStt(true);
-      }
-    }
-
-    function startWebStt(isDrill) {
+    function startWebStt() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         isPttHolding = false; isSttListening = false;
-        if (isDrill) {
-          drillTargetWord = null;
-          setWrongWordBanner('이 브라우저는 음성인식을 지원하지 않습니다. Safari 또는 Chrome 최신 버전을 사용해 주세요.');
-          if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-          if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-        } else {
-          updatePracticeDockMicUi();
-          showResultSheet('음성인식 미지원', '현재 브라우저에서 Web Speech API를 지원하지 않습니다. (연습 도구 → 녹음·억양 분석으로 연습할 수 있습니다.)', 'var(--warning)');
-        }
+        updatePracticeDockMicUi();
+        showResultSheet('음성인식 미지원', '현재 브라우저에서 Web Speech API를 지원하지 않습니다. (연습 도구 → 녹음·억양 분석으로 연습할 수 있습니다.)', 'var(--warning)');
         return;
       }
       webSttTopChunks = []; webSttAllCandidates = []; webSttPartial = '';
       webSttFinishRequested = false; webSttStartMs = Date.now(); webSttSegments = 0;
       isSttListening = true;
-      if (!isDrill) { updatePracticeDockMicUi(); updateLiveListeningBanner(''); }
-      launchWebSttSegment(isDrill);
+      updatePracticeDockMicUi();
+      updateLiveListeningBanner('');
+      launchWebSttSegment();
     }
 
-    function isWebContinuous(isDrill) {
-      return !isDrill && ((prefs.sttInputMode === STT_MODE_PTT && isPttHolding) || prefs.sttInputMode === STT_MODE_MANUAL);
+    function isWebContinuous() {
+      return (prefs.sttInputMode === STT_MODE_PTT && isPttHolding) || prefs.sttInputMode === STT_MODE_MANUAL;
     }
 
-    function launchWebSttSegment(isDrill) {
+    function launchWebSttSegment() {
       if (!isSttListening) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) return;
@@ -1957,20 +1879,19 @@
         if (interim.trim()) {
           webSttPartial = interim.trim();
           const preview = [...webSttTopChunks, webSttPartial].filter(Boolean).join(' ');
-          if (isDrill) setWrongWordBanner(`듣는 중: "${preview}"`);
-          else updateLiveListeningBanner(preview);
+          updateLiveListeningBanner(preview);
         }
       };
 
       rec.onerror = (ev) => {
         if (!isSttListening || webRecognition !== rec) return;
         const err = ev.error || 'unknown';
-        if ((err === 'no-speech' || err === 'aborted') && isWebContinuous(isDrill) && !webSttFinishRequested && webSttSegments < 8 && (Date.now() - webSttStartMs) < 45000) {
-          webSttRestartTimer = setTimeout(() => launchWebSttSegment(isDrill), 220);
+        if ((err === 'no-speech' || err === 'aborted') && isWebContinuous() && !webSttFinishRequested && webSttSegments < 8 && (Date.now() - webSttStartMs) < 45000) {
+          webSttRestartTimer = setTimeout(() => launchWebSttSegment(), 220);
           return;
         }
         if (webSttTopChunks.length || webSttPartial) {
-          finalizeWebStt(isDrill);
+          finalizeWebStt();
           return;
         }
         isSttListening = false; isPttHolding = false; webSttFinishRequested = false; webRecognition = null;
@@ -1981,31 +1902,23 @@
           'audio-capture': '마이크를 찾을 수 없습니다.'
         };
         const msg = msgMap[err] || `음성인식 오류 (${err})`;
-        if (isDrill) {
-          const w = drillTargetWord || '';
-          drillTargetWord = null;
-          setWrongWordBanner(`"${w}" ${msg}`);
-          if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-          if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-        } else {
-          updatePracticeDockMicUi();
-          showResultSheet('인식 실패', escHtml(msg), 'var(--danger)');
-        }
+        updatePracticeDockMicUi();
+        showResultSheet('인식 실패', escHtml(msg), 'var(--danger)');
       };
 
       rec.onend = () => {
         if (!isSttListening || webRecognition !== rec) return;
-        if (isWebContinuous(isDrill) && !webSttFinishRequested && webSttSegments < 8 && (Date.now() - webSttStartMs) < 45000) {
-          webSttRestartTimer = setTimeout(() => launchWebSttSegment(isDrill), 180);
+        if (isWebContinuous() && !webSttFinishRequested && webSttSegments < 8 && (Date.now() - webSttStartMs) < 45000) {
+          webSttRestartTimer = setTimeout(() => launchWebSttSegment(), 180);
         } else {
-          finalizeWebStt(isDrill);
+          finalizeWebStt();
         }
       };
 
       try {
         rec.start();
       } catch (_) {
-        finalizeWebStt(isDrill);
+        finalizeWebStt();
       }
     }
 
@@ -2023,11 +1936,11 @@
         clearTimeout(webSttRestartTimer);
         if (webRecognition) { try { webRecognition.stop(); } catch (_) {} }
         clearTimeout(webSttFallbackTimer);
-        webSttFallbackTimer = setTimeout(() => { if (isSttListening) finalizeWebStt(false); }, 1000);
+        webSttFallbackTimer = setTimeout(() => { if (isSttListening) finalizeWebStt(); }, 1000);
       }
     }
 
-    function finalizeWebStt(isDrill) {
+    function finalizeWebStt() {
       clearTimeout(webSttRestartTimer); webSttRestartTimer = null;
       clearTimeout(webSttFallbackTimer); webSttFallbackTimer = null;
       if (webSttPartial) {
@@ -2042,8 +1955,8 @@
       webSttTopChunks = []; webSttAllCandidates = [];
       webSttFinishRequested = false; isPttHolding = false; isSttListening = false;
       if (webRecognition) { try { webRecognition.abort(); } catch (_) {} webRecognition = null; }
-      if (!isDrill) updatePracticeDockMicUi();
-      handleSttFinalResult(cands, isDrill);
+      updatePracticeDockMicUi();
+      handleSttFinalResult(cands);
     }
 
     function handlePttDown(ev) {
@@ -2070,30 +1983,7 @@
       requestSttFinishAndGrade();
     }
 
-    function handleSttFinalResult(candidates, isDrill) {
-      if (isDrill || drillTargetWord) {
-        const target = drillTargetWord;
-        drillTargetWord = null;
-        if (!target) return;
-        const targetParts = expandAndNormalize(target).split(/\s+/).filter(Boolean);
-        const spokenSet = new Set();
-        (candidates || []).forEach((c) => buildExpandedTokenSet(expandAndNormalize(c)).forEach((t) => spokenSet.add(t)));
-        const matched = targetParts.length > 0 && (
-          targetParts.every((p) => spokenSet.has(p)) ||
-          targetParts.every((p) => spokenSet.has(p) || isPhoneticallyClose(p, spokenSet))
-        );
-        const heard = (candidates && candidates[0]) || '';
-        if (matched) {
-          passedDrillWords.add(target.toLowerCase());
-          setWrongWordBanner(`"${target}" 통과 (인식: "${heard}") · 우측 X 버튼으로 바로 삭제할 수 있습니다.`);
-        } else {
-          setWrongWordBanner(`"${target}" 다시 도전해 보세요 (인식: "${heard || '인식 없음'}")`);
-        }
-        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-        return;
-      }
-
+    function handleSttFinalResult(candidates) {
       if (!candidates || !candidates.length) {
         showResultSheet('음성 없음', '인식된 음성이 없습니다. 다시 말씀해 보세요.', 'var(--warning)');
         return;
@@ -2110,7 +2000,7 @@
       candidates.forEach((c) => buildExpandedTokenSet(expandAndNormalize(c)).forEach((w) => allCandWords.add(w)));
 
       const tokens = item.en.trim().split(/\s+/).filter(Boolean);
-      let weighted = 0, greenCnt = 0, yellowCnt = 0, addedWrong = 0;
+      let weighted = 0, greenCnt = 0, yellowCnt = 0;
       const isPartner = isAiPartnerTurn(item);
       const wordGrades = [];
 
@@ -2120,8 +2010,7 @@
         if (!parts.length || parts.every((p) => topWords.has(p))) tier = 2;
         else if (parts.every((p) => allCandWords.has(p)) || parts.some((p) => isPhoneticallyClose(p, allCandWords))) tier = 1;
         if (tier === 2) { greenCnt++; weighted += 1.0; }
-        else if (tier === 1) { yellowCnt++; weighted += 0.65; recordWrongWord(tok); addedWrong++; }
-        else { recordWrongWord(tok); addedWrong++; }
+        else if (tier === 1) { yellowCnt++; weighted += 0.65; }
         const colorVar = tier === 2 ? 'var(--word-g)' : (tier === 1 ? 'var(--word-y)' : 'var(--word-r)');
         const clean = tok.replace(/’/g, "'").replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '');
         wordGrades.push({ tok, tier, clean });
@@ -2171,9 +2060,8 @@
         }
       } else {
         const yp = yellowCnt > 0 ? ` · 주의 ${yellowCnt}` : '';
-        const note = addedWrong > 0 ? ' · 틀린 단어 저장됨' : '';
         const prefix = clearedWeak ? '약점 해결 · ' : (score >= 80 ? '완료 ✓ · ' : '');
-        headerText = `${prefix}정확도 ${score}% (정확 ${greenCnt}${yp} / ${tokens.length}${note})`;
+        headerText = `${prefix}정확도 ${score}% (정확 ${greenCnt}${yp} / ${tokens.length})`;
         headerColor = score >= 80 ? 'var(--success)' : 'var(--warning)';
       }
       const bodyHtml = `<div>인식: "${escHtml(topSpoken)}"</div><div style="margin-top:4px">${wordSpans}</div>`;
@@ -2507,30 +2395,21 @@
 
     window.__onNativeTtsDone = function (utteranceId) { handleTtsUtteranceDone(utteranceId); };
     window.__onNativeTtsError = function (utteranceId) { handleTtsUtteranceError(utteranceId); };
-    window.__onNativeSttReady = function () { if (isSttListening && !drillTargetWord) updateLiveListeningBanner(''); };
+    window.__onNativeSttReady = function () { if (isSttListening) updateLiveListeningBanner(''); };
     window.__onNativeSttPartial = function (text) {
       if (!isSttListening) return;
       if (text && text.trim()) nativeSttHasSpeech = true;
-      if (drillTargetWord) setWrongWordBanner(`듣는 중: "${text}"`);
-      else updateLiveListeningBanner(text);
+      updateLiveListeningBanner(text);
     };
-    window.__onNativeSttResult = function (candidates, isDrill) {
+    window.__onNativeSttResult = function (candidates) {
       isSttListening = false; isPttHolding = false;
-      if (!isDrill) updatePracticeDockMicUi();
-      handleSttFinalResult(Array.isArray(candidates) ? candidates : [], !!isDrill);
+      updatePracticeDockMicUi();
+      handleSttFinalResult(Array.isArray(candidates) ? candidates : []);
     };
-    window.__onNativeSttError = function (_code, msg, isDrill) {
+    window.__onNativeSttError = function (_code, msg) {
       isSttListening = false; isPttHolding = false;
-      if (isDrill || drillTargetWord) {
-        const w = drillTargetWord || '';
-        drillTargetWord = null;
-        setWrongWordBanner(`"${w}" ${msg}`);
-        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-      } else {
-        updatePracticeDockMicUi();
-        showResultSheet('인식 실패', escHtml(msg || '음성인식에 실패했습니다.'), 'var(--danger)');
-      }
+      updatePracticeDockMicUi();
+      showResultSheet('인식 실패', escHtml(msg || '음성인식에 실패했습니다.'), 'var(--danger)');
     };
     window.__onNativeRecState = function (rec, msg) {
       isRecording = !!rec;
@@ -2548,11 +2427,9 @@
       clearTimeout(handsFreeTimer); handsFreeTimer = null;
       clearTimeout(tikiTakaAdvanceTimer); tikiTakaAdvanceTimer = null;
       clearTimeout(autoMicTimer); autoMicTimer = null;
-      clearTimeout(wrongWordLoopTimer); wrongWordLoopTimer = null;
       const bp = $('btnResultPause'); if (bp) bp.style.display = 'none';
       isRecording = false; isSttListening = false; isPttHolding = false; nativeSttHasSpeech = false;
-      isShadowing = false; isHandsFree = false; isPartnerSpeaking = false; isWrongWordLooping = false;
-      drillTargetWord = null;
+      isShadowing = false; isHandsFree = false; isPartnerSpeaking = false;
       if (isSttTransientBanner) {
         isSttTransientBanner = false;
         resultCardVisible = false;
@@ -2560,8 +2437,6 @@
       }
       updatePitchRecButtonUi(false);
       if (currentScreen === 'PRACTICE') renderPractice();
-      else if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-      if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
     };
     window.__onNativeCsvImported = function (fileName, text) {
       const [defG, defS] = deriveGroupAndSubFromFileName(fileName);
@@ -2571,10 +2446,9 @@
     };
     window.__onNativeBackPress = function () {
       if (activeModalId) { closeModal(); return 'HANDLED'; }
-      if (isShadowing || isHandsFree || isPartnerSpeaking || isWrongWordLooping) {
+      if (isShadowing || isHandsFree || isPartnerSpeaking) {
         stopAllAudio(false);
         if (currentScreen === 'PRACTICE') renderPractice();
-        else if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
         showToast('재생을 중지했습니다.');
         return 'HANDLED';
       }
@@ -2716,7 +2590,6 @@
         body.appendChild(card);
       }
 
-      if (activeHomeTab !== TAB_REVIEW && activeModalId !== 'WRONG_WORDS') activeWrongWordBannerUpdater = null;
       if (activeHomeTab === TAB_LEARN) renderLearnTab(body);
       else if (activeHomeTab === TAB_REVIEW) renderReviewTab(body);
       else renderMyDataTab(body);
@@ -2745,7 +2618,6 @@
           <div style="font-size:12px;color:var(--text2)">오늘의 연습</div>
           <div style="font-size:15px;font-weight:700;margin-top:3px">${stats.count > 0 ? `${stats.count}문장 연습 · 평균 정확도 ${stats.avg}%` : '상황을 선택해 대화를 시작해 보세요'}</div>
         </div>
-        ${wrongWords.length ? `<button class="pill" id="btnHomeWrongPill">틀린 단어 ${wrongWords.length}</button>` : ''}
       </div>${validResume ? `<button class="resume-bar" id="btnHomeResume">
         <span class="pill" style="padding:4px 9px;font-size:11px">이어하기</span>
         <div class="col flex-1">
@@ -2755,8 +2627,6 @@
         <span style="color:var(--accent);display:inline-flex">${SVG.next.replace('<svg ', '<svg width="18" height="18" fill="currentColor" ')}</span>
       </button>` : ''}`;
       body.appendChild(sum);
-      const wp = sum.querySelector('#btnHomeWrongPill');
-      if (wp) wp.onclick = () => { activeHomeTab = TAB_REVIEW; renderHome(); };
       const rb = sum.querySelector('#btnHomeResume');
       if (rb && validResume) {
         rb.onclick = () => enterCategory({
@@ -2810,36 +2680,6 @@
       body.appendChild(foot);
     }
 
-    function setWrongWordBanner(msg) {
-      lastWrongWordBannerMsg = msg || '';
-      if (activeWrongWordBannerUpdater) activeWrongWordBannerUpdater(lastWrongWordBannerMsg);
-    }
-
-    function speakNextWrongWordInLoop() {
-      if (!isWrongWordLooping || !wrongWords.length) {
-        stopWrongWordLoop();
-        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-        return;
-      }
-      if (wrongWordLoopIndex >= wrongWords.length) {
-        stopWrongWordLoop();
-        setWrongWordBanner('전체 틀린 단어 듣기를 완료했습니다.');
-        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-        return;
-      }
-      const w = wrongWords[wrongWordLoopIndex];
-      setWrongWordBanner(`연속 듣기 (${wrongWordLoopIndex + 1}/${wrongWords.length}): ${w}`);
-      const ok = ttsSpeak(w, effectiveExampleVoiceSlot(), 1.0, 'WRONG_WORD_LOOP');
-      if (!ok) {
-        stopWrongWordLoop();
-        setWrongWordBanner('음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.');
-        if (activeWrongWordsModalRefresh) activeWrongWordsModalRefresh();
-        if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-      }
-    }
-
     function renderReviewTab(body) {
       pruneOrphanWeakKeys();
       const bmCnt = defaultItems.filter((it) => it.bookmarked).length + customItems.filter((it) => it.bookmarked).length;
@@ -2866,92 +2706,6 @@
       };
       topRow.appendChild(cardBm); topRow.appendChild(cardWk);
       body.appendChild(topRow);
-
-      const wwHead = document.createElement('div');
-      wwHead.className = 'row gap-8';
-      wwHead.style.marginBottom = '10px';
-      wwHead.innerHTML = `<div class="flex-1" style="font-size:16px;font-weight:800">틀린 단어 (${wrongWords.length})</div>`;
-      if (wrongWords.length) {
-        const btnLoop = document.createElement('button');
-        btnLoop.className = 'pill';
-        btnLoop.textContent = isWrongWordLooping ? '듣기 중지' : '연속 듣기';
-        btnLoop.onclick = () => {
-          if (isWrongWordLooping) { stopWrongWordLoop(); renderHomeBody(); }
-          else {
-            if (!ensureEnglishTtsReadyOrPrompt()) return;
-            stopAllAudio(false);
-            isWrongWordLooping = true; wrongWordLoopIndex = 0;
-            renderHomeBody(); speakNextWrongWordInLoop();
-          }
-        };
-        const btnClr = document.createElement('button');
-        btnClr.style.cssText = 'color:var(--danger);font-size:12.5px;font-weight:600;padding:5px 6px';
-        btnClr.textContent = '전체 삭제';
-        btnClr.onclick = () => openConfirmModal('틀린 단어 전체 삭제', `모아둔 틀린 단어 ${wrongWords.length}개를 모두 삭제할까요?`, () => {
-          stopWrongWordLoop(); cancelStt(); lastWrongWordBannerMsg = '';
-          wrongWords = []; passedDrillWords.clear(); savePrefs(); renderHomeBody();
-        });
-        wwHead.appendChild(btnLoop); wwHead.appendChild(btnClr);
-      }
-      body.appendChild(wwHead);
-
-      const banner = document.createElement('div');
-      banner.style.cssText = 'background:var(--accent-soft);color:var(--accent-text);font-size:12.5px;padding:8px 12px;border-radius:10px;margin-bottom:10px;display:' + (lastWrongWordBannerMsg ? 'block' : 'none');
-      banner.textContent = lastWrongWordBannerMsg;
-      body.appendChild(banner);
-      activeWrongWordBannerUpdater = (msg) => {
-        banner.textContent = msg;
-        banner.style.display = msg ? 'block' : 'none';
-      };
-
-      if (!wrongWords.length) {
-        const emp = document.createElement('div');
-        emp.className = 'empty-box';
-        emp.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--text2)">모아둔 틀린 단어가 없습니다.</div>
-          <div style="font-size:12.5px;color:var(--text3);margin-top:6px;line-height:1.45">말하기 채점에서 틀리거나 주의 표시된 단어가<br>자동으로 이곳에 저장됩니다.</div>`;
-        body.appendChild(emp);
-      } else {
-        wrongWords.forEach((word) => {
-          const passed = passedDrillWords.has(word.toLowerCase());
-          const drilling = drillTargetWord && drillTargetWord.toLowerCase() === word.toLowerCase();
-          const row = document.createElement('div');
-          row.className = 'card row gap-8' + (drilling ? ' accent-soft' : (passed ? ' success-soft' : ''));
-          row.style.cssText = 'padding:10px 10px 10px 14px;margin-bottom:8px';
-          const lbl = document.createElement('div');
-          lbl.className = 'flex-1';
-          lbl.style.cssText = `font-size:15px;font-weight:700;cursor:pointer;color:${passed ? 'var(--success)' : 'var(--text)'}`;
-          lbl.textContent = word;
-          lbl.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
-          row.appendChild(lbl);
-          if (passed) {
-            const pTag = document.createElement('span');
-            pTag.style.cssText = 'font-size:11.5px;font-weight:700;color:var(--success);margin-right:4px';
-            pTag.textContent = '통과';
-            row.appendChild(pTag);
-          }
-          const bSpk = document.createElement('button');
-          bSpk.className = 'icon-btn sm'; bSpk.innerHTML = SVG.speaker;
-          bSpk.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
-          const bMic = document.createElement('button');
-          bMic.className = 'icon-btn sm' + (drilling ? ' accent' : '');
-          bMic.innerHTML = drilling ? SVG.stop : SVG.mic;
-          bMic.onclick = () => {
-            stopWrongWordLoop();
-            if (drilling && isSttListening) { cancelStt(); drillTargetWord = null; renderHomeBody(); }
-            else startSingleWordDrillStt(word);
-          };
-          const bDel = document.createElement('button');
-          bDel.className = 'icon-btn sm'; bDel.style.color = 'var(--text3)'; bDel.innerHTML = SVG.close;
-          bDel.onclick = () => {
-            stopWrongWordLoop();
-            if (drilling) { cancelStt(); drillTargetWord = null; }
-            removeWrongWord(word);
-            showToast(`삭제됨: ${word}`);
-          };
-          row.appendChild(bSpk); row.appendChild(bMic); row.appendChild(bDel);
-          body.appendChild(row);
-        });
-      }
     }
 
     function renderMyDataTab(body) {
@@ -3988,7 +3742,6 @@
       }]);
       if (currentIndex > 0) actions.push(['처음부터 다시 시작 (1번 문장)', restartCurrentCategoryDialogue]);
       actions.push(['녹음 및 억양(Pitch) 분석', showPitchModal]);
-      actions.push([`틀린 단어 모아보기 (${wrongWords.length})`, showWrongWordsModal]);
       if (canEdit) actions.push(['현재 문장 수정 / 삭제', () => showEditSentenceModal(editableCustom)]);
 
       const body = document.createElement('div');
@@ -4052,82 +3805,6 @@
         }
       });
       requestAnimationFrame(() => drawPitchCanvas(activePitchCanvas, lastPitchRef, lastPitchUser));
-    }
-
-    function showWrongWordsModal() {
-      stopAllAudio(false); stopWrongWordLoop(); passedDrillWords.clear();
-      const body = document.createElement('div');
-      body.innerHTML = `<div id="wwmBanner" style="background:var(--muted);color:var(--text2);font-size:12px;padding:8px 12px;border-radius:10px;margin-bottom:10px">단어를 눌러 1.0x 발음을 듣거나 마이크 아이콘으로 재도전하세요.</div>
-        <div id="wwmList" style="max-height:260px;overflow-y:auto;margin-bottom:10px"></div>
-        <div class="row gap-8">
-          <button class="btn-primary" style="flex:1.2;height:42px;border-radius:10px;font-size:13px" id="wwmLoop"></button>
-          <button class="btn-tonal" style="flex:0.85;height:42px" id="wwmClear">전체 삭제</button>
-        </div>`;
-
-      const bEl = body.querySelector('#wwmBanner');
-      activeWrongWordBannerUpdater = (msg) => { bEl.textContent = msg || '단어를 눌러 1.0x 발음을 들어보세요.'; };
-
-      const refresh = () => {
-        const btnLoop = body.querySelector('#wwmLoop');
-        btnLoop.textContent = isWrongWordLooping ? '연속 듣기 중지' : `전체 연속 듣기 (${wrongWords.length})`;
-        btnLoop.style.background = isWrongWordLooping ? 'var(--warning)' : 'var(--accent)';
-        const listEl = body.querySelector('#wwmList');
-        listEl.innerHTML = '';
-        if (!wrongWords.length) {
-          listEl.innerHTML = '<div style="text-align:center;color:var(--text3);font-size:13.5px;padding:28px 0">모아둔 틀린 단어가 없습니다.</div>';
-          return;
-        }
-        wrongWords.forEach((word) => {
-          const passed = passedDrillWords.has(word.toLowerCase());
-          const drilling = drillTargetWord && drillTargetWord.toLowerCase() === word.toLowerCase();
-          const row = document.createElement('div');
-          row.className = 'row gap-8';
-          row.style.cssText = `padding:8px 8px 8px 12px;border-radius:11px;margin-bottom:8px;background:${drilling ? 'var(--accent-soft)' : (passed ? 'var(--success-soft)' : 'var(--muted)')}`;
-          const lbl = document.createElement('div');
-          lbl.className = 'flex-1'; lbl.style.cssText = `font-size:14.5px;font-weight:700;cursor:pointer;color:${passed ? 'var(--success)' : 'var(--text)'}`;
-          lbl.textContent = word;
-          lbl.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
-          const spk = document.createElement('button'); spk.className = 'icon-btn sm'; spk.innerHTML = SVG.speaker;
-          spk.onclick = () => { stopWrongWordLoop(); speakSingleWordAt1x(word, false); };
-          const mic = document.createElement('button'); mic.className = 'icon-btn sm' + (drilling ? ' accent' : ''); mic.innerHTML = drilling ? SVG.stop : SVG.mic;
-          mic.onclick = () => {
-            stopWrongWordLoop();
-            if (drilling && isSttListening) { cancelStt(); drillTargetWord = null; refresh(); }
-            else startSingleWordDrillStt(word);
-          };
-          const del = document.createElement('button'); del.className = 'icon-btn sm'; del.style.color = 'var(--text3)'; del.innerHTML = SVG.close;
-          del.onclick = () => { stopWrongWordLoop(); if (drilling) { cancelStt(); drillTargetWord = null; } removeWrongWord(word); };
-          row.appendChild(lbl); row.appendChild(spk); row.appendChild(mic); row.appendChild(del);
-          listEl.appendChild(row);
-        });
-      };
-
-      body.querySelector('#wwmLoop').onclick = () => {
-        if (isWrongWordLooping) { stopWrongWordLoop(); refresh(); }
-        else if (wrongWords.length && ensureEnglishTtsReadyOrPrompt()) {
-          stopAllAudio(false); isWrongWordLooping = true; wrongWordLoopIndex = 0; refresh(); speakNextWrongWordInLoop();
-        }
-      };
-      body.querySelector('#wwmClear').onclick = () => {
-        if (!wrongWords.length) return;
-        openConfirmModal('틀린 단어 전체 삭제', `모아둔 틀린 단어 ${wrongWords.length}개를 모두 삭제할까요?`, () => {
-          stopWrongWordLoop(); cancelStt(); drillTargetWord = null;
-          wrongWords = []; passedDrillWords.clear(); savePrefs();
-          if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
-          showToast('틀린 단어가 모두 삭제되었습니다.');
-        });
-      };
-
-      activeWrongWordsModalRefresh = refresh;
-      refresh();
-      openModal('WRONG_WORDS', '틀린 단어 모아보기', body, [{ label: '닫기', onClick: () => closeModal() }], {
-        onClose: () => {
-          stopWrongWordLoop();
-          if (drillTargetWord) cancelStt();
-          activeWrongWordsModalRefresh = null;
-          activeWrongWordBannerUpdater = null;
-        }
-      });
     }
 
     function showDirectAddModal() {
@@ -4343,9 +4020,6 @@
       for (let i = 0; i < 3; i++) {
         $(`navTab${i}`).onclick = () => {
           if (activeHomeTab !== i) {
-            stopWrongWordLoop();
-            if (drillTargetWord) cancelStt();
-            lastWrongWordBannerMsg = '';
             activeHomeTab = i;
             $('homeBody').scrollTop = 0;
             renderHome();
@@ -4423,7 +4097,6 @@
         if (document.hidden && !IS_NATIVE) {
           stopAllAudio(false);
           if (currentScreen === 'PRACTICE') renderPractice();
-          else if (currentScreen === 'HOME' && activeHomeTab === TAB_REVIEW) renderHomeBody();
         }
       });
 

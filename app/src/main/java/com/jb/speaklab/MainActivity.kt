@@ -266,7 +266,6 @@ class MainActivity : AppCompatActivity() {
 
         private const val MAX_CUSTOM_IMPORT_ROWS = 3000
         private const val MAX_CUSTOM_TOTAL_ROWS = 5000
-        private const val MAX_WRONG_WORDS = 500
         private const val MAX_WAV_BYTES = 10L * 1024L * 1024L
         private const val MAX_STT_SEGMENTS = 8
         private const val MAX_STT_SESSION_MS = 45_000L
@@ -275,7 +274,6 @@ class MainActivity : AppCompatActivity() {
     private val defaultItems = mutableListOf<DialogueItem>()
     private val customItems = mutableListOf<DialogueItem>()
     private val weakSet = mutableSetOf<String>()
-    private val wrongWords = mutableListOf<String>()
 
     // Navigation state
     private var currentScreen = AppScreen.HOME
@@ -338,17 +336,6 @@ class MainActivity : AppCompatActivity() {
     private var sttFinishRequested = false
     private var sttRestartRunnable: Runnable? = null
     private var sttFinishFallbackRunnable: Runnable? = null
-
-    // Wrong Words drill state
-    private var activeWrongWordsDialog: AlertDialog? = null
-    private var activeWrongWordsRefresh: (() -> Unit)? = null
-    private var activeWrongWordBannerUpdate: ((String) -> Unit)? = null
-    private var lastWrongWordBannerMsg = ""
-    private var drillTargetWord: String? = null
-    private val passedDrillWords = mutableSetOf<String>()
-    private var isWrongWordLooping = false
-    private var wrongWordLoopIndex = 0
-    private var wrongWordLoopRunnable: Runnable? = null
 
     // Pitch Dialog references (kept cleanly outside Practice screen!)
     private var activePitchDialog: AlertDialog? = null
@@ -516,7 +503,6 @@ class MainActivity : AppCompatActivity() {
                         startSttSession(fromPtt = false)
                     }
                 }
-                "DRILL" -> drillTargetWord?.let { startSingleWordDrillStt(it) }
             }
         } else {
             if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
@@ -661,10 +647,9 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackPressHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (isRecording || isSttListening || isShadowing || isHandsFree || isPartnerSpeaking || isWrongWordLooping) {
+                if (isRecording || isSttListening || isShadowing || isHandsFree || isPartnerSpeaking) {
                     stopAllAudio(keepRecording = false)
                     if (currentScreen == AppScreen.PRACTICE) renderPractice()
-                    else if (currentScreen == AppScreen.HOME && activeHomeTab == TAB_REVIEW) renderHomeBody()
                     Toast.makeText(this@MainActivity, "재생/녹음을 중지했습니다.", Toast.LENGTH_SHORT).show()
                     return
                 }
@@ -838,9 +823,6 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener {
                     if (activeHomeTab != tabId) {
-                        stopWrongWordLoop()
-                        if (drillTargetWord != null) cancelStt()
-                        lastWrongWordBannerMsg = ""
                         hideKeyboard()
                         activeHomeTab = tabId
                         homeScroll.scrollTo(0, 0)
@@ -1573,9 +1555,6 @@ class MainActivity : AppCompatActivity() {
             homeBody.addView(spaceV(14))
         }
 
-        if (activeHomeTab != TAB_REVIEW && activeWrongWordsDialog?.isShowing != true) {
-            activeWrongWordBannerUpdate = null
-        }
         when (activeHomeTab) {
             TAB_LEARN -> renderLearnTab()
             TAB_REVIEW -> renderReviewTab()
@@ -1603,15 +1582,6 @@ class MainActivity : AppCompatActivity() {
             setTextColor(t.textPrimary); textSize = 15f; setTypeface(null, Typeface.BOLD); setPadding(0, dp(3), 0, 0)
         })
         sumRow.addView(leftCol)
-        if (wrongWords.isNotEmpty()) {
-            sumRow.addView(TextView(this).apply {
-                text = "틀린 단어 ${wrongWords.size}"
-                setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(10), dp(6), dp(10), dp(6))
-                background = roundedBgInt(t.accentSoft, 20)
-                setOnClickListener { activeHomeTab = TAB_REVIEW; renderHome() }
-            })
-        }
         summaryCard.addView(sumRow)
         val validResume = resolveValidSession(lastSession)
         if (validResume != null) {
@@ -1749,7 +1719,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Tab 2: 복습 (북마크 문장 + 약점 문장 + 틀린 단어 직접 관리/재도전/1탭 삭제!)
+    // Tab 2: 복습 (북마크 문장 + 약점 문장)
     private fun renderReviewTab() {
         val t = uiTheme
         pruneOrphanWeakKeys()
@@ -1782,128 +1752,6 @@ class MainActivity : AppCompatActivity() {
 
         topRow.addView(cardBm); topRow.addView(space(12)); topRow.addView(cardWeak)
         homeBody.addView(topRow)
-        homeBody.addView(spaceV(20))
-
-        // Inline Wrong Words Section (4번: 틀린 단어 모아두고 재도전 & 원탭 삭제!)
-        val wwHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        wwHeader.addView(TextView(this).apply {
-            text = "틀린 단어 (${wrongWords.size})"
-            setTextColor(t.textPrimary); textSize = 16f; setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        if (wrongWords.isNotEmpty()) {
-            wwHeader.addView(TextView(this).apply {
-                text = if (isWrongWordLooping) "듣기 중지" else "연속 듣기"
-                setTextColor(t.accentText); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
-                setPadding(dp(10), dp(5), dp(10), dp(5))
-                background = roundedBgInt(t.accentSoft, 16)
-                setOnClickListener {
-                    if (isWrongWordLooping) { stopWrongWordLoop(); renderHomeBody() }
-                    else {
-                        if (!ensureEnglishTtsReadyOrPrompt()) return@setOnClickListener
-                        stopAllAudio(keepRecording = false)
-                        isWrongWordLooping = true; wrongWordLoopIndex = 0
-                        renderHomeBody()
-                        speakNextWrongWordInLoop()
-                    }
-                }
-            })
-            wwHeader.addView(space(6))
-            wwHeader.addView(TextView(this).apply {
-                text = "전체 삭제"
-                setTextColor(t.danger); textSize = 12.5f
-                setPadding(dp(8), dp(5), dp(6), dp(5))
-                setOnClickListener {
-                    dialogBuilder()
-                        .setTitle("틀린 단어 전체 삭제")
-                        .setMessage("모아둔 틀린 단어 ${wrongWords.size}개를 모두 삭제할까요?")
-                        .setPositiveButton("삭제") { _, _ ->
-                            stopWrongWordLoop(); cancelStt()
-                            lastWrongWordBannerMsg = ""
-                            wrongWords.clear(); passedDrillWords.clear(); savePrefs(); renderHomeBody()
-                        }
-                        .setNegativeButton("취소", null)
-                        .show()
-                }
-            })
-        }
-        homeBody.addView(wwHeader)
-        homeBody.addView(spaceV(10))
-
-        // Live Drill Status Pill (persisted across re-renders via lastWrongWordBannerMsg)
-        val drillBanner = TextView(this).apply {
-            textSize = 12.5f
-            setTextColor(t.accentText)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = roundedBgInt(t.accentSoft, 10)
-            text = lastWrongWordBannerMsg
-            visibility = if (lastWrongWordBannerMsg.isNotBlank()) View.VISIBLE else View.GONE
-        }
-        homeBody.addView(drillBanner)
-        activeWrongWordBannerUpdate = { msg ->
-            drillBanner.text = msg
-            drillBanner.visibility = if (msg.isNotBlank()) View.VISIBLE else View.GONE
-        }
-
-        if (wrongWords.isEmpty()) {
-            val emptyCard = makeCleanCard(16, 26).apply { gravity = Gravity.CENTER }
-            emptyCard.addView(TextView(this).apply {
-                text = "모아둔 틀린 단어가 없습니다."
-                setTextColor(t.textSecondary); textSize = 14f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-            })
-            emptyCard.addView(TextView(this).apply {
-                text = "말하기 채점에서 틀리거나 주의 표시된 단어가\n자동으로 이곳에 저장됩니다."
-                setTextColor(t.textTertiary); textSize = 12.5f; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0)
-            })
-            homeBody.addView(emptyCard)
-        } else {
-            homeBody.addView(spaceV(6))
-            wrongWords.toList().forEachIndexed { idx, word ->
-                if (idx > 0) homeBody.addView(spaceV(8))
-                val isPassed = word.lowercase(Locale.US) in passedDrillWords
-                val isDrilling = drillTargetWord?.equals(word, ignoreCase = true) == true
-                val row = makeCleanCard(14, 10).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    if (isDrilling) background = borderedBg(t.accentSoft, t.accent, 14)
-                    else if (isPassed) background = borderedBg(t.successSoft, t.success, 14)
-                }
-                row.addView(TextView(this).apply {
-                    text = word
-                    setTextColor(if (isPassed) t.success else t.textPrimary)
-                    textSize = 15f; setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener { stopWrongWordLoop(); speakSingleWordAt1x(word, false) }
-                })
-                if (isPassed) {
-                    row.addView(TextView(this).apply {
-                        text = "통과"
-                        setTextColor(t.success); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                        setPadding(0, 0, dp(8), 0)
-                    })
-                }
-                row.addView(makeIconBtn(R.drawable.ic_speaker, 36, t.textSecondary) {
-                    stopWrongWordLoop(); speakSingleWordAt1x(word, false)
-                })
-                row.addView(space(2))
-                row.addView(makeIconBtn(if (isDrilling) R.drawable.ic_stop else R.drawable.ic_mic, 36, if (isDrilling) t.accent else t.textSecondary) {
-                    stopWrongWordLoop()
-                    if (isDrilling && isSttListening) {
-                        cancelStt(); drillTargetWord = null; renderHomeBody()
-                    } else {
-                        startSingleWordDrillStt(word)
-                    }
-                })
-                row.addView(space(2))
-                row.addView(makeIconBtn(R.drawable.ic_close, 34, t.textTertiary) {
-                    stopWrongWordLoop()
-                    if (drillTargetWord?.equals(word, true) == true) { cancelStt(); drillTargetWord = null }
-                    removeWrongWord(word)
-                    Toast.makeText(this, "삭제됨: $word", Toast.LENGTH_SHORT).show()
-                })
-                homeBody.addView(row)
-            }
-        }
     }
 
     // Tab 3: 내 자료 (사용자 지정 CSV 관리)
@@ -2687,7 +2535,6 @@ class MainActivity : AppCompatActivity() {
         options.add(if (isHandsFree) "핸즈프리 따라말하기 중지" else "핸즈프리 따라말하기 시작")
         if (currentIndex > 0) options.add("처음부터 다시 시작 (1번 문장)")
         options.add("녹음 및 억양(Pitch) 분석")
-        options.add("틀린 단어 모아보기 (${wrongWords.size})")
         val editableCustomTarget = getActivePracticeTargetItem()?.takeIf { target -> customItems.any { it === target } }
         if (editableCustomTarget != null) {
             options.add("현재 문장 수정 / 삭제")
@@ -2714,7 +2561,6 @@ class MainActivity : AppCompatActivity() {
                     "핸즈프리 따라말하기 시작" -> startHandsFree()
                     "핸즈프리 따라말하기 중지" -> stopAutoLoops()
                     "녹음 및 억양(Pitch) 분석" -> showPitchAnalysisDialog()
-                    "틀린 단어 모아보기 (${wrongWords.size})" -> showWrongWordsDialog()
                     "현재 문장 수정 / 삭제" -> editableCustomTarget?.let { showEditCustomSentenceDialog(it) }
                 }
             }
@@ -2827,223 +2673,6 @@ class MainActivity : AppCompatActivity() {
                 activePitchDialog = null
             }
             .show()
-    }
-
-    // ==================== WRONG WORDS COLLECTION & DRILL ====================
-    private fun extractCleanWordForWrongList(rawToken: String): String {
-        val cleaned = rawToken.replace('’', '\'').trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
-        if (cleaned.length !in 2..40) return ""
-        if (cleaned.count { it in 'A'..'Z' || it in 'a'..'z' } < 2) return ""
-        val upperCount = cleaned.count { it in 'A'..'Z' }
-        val hasInnerUpper = cleaned.drop(1).any { it in 'A'..'Z' }
-        return if (upperCount >= 2 || hasInnerUpper) cleaned else cleaned.lowercase(Locale.US)
-    }
-
-    private fun recordWrongWord(rawToken: String) {
-        val word = extractCleanWordForWrongList(rawToken)
-        if (word.isBlank()) return
-        wrongWords.removeAll { it.equals(word, ignoreCase = true) }
-        wrongWords.add(0, word)
-        while (wrongWords.size > MAX_WRONG_WORDS) wrongWords.removeAt(wrongWords.lastIndex)
-    }
-
-    private fun removeWrongWord(word: String) {
-        wrongWords.removeAll { it.equals(word, ignoreCase = true) }
-        passedDrillWords.remove(word.lowercase(Locale.US))
-        savePrefs()
-        if (currentScreen == AppScreen.HOME) renderHomeBody()
-        activeWrongWordsRefresh?.invoke()
-    }
-
-    private fun setWrongWordBanner(msg: String) {
-        lastWrongWordBannerMsg = msg
-        activeWrongWordBannerUpdate?.invoke(msg)
-    }
-
-    private fun stopWrongWordLoop() {
-        isWrongWordLooping = false
-        wrongWordLoopRunnable?.let { handler.removeCallbacks(it) }; wrongWordLoopRunnable = null
-        tts?.stop()
-    }
-
-    private fun showWrongWordsDialog() {
-        if (activeWrongWordsDialog?.isShowing == true) return
-        val t = uiTheme
-        stopAllAudio(false); stopWrongWordLoop(); passedDrillWords.clear()
-
-        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(8)) }
-        val tvBanner = TextView(this).apply {
-            text = "단어를 눌러 1.0x 발음을 듣거나 마이크 아이콘으로 재도전하세요."
-            setTextColor(t.textSecondary); textSize = 12f; setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = roundedBgInt(t.surfaceMuted, 10)
-        }
-        outer.addView(tvBanner); outer.addView(spaceV(10))
-
-        val listH = (resources.displayMetrics.heightPixels * 0.40f).toInt().coerceIn(dp(160), dp(300))
-        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, listH) }
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(container)
-        outer.addView(scroll); outer.addView(spaceV(10))
-
-        val bottomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val btnLoop = Button(this).apply {
-            text = "전체 연속 듣기"; setTextColor(t.onAccent); textSize = 13f; setTypeface(null, Typeface.BOLD); isAllCaps = false
-            background = roundedBgInt(t.accent, 10); layoutParams = LinearLayout.LayoutParams(0, dp(42), 1.2f)
-        }
-        val btnClear = makeTonalBtn("전체 삭제", 0.85f) {}
-        bottomRow.addView(btnLoop); bottomRow.addView(space(8)); bottomRow.addView(btnClear)
-        outer.addView(bottomRow)
-
-        lateinit var refresh: () -> Unit
-        refresh = {
-            container.removeAllViews()
-            btnLoop.text = if (isWrongWordLooping) "연속 듣기 중지" else "전체 연속 듣기 (${wrongWords.size})"
-            btnLoop.background = roundedBgInt(if (isWrongWordLooping) t.warning else t.accent, 10)
-            btnClear.isEnabled = wrongWords.isNotEmpty()
-            btnClear.alpha = if (wrongWords.isNotEmpty()) 1f else 0.45f
-
-            if (wrongWords.isEmpty()) {
-                container.addView(TextView(this).apply {
-                    text = "모아둔 틀린 단어가 없습니다."
-                    setTextColor(t.textTertiary); textSize = 13.5f; gravity = Gravity.CENTER; setPadding(dp(12), dp(28), dp(12), dp(28))
-                })
-            } else {
-                wrongWords.toList().forEachIndexed { idx, word ->
-                    if (idx > 0) container.addView(spaceV(8))
-                    val isPassed = word.lowercase(Locale.US) in passedDrillWords
-                    val isDrilling = drillTargetWord?.equals(word, true) == true
-                    val row = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(8), dp(8), dp(8))
-                        background = when {
-                            isDrilling -> borderedBg(t.accentSoft, t.accent, 11)
-                            isPassed -> borderedBg(t.successSoft, t.success, 11)
-                            else -> roundedBgInt(t.surfaceMuted, 11)
-                        }
-                    }
-                    row.addView(TextView(this).apply {
-                        text = word; setTextColor(if (isPassed) t.success else t.textPrimary); textSize = 14.5f; setTypeface(null, Typeface.BOLD)
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                        setOnClickListener { stopWrongWordLoop(); speakSingleWordAt1x(word, false) }
-                    })
-                    row.addView(makeIconBtn(R.drawable.ic_speaker, 34, t.textSecondary) { stopWrongWordLoop(); speakSingleWordAt1x(word, false) })
-                    row.addView(makeIconBtn(if (isDrilling) R.drawable.ic_stop else R.drawable.ic_mic, 34, if (isDrilling) t.accent else t.textSecondary) {
-                        stopWrongWordLoop()
-                        if (isDrilling && isSttListening) { cancelStt(); drillTargetWord = null; refresh() }
-                        else startSingleWordDrillStt(word)
-                    })
-                    row.addView(makeIconBtn(R.drawable.ic_close, 34, t.textTertiary) {
-                        stopWrongWordLoop()
-                        if (drillTargetWord?.equals(word, true) == true) { cancelStt(); drillTargetWord = null }
-                        removeWrongWord(word)
-                    })
-                    container.addView(row)
-                }
-            }
-        }
-
-        btnLoop.setOnClickListener {
-            if (isWrongWordLooping) { stopWrongWordLoop(); refresh() }
-            else {
-                if (wrongWords.isEmpty()) return@setOnClickListener
-                if (!ensureEnglishTtsReadyOrPrompt()) return@setOnClickListener
-                stopAllAudio(false); isWrongWordLooping = true; wrongWordLoopIndex = 0; refresh(); speakNextWrongWordInLoop()
-            }
-        }
-        btnClear.setOnClickListener {
-            if (wrongWords.isEmpty()) return@setOnClickListener
-            dialogBuilder()
-                .setTitle("틀린 단어 전체 삭제")
-                .setMessage("모아둔 틀린 단어 ${wrongWords.size}개를 모두 삭제할까요?")
-                .setPositiveButton("삭제") { _, _ ->
-                    stopWrongWordLoop(); cancelStt(); drillTargetWord = null
-                    wrongWords.clear(); passedDrillWords.clear(); savePrefs(); refresh()
-                }
-                .setNegativeButton("취소", null)
-                .show()
-        }
-
-        activeWrongWordsRefresh = refresh
-        activeWrongWordBannerUpdate = { msg -> tvBanner.text = msg }
-        refresh()
-
-        activeWrongWordsDialog = dialogBuilder()
-            .setTitle("틀린 단어 모아보기")
-            .setView(outer)
-            .setPositiveButton("닫기", null)
-            .setOnDismissListener {
-                stopWrongWordLoop()
-                if (drillTargetWord != null) cancelStt()
-                lastWrongWordBannerMsg = ""
-                activeWrongWordsRefresh = null; activeWrongWordBannerUpdate = null; activeWrongWordsDialog = null
-            }
-            .show()
-    }
-
-    private fun speakNextWrongWordInLoop() {
-        if (!isWrongWordLooping || wrongWords.isEmpty()) {
-            stopWrongWordLoop(); activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody(); return
-        }
-        if (wrongWordLoopIndex >= wrongWords.size) {
-            stopWrongWordLoop(); setWrongWordBanner("전체 틀린 단어 듣기를 완료했습니다.")
-            activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody(); return
-        }
-        val word = wrongWords[wrongWordLoopIndex]
-        setWrongWordBanner("연속 듣기 (${wrongWordLoopIndex + 1}/${wrongWords.size}): $word")
-        applyVoiceSlot(effectiveExampleVoiceSlot(), rate = 1.0f)
-        val res = tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "WRONG_WORD_LOOP") ?: TextToSpeech.ERROR
-        if (res != TextToSpeech.SUCCESS) {
-            stopWrongWordLoop()
-            setWrongWordBanner("음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.")
-            activeWrongWordsRefresh?.invoke()
-            if (currentScreen == AppScreen.HOME) renderHomeBody()
-        }
-    }
-
-    private fun startSingleWordDrillStt(word: String) {
-        if (!hasMicPermission()) {
-            drillTargetWord = word; pendingMicAction = "DRILL"
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO); return
-        }
-        if (speechRecognizer == null) {
-            initSpeechRecognizer()
-            if (speechRecognizer == null) { Toast.makeText(this, "음성인식 서비스를 사용할 수 없습니다.", Toast.LENGTH_LONG).show(); return }
-        }
-        stopAllAudio(false)
-        drillTargetWord = word; isSttListening = true
-        setWrongWordBanner("\"$word\" 발음해 보세요...")
-        activeWrongWordsRefresh?.invoke()
-        if (currentScreen == AppScreen.HOME) renderHomeBody()
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
-        }
-        try { speechRecognizer?.startListening(intent) } catch (_: Exception) {
-            isSttListening = false; drillTargetWord = null
-            setWrongWordBanner("음성인식을 시작할 수 없습니다.")
-            activeWrongWordsRefresh?.invoke()
-        }
-    }
-
-    private fun evaluateSingleWordDrill(targetWord: String, candidates: List<String>) {
-        drillTargetWord = null; isSttListening = false
-        val targetParts = expandAndNormalize(targetWord).split(Regex("\\s+")).filter { it.isNotBlank() }
-        val spokenSet = candidates.flatMap { buildExpandedTokenSet(expandAndNormalize(it)) }.toSet()
-        val matched = targetParts.isNotEmpty() && (
-            targetParts.all { it in spokenSet } || targetParts.all { p -> p in spokenSet || isPhoneticallyClose(p, spokenSet) }
-            )
-        val heard = candidates.firstOrNull().orEmpty()
-        if (matched) {
-            passedDrillWords.add(targetWord.lowercase(Locale.US))
-            setWrongWordBanner("\"$targetWord\" 통과 (인식: \"$heard\") · 우측 X 버튼으로 바로 삭제할 수 있습니다.")
-        } else {
-            setWrongWordBanner("\"$targetWord\" 다시 도전해 보세요 (인식: \"$heard\")")
-        }
-        activeWrongWordsRefresh?.invoke()
-        if (currentScreen == AppScreen.HOME) renderHomeBody()
     }
 
     // ==================== TIKI-TAKA & ROLE SWAP ====================
@@ -4044,7 +3673,7 @@ class MainActivity : AppCompatActivity() {
         btnResultPause.visibility = View.GONE
         autoMicRunnable?.let { handler.removeCallbacks(it) }; autoMicRunnable = null
         synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
-        stopWrongWordLoop()
+        tts?.stop()
         isPartnerSpeaking = false
         try { mediaPlayer?.stop() } catch (_: Exception) {}
         try { mediaPlayer?.release() } catch (_: Exception) {}
@@ -4054,7 +3683,7 @@ class MainActivity : AppCompatActivity() {
     private fun cancelStt() {
         sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
         sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
-        sttFinishRequested = false; isPttHolding = false; drillTargetWord = null
+        sttFinishRequested = false; isPttHolding = false
         accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
         if (isSttListening) {
             try { speechRecognizer?.cancel() } catch (_: Exception) {}
@@ -4224,14 +3853,6 @@ class MainActivity : AppCompatActivity() {
                                 handler.postDelayed(nextTask, pauseMs)
                             }
                         }
-                        "WRONG_WORD_LOOP" -> {
-                            if (isWrongWordLooping) {
-                                wrongWordLoopIndex++
-                                val task = Runnable { speakNextWrongWordInLoop() }
-                                wrongWordLoopRunnable = task
-                                handler.postDelayed(task, 1100L)
-                            }
-                        }
                         "TIKITAKA_PARTNER" -> {
                             isPartnerSpeaking = false
                             if (isTikiTakaActiveContext()) {
@@ -4275,7 +3896,6 @@ class MainActivity : AppCompatActivity() {
                             Toast.makeText(this@MainActivity, "음성 재생 오류로 자동 반복을 중지했습니다.", Toast.LENGTH_SHORT).show()
                         }
                         "SYNTH_REF" -> { synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
-                        "WRONG_WORD_LOOP" -> { stopWrongWordLoop(); activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody() }
                     }
                 }
             }
@@ -4774,27 +4394,18 @@ class MainActivity : AppCompatActivity() {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     if (!isSttListening) return
-                    if (drillTargetWord == null) updateLiveListeningBanner()
+                    updateLiveListeningBanner()
                 }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
-                    if (!isSttListening && drillTargetWord == null) return
-                    if (drillTargetWord != null) setWrongWordBanner("발음 확인 중...")
-                    else if (sttFinishRequested || !isContinuousActive()) showResultSheet("채점 중", "발음을 분석하고 있습니다...", uiTheme.accentText, isTransient = true)
+                    if (!isSttListening) return
+                    if (sttFinishRequested || !isContinuousActive()) showResultSheet("채점 중", "발음을 분석하고 있습니다...", uiTheme.accentText, isTransient = true)
                 }
                 override fun onError(error: Int) {
                     if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { try { speechRecognizer?.cancel() } catch (_: Exception) {} }
-                    if (!isSttListening && drillTargetWord == null) return
-
-                    val drillWord = drillTargetWord
-                    if (drillWord != null) {
-                        drillTargetWord = null; isSttListening = false
-                        setWrongWordBanner("\"$drillWord\" 인식이 잘 안 됐습니다. 다시 시도해 보세요.")
-                        activeWrongWordsRefresh?.invoke(); if (currentScreen == AppScreen.HOME) renderHomeBody()
-                        return
-                    }
+                    if (!isSttListening) return
 
                     val isSoftCutoff = (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH)
                     if (isSttListening && isContinuousActive() && !sttFinishRequested && isSoftCutoff) {
@@ -4823,10 +4434,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onResults(results: Bundle?) {
-                    if (!isSttListening && drillTargetWord == null) return
+                    if (!isSttListening) return
                     val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.filter { it.isNotBlank() }.orEmpty()
-                    val drillWord = drillTargetWord
-                    if (drillWord != null) { evaluateSingleWordDrill(drillWord, candidates); return }
 
                     lastPartialText = ""
                     if (candidates.isNotEmpty()) {
@@ -4838,11 +4447,11 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
-                    if (!isSttListening && drillTargetWord == null) return
+                    if (!isSttListening) return
                     val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                     if (partial.isBlank()) return
-                    if (drillTargetWord != null) setWrongWordBanner("듣는 중: \"$partial\"")
-                    else { lastPartialText = partial; updateLiveListeningBanner() }
+                    lastPartialText = partial
+                    updateLiveListeningBanner()
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
@@ -4900,7 +4509,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         stopAllAudio(false)
-        drillTargetWord = null; isPttHolding = fromPtt
+        isPttHolding = fromPtt
         renderPractice()
 
         accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
@@ -4984,7 +4593,7 @@ class MainActivity : AppCompatActivity() {
 
         val targetTokens = item.en.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val builder = SpannableStringBuilder()
-        var weightedScore = 0.0; var greenCount = 0; var yellowCount = 0; var addedWrongCount = 0
+        var weightedScore = 0.0; var greenCount = 0; var yellowCount = 0
         val isPartner = isAiPartnerTurn(item)
         val wordGrades = ArrayList<WordGradeItem>(targetTokens.size)
 
@@ -4999,8 +4608,7 @@ class MainActivity : AppCompatActivity() {
             }
             when (tier) {
                 2 -> { greenCount++; weightedScore += 1.0 }
-                1 -> { yellowCount++; weightedScore += 0.65; recordWrongWord(token); addedWrongCount++ }
-                else -> { recordWrongWord(token); addedWrongCount++ }
+                1 -> { yellowCount++; weightedScore += 0.65 }
             }
             val start = builder.length
             builder.append(token)
@@ -5062,9 +4670,8 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             val yellowPart = if (yellowCount > 0) " · 주의 $yellowCount" else ""
-            val note = if (addedWrongCount > 0) " · 틀린 단어 저장됨" else ""
             val prefix = if (clearedWeakItem) "약점 해결 · " else if (score >= 80) "완료 ✓ · " else ""
-            headerText = "${prefix}정확도 ${score}% (정확 $greenCount$yellowPart / ${targetTokens.size}$note)"
+            headerText = "${prefix}정확도 ${score}% (정확 $greenCount$yellowPart / ${targetTokens.size})"
             headerColor = if (score >= 80) t.success else t.warning
         }
 
@@ -6039,12 +5646,6 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         } catch (_: Exception) {}
-
-        wrongWords.clear()
-        p.getString("wrongWordsOrder", "").orEmpty().split('\n').forEach { w ->
-            val clean = extractCleanWordForWrongList(w)
-            if (clean.isNotBlank() && wrongWords.none { it.equals(clean, true) } && wrongWords.size < MAX_WRONG_WORDS) wrongWords.add(clean)
-        }
     }
 
     private fun savePrefs() {
@@ -6078,7 +5679,7 @@ class MainActivity : AppCompatActivity() {
             .putString("lastSession_json", serializeResumeSession(lastSession))
             .putString("lastCustomSession_json", serializeResumeSession(lastCustomSession))
             .putString("lastResults_json", serializeLastResults())
-            .putString("wrongWordsOrder", wrongWords.joinToString("\n"))
+            .remove("wrongWordsOrder")
             .apply()
     }
 
@@ -6199,7 +5800,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         ttsGeneration++
         try { activePitchDialog?.dismiss() } catch (_: Exception) {}
-        try { activeWrongWordsDialog?.dismiss() } catch (_: Exception) {}
         try { activeVoicePickerDialog?.dismiss() } catch (_: Exception) {}
         try { activeDirectAddDialog?.dismiss() } catch (_: Exception) {}
         try { activeEditSentenceDialog?.dismiss() } catch (_: Exception) {}
@@ -6207,8 +5807,7 @@ class MainActivity : AppCompatActivity() {
         try { activeMissingTtsDialog?.dismiss() } catch (_: Exception) {}
         try { activeSettingsDialog?.dismiss() } catch (_: Exception) {}
         activePitchDialog = null; activePitchGraphView = null; activePitchSummaryView = null; activePitchRecBtn = null
-        activeWrongWordsDialog = null; activeVoicePickerDialog = null; activeDirectAddDialog = null; activeEditSentenceDialog = null; activeQuickVoiceDialog = null; activeSettingsDialog = null; activeMissingTtsDialog = null
-        activeWrongWordsRefresh = null; activeWrongWordBannerUpdate = null
+        activeVoicePickerDialog = null; activeDirectAddDialog = null; activeEditSentenceDialog = null; activeQuickVoiceDialog = null; activeSettingsDialog = null; activeMissingTtsDialog = null
         activeVoicePickerRefresh = null; activeSettingsVoiceRefresh = null
         stopAllAudio(false); handler.removeCallbacksAndMessages(null); cleanupTempAudioFiles()
         try { tts?.shutdown() } catch (_: Exception) {}
