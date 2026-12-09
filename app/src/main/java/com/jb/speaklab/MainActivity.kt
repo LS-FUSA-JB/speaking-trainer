@@ -235,7 +235,7 @@ class MainActivity : AppCompatActivity() {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
-                cacheMode = WebSettings.LOAD_DEFAULT
+                cacheMode = WebSettings.LOAD_NO_CACHE
                 mediaPlaybackRequiresUserGesture = false
                 allowFileAccess = false
                 allowContentAccess = false
@@ -265,7 +265,7 @@ class MainActivity : AppCompatActivity() {
                                 else -> "application/octet-stream"
                             }
                             WebResourceResponse(mime, "UTF-8", stream).apply {
-                                responseHeaders = mapOf("Access-Control-Allow-Origin" to "*")
+                                responseHeaders = mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store")
                             }
                         } catch (_: Exception) {
                             WebResourceResponse(

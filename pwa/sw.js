@@ -1,4 +1,4 @@
-const CACHE_NAME = 'speaking-trainer-pwa-v1.0.1';
+const CACHE_NAME = 'speaking-trainer-pwa-v1.0.5';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -34,8 +34,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network-first with instant offline fallback
-  if (req.mode === 'navigate') {
+  // Navigation & index.html: network-first with instant offline fallback
+  if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static app shell & starter CSV: cache-first with background refresh
+  // Static assets & starter CSV: cache-first with background refresh
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const networkFetch = fetch(req).then((res) => {

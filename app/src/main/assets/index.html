@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" id="metaThemeColor" content="#FAF7F2" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" id="metaIosStatus" content="default" />
   <meta name="apple-mobile-web-app-title" content="SpeakLab" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -28,6 +28,8 @@
       --partner-bg: #F3ECE1;
       --success: #15803D;
       --success-soft: #F0FDF4;
+      --done-bg: #DCFCE7;
+      --prog-bg: #FFF7ED;
       --warning: #B45309;
       --danger: #DC2626;
       --danger-soft: #FEF2F2;
@@ -128,9 +130,22 @@
     }
     body.dark .card { box-shadow: none; border-color: var(--divider); }
     .card.clickable:active { opacity: 0.85; transform: scale(0.992); }
-    .card.highlight { border-color: var(--accent); }
-    .card.accent-soft { background: var(--accent-soft); border-color: var(--accent); }
-    .card.success-soft { background: var(--success-soft); border-color: var(--success); }
+    .card.highlight { border: 2px solid var(--accent); }
+    .card.in-progress { background: var(--prog-bg); border: 2px solid var(--accent); }
+    .card.accent-soft { background: var(--accent-soft); border: 1.5px solid var(--accent); }
+    .card.success-soft { background: var(--success-soft); border: 1.5px solid var(--success); }
+    .card.done-card { background: var(--done-bg); border: 2px solid var(--success); }
+    .card.done-card.highlight { background: var(--done-bg); border: 2px solid var(--accent); }
+    .mini-prog-track { height: 4px; background: var(--divider); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+    .mini-prog-fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.2s ease; }
+    .mini-prog-fill.done { background: var(--success); }
+    .resume-bar {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 12px; padding-top: 11px;
+      border-top: 1px solid var(--divider);
+      width: 100%; text-align: left;
+    }
+    .resume-bar:active { opacity: 0.78; }
 
     .section-label {
       font-size: 13px; font-weight: 700; color: var(--text2);
@@ -228,9 +243,21 @@
 
     .main-card {
       background: var(--card); border-radius: 18px; padding: 18px 20px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); border: 1px solid transparent;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); border: 1.5px solid transparent;
     }
     body.dark .main-card { box-shadow: none; border-color: var(--divider); }
+    .main-card.done-card { border-color: var(--success); }
+    .card-res-btn {
+      padding: 4px 9px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+      background: var(--muted); color: var(--text2); margin-right: 4px; flex-shrink: 0;
+    }
+    .card-res-btn.has-done { background: var(--done-bg); color: var(--success); }
+    .card-res-btn.is-prev { background: var(--accent-soft); color: var(--accent-text); }
+    .card-res-btn:active { opacity: 0.78; }
+    .res-pause-btn {
+      padding: 4px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+      background: var(--accent-soft); color: var(--accent-text); margin-right: 6px; flex-shrink: 0;
+    }
     .card-badge {
       font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 8px;
       background: var(--accent-soft); color: var(--accent-text);
@@ -264,8 +291,17 @@
       display: flex; flex-direction: column; align-items: center; flex-shrink: 0;
     }
     .dock-row {
-      width: 100%; display: flex; align-items: center; justify-content: center; gap: 16px;
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px;
     }
+    .dock-nav-btn {
+      min-width: 44px; height: 48px; border-radius: 14px; padding: 0 6px;
+      background: var(--muted); color: var(--text);
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 1px; font-size: 10px; font-weight: 700; flex-shrink: 0;
+    }
+    .dock-nav-btn svg { width: 20px; height: 20px; fill: currentColor; }
+    .dock-nav-btn:active { opacity: 0.78; }
+    .dock-nav-btn.disabled { opacity: 0.35; }
     .dock-circle {
       width: 48px; height: 48px; border-radius: 50%;
       background: var(--muted); color: var(--text);
@@ -447,10 +483,11 @@
             <div class="partner-en" id="partnerEn"></div>
             <div class="partner-kr" id="partnerKr"></div>
           </div>
-          <div class="main-card">
+          <div class="main-card" id="mainCard">
             <div class="row">
               <span class="card-badge" id="cardBadge"></span>
               <div class="flex-1"></div>
+              <button class="card-res-btn" id="btnCardResult" style="display:none">이전 결과</button>
               <button class="icon-btn sm" id="btnCardHideEn" aria-label="영어 숨기기"></button>
               <button class="icon-btn sm" id="btnCardBookmark" aria-label="북마크"></button>
             </div>
@@ -464,6 +501,7 @@
       <div class="result-sheet" id="resultSheet">
         <div class="row">
           <div class="result-head flex-1" id="resultHeader"></div>
+          <button class="res-pause-btn" id="btnResultPause" style="display:none">계속 보기</button>
           <button class="icon-btn xs" id="btnResultClose" aria-label="닫기"></button>
         </div>
         <div class="result-body" id="resultBody"></div>
@@ -472,11 +510,11 @@
       <div class="bottom-divider"></div>
       <div class="practice-dock">
         <div class="dock-row" id="dockPttRow">
-          <button class="icon-btn" id="btnDockPrev" aria-label="이전"></button>
+          <button class="dock-nav-btn" id="btnDockPrev" aria-label="이전 문장"></button>
           <button class="dock-circle" id="btnDockSpeaker" aria-label="예시 발음 듣기"></button>
           <button class="dock-mic" id="btnDockMic" aria-label="말하기"></button>
           <button class="dock-circle" id="btnDockSpeed" aria-label="재생 속도">1.0x</button>
-          <button class="icon-btn" id="btnDockNext" aria-label="다음"></button>
+          <button class="dock-nav-btn" id="btnDockNext" aria-label="다음 문장"></button>
         </div>
         <div class="dock-manual" id="dockManualRow">
           <button class="btn-primary" style="flex:1.8;background:var(--success)" id="btnManualFinish">말하기 완료 · 채점</button>
@@ -574,7 +612,7 @@
         bg: '#FAF7F2', card: '#FFFFFF', muted: '#F1EBE1', nav: '#FFFFFF', divider: '#E8E0D4',
         text: '#1C1917', text2: '#57534E', text3: '#A8A29E',
         accent: '#C2651A', accentSoft: '#FEF3E7', accentText: '#9A4D10', onAccent: '#FFFFFF',
-        partnerBg: '#F3ECE1', success: '#15803D', successSoft: '#F0FDF4', warning: '#B45309',
+        partnerBg: '#F3ECE1', success: '#15803D', successSoft: '#F0FDF4', doneBg: '#DCFCE7', progBg: '#FFF7ED', warning: '#B45309',
         danger: '#DC2626', dangerSoft: '#FEF2F2', wordG: '#15803D', wordY: '#B45309', wordR: '#DC2626'
       },
       {
@@ -582,7 +620,7 @@
         bg: '#F5F7FA', card: '#FFFFFF', muted: '#ECEFF4', nav: '#FFFFFF', divider: '#E5E7EB',
         text: '#111827', text2: '#4B5563', text3: '#9CA3AF',
         accent: '#2563EB', accentSoft: '#EFF6FF', accentText: '#1D4ED8', onAccent: '#FFFFFF',
-        partnerBg: '#EAEFF7', success: '#059669', successSoft: '#ECFDF5', warning: '#D97706',
+        partnerBg: '#EAEFF7', success: '#059669', successSoft: '#ECFDF5', doneBg: '#DCFCE7', progBg: '#EFF6FF', warning: '#D97706',
         danger: '#DC2626', dangerSoft: '#FEF2F2', wordG: '#059669', wordY: '#B45309', wordR: '#DC2626'
       },
       {
@@ -590,7 +628,7 @@
         bg: '#0E1015', card: '#171A22', muted: '#222632', nav: '#14171F', divider: '#262B38',
         text: '#F9FAFB', text2: '#A1A9B8', text3: '#6B7280',
         accent: '#3B82F6', accentSoft: '#1A263D', accentText: '#93C5FD', onAccent: '#FFFFFF',
-        partnerBg: '#1E222D', success: '#10B981', successSoft: '#102921', warning: '#F59E0B',
+        partnerBg: '#1E222D', success: '#10B981', successSoft: '#102921', doneBg: '#0F2E22', progBg: '#17233B', warning: '#F59E0B',
         danger: '#F87171', dangerSoft: '#2D161A', wordG: '#34D399', wordY: '#FBBF24', wordR: '#F87171'
       }
     ];
@@ -634,6 +672,13 @@
     let defaultItems = [];
     let customItems = [];
     let weakSet = new Set();
+    let completedSet = new Set();
+    let bestScores = {};
+    let lastResults = {};
+    let resumePositions = {};
+    let lastSession = null;
+    let lastCustomSession = null;
+    let lastGradedRecord = null;
     let wrongWords = [];
 
     let prefs = {
@@ -739,6 +784,7 @@
     let lastPitchRef = [];
     let lastPitchUser = [];
     let webMediaRecorder = null;
+    let isStartingWebRec = false;
     let webMediaStream = null;
     let webRecChunks = [];
     let webRecBlob = null;
@@ -748,6 +794,7 @@
     // ==================== HELPERS ====================
     const $ = (id) => document.getElementById(id);
     const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 
     function showToast(msg) {
       if (IS_NATIVE && window.Android.showToast) {
@@ -777,16 +824,117 @@
     }
 
     function pruneOrphanWeakKeys() {
-      if (!weakSet.size) return;
       const valid = new Set();
-      defaultItems.forEach((it) => valid.add(itemKey(it)));
-      customItems.forEach((it) => valid.add(itemKey(it)));
+      const validCats = new Set();
+      defaultItems.forEach((it) => { valid.add(itemKey(it)); validCats.add(`D|${it.env}|${it.category}`); });
+      customItems.forEach((it) => { valid.add(itemKey(it)); validCats.add(`C|${it.env}|${it.category}`); });
       let changed = false;
       for (const k of Array.from(weakSet)) {
         if (!valid.has(k)) { weakSet.delete(k); changed = true; }
       }
+      for (const k of Array.from(completedSet)) {
+        if (!valid.has(k)) { completedSet.delete(k); changed = true; }
+      }
+      for (const k of Object.keys(bestScores)) {
+        if (!valid.has(k)) { delete bestScores[k]; changed = true; }
+      }
+      for (const k of Object.keys(lastResults)) {
+        if (!valid.has(k)) { delete lastResults[k]; changed = true; }
+      }
+      for (const rk of Object.keys(resumePositions)) {
+        const parts = rk.split('|');
+        const catSig = parts.slice(0, 3).join('|');
+        if (!validCats.has(catSig)) { delete resumePositions[rk]; changed = true; }
+      }
+      if (lastSession) {
+        const sig = `${lastSession.isCustom ? 'C' : 'D'}|${lastSession.env}|${lastSession.category}`;
+        if (!validCats.has(sig)) { lastSession = null; changed = true; }
+      }
+      if (lastCustomSession) {
+        const sig = `C|${lastCustomSession.env}|${lastCustomSession.category}`;
+        if (!validCats.has(sig)) { lastCustomSession = null; changed = true; }
+      }
       if (changed) savePrefs();
     }
+
+    function resumeKey(isCustom, env, category) {
+      return `${isCustom ? 'C' : 'D'}|${env}|${category}`;
+    }
+
+    function getSavedResumeIndex(isCustom, env, category, totalLen) {
+      if (!totalLen || totalLen <= 1) return 0;
+      const direct = Number(resumePositions[resumeKey(isCustom, env, category)]);
+      return Number.isInteger(direct) && direct > 0 && direct < totalLen ? direct : 0;
+    }
+
+    function saveCurrentResumePosition(isFinished = false) {
+      if (bookmarkOnly || weakOnly || searchQuery.trim() || selectedEnv === ENV_ALL || selectedCategory === '전체') return;
+      const isTiki = isTikiTakaActiveContext();
+      const rk = resumeKey(selectedIsCustom, selectedEnv, selectedCategory);
+      const list = getActiveList();
+      if (isFinished || !list.length) {
+        delete resumePositions[rk];
+        if (lastSession && lastSession.isCustom === selectedIsCustom && lastSession.env === selectedEnv && lastSession.category === selectedCategory) {
+          lastSession = null;
+        }
+        if (selectedIsCustom && lastCustomSession && lastCustomSession.env === selectedEnv && lastCustomSession.category === selectedCategory) {
+          lastCustomSession = null;
+        }
+        savePrefs();
+        return;
+      }
+      const safeIdx = Math.max(0, Math.min(list.length - 1, currentIndex));
+      if (safeIdx > 0) resumePositions[rk] = safeIdx;
+      else delete resumePositions[rk];
+      const sessObj = {
+        isCustom: selectedIsCustom,
+        env: selectedEnv,
+        category: selectedCategory,
+        useTikiTaka: isTiki,
+        index: safeIdx
+      };
+      lastSession = sessObj;
+      if (selectedIsCustom) lastCustomSession = sessObj;
+      savePrefs();
+    }
+
+    function getProgressForItems(items, isCustom, modeIsTiki) {
+      if (!items || !items.length) return { done: 0, total: 0, status: 'none' };
+      let targets = items;
+      if (modeIsTiki) {
+        const dialogueCache = new Map();
+        targets = items.filter((it) => {
+          const sig = `${it.env}|${it.category}`;
+          let hasDlg = dialogueCache.get(sig);
+          if (hasDlg === undefined) {
+            hasDlg = !isCustom || customSetHasDialogue(it.env, it.category);
+            dialogueCache.set(sig, hasDlg);
+          }
+          if (!hasDlg) return true;
+          const isPartner = /^partner$/i.test(it.speaker);
+          return prefs.isRoleSwapped ? isPartner : !isPartner;
+        });
+      }
+      const total = targets.length;
+      const done = targets.filter((it) => completedSet.has(itemKey(it))).length;
+      const status = done <= 0 ? 'none' : (done >= total && total > 0 ? 'done' : 'progress');
+      return { done, total, status };
+    }
+
+    function resolveValidSession(sess) {
+      if (!sess || !sess.env || !sess.category) return null;
+      const pool = sess.isCustom ? customItems : defaultItems;
+      const list = pool.filter((it) => it.env === sess.env && it.category === sess.category);
+      if (!list.length) return null;
+      const canTiki = !sess.isCustom || customSetHasDialogue(sess.env, sess.category);
+      const useTiki = canTiki && !!sess.useTikiTaka;
+      const savedIdx = getSavedResumeIndex(sess.isCustom, sess.env, sess.category, list.length);
+      const idx = savedIdx > 0 ? savedIdx : Math.max(0, Math.min(list.length - 1, Number(sess.index) || 0));
+      return { ...sess, useTikiTaka: useTiki, index: idx, total: list.length };
+    }
+
+    function getValidLastSession() { return resolveValidSession(lastSession); }
+    function getValidCustomSession() { return resolveValidSession(lastCustomSession); }
 
     function customSetHasDialogue(env, category = '전체') {
       const pool = customItems.filter((it) => (env === ENV_ALL || it.env === env) && (category === '전체' || it.category === category));
@@ -851,6 +999,19 @@
           prefs.tikiTakaPassThreshold = [60, 70, 80].includes(Number(prefs.tikiTakaPassThreshold)) ? Number(prefs.tikiTakaPassThreshold) : 70;
           prefs.speechRate = [0.8, 1.0, 1.2].includes(Number(prefs.speechRate)) ? Number(prefs.speechRate) : 1.0;
           weakSet = new Set(Array.isArray(obj.weakSet) ? obj.weakSet : []);
+          completedSet = new Set(Array.isArray(obj.completedSet) ? obj.completedSet : []);
+          bestScores = (obj.bestScores && typeof obj.bestScores === 'object' && !Array.isArray(obj.bestScores)) ? obj.bestScores : {};
+          lastResults = (obj.lastResults && typeof obj.lastResults === 'object' && !Array.isArray(obj.lastResults)) ? obj.lastResults : {};
+          const rawResume = (obj.resumePositions && typeof obj.resumePositions === 'object' && !Array.isArray(obj.resumePositions)) ? obj.resumePositions : {};
+          resumePositions = {};
+          for (const [rk, rv] of Object.entries(rawResume)) {
+            const num = Number(rv);
+            if (!Number.isInteger(num) || num <= 0) continue;
+            const normKey = rk.replace(/\|[TF]$/, '');
+            resumePositions[normKey] = Math.max(Number(resumePositions[normKey]) || 0, num);
+          }
+          lastSession = (obj.lastSession && typeof obj.lastSession === 'object') ? obj.lastSession : null;
+          lastCustomSession = (obj.lastCustomSession && typeof obj.lastCustomSession === 'object') ? obj.lastCustomSession : null;
           wrongWords = Array.isArray(obj.wrongWords) ? obj.wrongWords.slice(0, MAX_WRONG_WORDS) : [];
         }
       } catch (_) {}
@@ -865,9 +1026,22 @@
 
     function savePrefs() {
       try {
+        const resKeys = Object.keys(lastResults);
+        if (resKeys.length > 200) {
+          resKeys.sort((a, b) => (lastResults[b]?.ts || 0) - (lastResults[a]?.ts || 0));
+          const trimmed = {};
+          resKeys.slice(0, 200).forEach((k) => { trimmed[k] = lastResults[k]; });
+          lastResults = trimmed;
+        }
         localStorage.setItem(LS_PREFS, JSON.stringify({
           prefs,
           weakSet: Array.from(weakSet),
+          completedSet: Array.from(completedSet),
+          bestScores,
+          lastResults,
+          resumePositions,
+          lastSession,
+          lastCustomSession,
           wrongWords
         }));
       } catch (_) {}
@@ -928,6 +1102,8 @@
       s.setProperty('--partner-bg', t.partnerBg);
       s.setProperty('--success', t.success);
       s.setProperty('--success-soft', t.successSoft);
+      s.setProperty('--done-bg', t.doneBg);
+      s.setProperty('--prog-bg', t.progBg);
       s.setProperty('--warning', t.warning);
       s.setProperty('--danger', t.danger);
       s.setProperty('--danger-soft', t.dangerSoft);
@@ -937,6 +1113,8 @@
       document.body.classList.toggle('dark', t.isDark);
       const meta = $('metaThemeColor');
       if (meta) meta.setAttribute('content', t.bg);
+      const iosMeta = $('metaIosStatus');
+      if (iosMeta) iosMeta.setAttribute('content', t.isDark ? 'black' : 'default');
       if (IS_NATIVE && window.Android.setSystemBarColors) {
         const navColor = (currentScreen === 'HOME' || currentScreen === 'PRACTICE') ? t.nav : t.bg;
         window.Android.setSystemBarColors(t.bg, navColor, t.isDark);
@@ -1178,11 +1356,12 @@
         "i've":"i have","we've":"we have","you've":"you have","they've":"they have","could've":"could have","would've":"would have",
         "should've":"should have","o'clock":"oclock"
       };
-      for (const [k, v] of Object.entries(contractions)) text = text.replace(new RegExp(`\\b${k.replace(/'/g, "'")}\\b`, 'g'), v);
+      const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      for (const [k, v] of Object.entries(contractions)) text = text.replace(new RegExp(`\\b${escRe(k)}\\b`, 'g'), v);
       const ord = {'1st':'first','2nd':'second','3rd':'third','4th':'fourth','5th':'fifth','6th':'sixth','7th':'seventh','8th':'eighth','9th':'ninth','10th':'tenth','11th':'eleventh','12th':'twelfth'};
       for (const [k, v] of Object.entries(ord)) text = text.replace(new RegExp(`\\b${k}\\b`, 'g'), v);
       const tech = {'s/w':'software','h/w':'hardware','sw':'software','hw':'hardware','iso/sae':'iso sae','bus-off':'bus off','carry-on':'carry on','hil':'hill','hils':'hills'};
-      for (const [k, v] of Object.entries(tech)) text = text.replace(new RegExp(`\\b${k.replace('/', '\\/')}\\b`, 'g'), v);
+      for (const [k, v] of Object.entries(tech)) text = text.replace(new RegExp(`\\b${escRe(k)}\\b`, 'g'), v);
       text = text.replace(/(\d{1,2}):(\d{2})/g, (_, h, m) => {
         const hv = numberToWords(parseInt(h, 10) || 0), mv = parseInt(m, 10) || 0;
         return mv === 0 ? hv : `${hv} ${numberToWords(mv)}`;
@@ -1477,6 +1656,7 @@
       clearTimeout(tikiTakaAdvanceTimer); tikiTakaAdvanceTimer = null;
       clearTimeout(autoMicTimer); autoMicTimer = null;
       clearTimeout(abCompareTimer); abCompareTimer = null;
+      const bp = $('btnResultPause'); if (bp) bp.style.display = 'none';
       stopWrongWordLoop();
       isPartnerSpeaking = false;
       if (webAudioEl) { try { webAudioEl.pause(); } catch (_) {} webAudioEl = null; }
@@ -1568,7 +1748,7 @@
           const list = getActiveList();
           const cur = list[currentIndex], next = list[currentIndex + 1];
           if (cur && next && next.env === cur.env && next.category === cur.category) {
-            currentIndex += 1; revealTemp = false; renderPractice();
+            currentIndex += 1; revealTemp = false; saveCurrentResumePosition(false); renderPractice();
             if (isAiPartnerTurn(next)) {
               startCurrentTikiTakaTurnIfPartner();
             } else if (prefs.autoMicAfterPartner && prefs.sttInputMode !== STT_MODE_PTT) {
@@ -1577,7 +1757,7 @@
               }, 450);
             }
           } else {
-            dialogueFinishedFlag = true; renderPractice();
+            dialogueFinishedFlag = true; saveCurrentResumePosition(true); renderPractice();
           }
         } else {
           renderPractice();
@@ -1604,14 +1784,40 @@
     }
 
     // ==================== UNIFIED STT (window.Android vs Web/iOS SpeechRecognition) ====================
-    function showResultSheet(header, bodyHtml, headerColor, isTransient = false) {
+    function showResultSheet(header, bodyHtml, headerColor, isTransient = false, showPause = false) {
       resultCardVisible = true;
       isSttTransientBanner = isTransient;
       const rh = $('resultHeader');
       rh.textContent = header;
       rh.style.color = headerColor || 'var(--text)';
       $('resultBody').innerHTML = bodyHtml;
+      $('btnResultPause').style.display = showPause ? '' : 'none';
       $('resultSheet').classList.add('open');
+    }
+
+    function pauseTikiTakaAutoAdvance() {
+      if (!tikiTakaAdvanceTimer) return false;
+      clearTimeout(tikiTakaAdvanceTimer);
+      tikiTakaAdvanceTimer = null;
+      $('btnResultPause').style.display = 'none';
+      const rh = $('resultHeader');
+      if (rh && rh.textContent.includes('다음 대사')) {
+        rh.textContent = rh.textContent.replace(/ · 다음 대사로 넘어갑니다$/, ' · 자동 넘김 멈춤');
+      }
+      return true;
+    }
+
+    function renderSavedResultToSheet(rec, labelPrefix) {
+      if (!rec) return;
+      const wordSpans = (rec.words || []).map((w) => {
+        const colorVar = w.tier === 2 ? 'var(--word-g)' : (w.tier === 1 ? 'var(--word-y)' : 'var(--word-r)');
+        return `<span class="word-tap" style="color:${colorVar};font-weight:700" data-word="${escHtml(w.clean)}" data-partner="${rec.isPartner ? '1' : '0'}">${escHtml(w.tok)}</span>`;
+      }).join(' ');
+      const doneTag = rec.score >= 80 ? ' · 완료 ✓' : ' · 80% 미만';
+      const hdr = `${labelPrefix} · 정확도 ${rec.score}%${doneTag}`;
+      const clr = rec.score >= 80 ? 'var(--success)' : 'var(--warning)';
+      const bodyHtml = `<div>인식: "${escHtml(rec.topSpoken || '')}"</div><div style="margin-top:4px">${wordSpans}</div>`;
+      showResultSheet(hdr, bodyHtml, clr, false, false);
     }
 
     function updateLiveListeningBanner(preview) {
@@ -1629,6 +1835,7 @@
         const next = list[currentIndex + 1];
         if (next && next.env === cur.env && next.category === cur.category && !isAiPartnerTurn(next)) {
           currentIndex += 1;
+          saveCurrentResumePosition(false);
         } else {
           isPttHolding = false;
           showToast('상대방 마무리 대사입니다. 스피커를 눌러 들어보세요.');
@@ -1882,6 +2089,7 @@
       const tokens = item.en.trim().split(/\s+/).filter(Boolean);
       let weighted = 0, greenCnt = 0, yellowCnt = 0, addedWrong = 0;
       const isPartner = isAiPartnerTurn(item);
+      const wordGrades = [];
 
       const wordSpans = tokens.map((tok) => {
         const parts = expandAndNormalize(tok).split(/\s+/).filter(Boolean);
@@ -1893,37 +2101,47 @@
         else { recordWrongWord(tok); addedWrong++; }
         const colorVar = tier === 2 ? 'var(--word-g)' : (tier === 1 ? 'var(--word-y)' : 'var(--word-r)');
         const clean = tok.replace(/’/g, "'").replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '');
+        wordGrades.push({ tok, tier, clean });
         return `<span class="word-tap" style="color:${colorVar};font-weight:700" data-word="${escHtml(clean)}" data-partner="${isPartner ? '1' : '0'}">${escHtml(tok)}</span>`;
       }).join(' ');
 
       const score = tokens.length ? Math.max(0, Math.min(100, Math.floor((weighted / tokens.length) * 100))) : 0;
       const key = itemKey(item);
       const clearedWeak = weakOnly && score >= 80 && weakSet.has(key);
-      if (score < 80) weakSet.add(key); else weakSet.delete(key);
+      if (score < 80) weakSet.add(key);
+      else { weakSet.delete(key); completedSet.add(key); }
+      bestScores[key] = Math.max(Number(bestScores[key]) || 0, score);
+
+      const savedRec = { score, topSpoken, words: wordGrades, isPartner, ts: Date.now() };
+      lastResults[key] = savedRec;
+      lastGradedRecord = { key, env: item.env, category: item.category, en: item.en, result: savedRec };
 
       updateDailyStatsData();
       prefs.todayPracticeCount += 1;
       prefs.todayScoreSum += score;
+      saveCurrentResumePosition(false);
       savePrefs();
 
       const updatedList = getActiveList();
       if (updatedList.length && currentIndex >= updatedList.length) currentIndex = updatedList.length - 1;
       renderPractice();
 
-      let headerText = '', headerColor = 'var(--warning)';
+      let headerText = '', headerColor = 'var(--warning)', willAutoAdvance = false;
       if (isTikiTakaActiveContext()) {
         const list = getActiveList();
         const next = list[currentIndex + 1];
         const hasNext = !!(next && next.env === item.env && next.category === item.category);
         if (score >= prefs.tikiTakaPassThreshold) {
+          const doneHint = score >= 80 ? '완료 ✓' : '통과 (완료는 80%↑)';
           if (hasNext) {
             scheduleTikiTakaNextTurn();
-            headerText = `통과 · ${score}% · 다음 대사로 넘어갑니다`;
+            willAutoAdvance = true;
+            headerText = `${doneHint} · ${score}% · 다음 대사로 넘어갑니다`;
           } else {
-            dialogueFinishedFlag = true; renderPractice();
-            headerText = `대화 완료 · ${score}%`;
+            dialogueFinishedFlag = true; saveCurrentResumePosition(true); renderPractice();
+            headerText = `대화 완료 · ${score}%${score >= 80 ? ' ✓' : ''}`;
           }
-          headerColor = 'var(--success)';
+          headerColor = score >= 80 ? 'var(--success)' : 'var(--accent-text)';
         } else {
           headerText = `다시 도전 · ${score}% (기준 ${prefs.tikiTakaPassThreshold}%)`;
           headerColor = 'var(--warning)';
@@ -1931,26 +2149,29 @@
       } else {
         const yp = yellowCnt > 0 ? ` · 주의 ${yellowCnt}` : '';
         const note = addedWrong > 0 ? ' · 틀린 단어 저장됨' : '';
-        const prefix = clearedWeak ? '약점 해결 · ' : '';
+        const prefix = clearedWeak ? '약점 해결 · ' : (score >= 80 ? '완료 ✓ · ' : '');
         headerText = `${prefix}정확도 ${score}% (정확 ${greenCnt}${yp} / ${tokens.length}${note})`;
         headerColor = score >= 80 ? 'var(--success)' : 'var(--warning)';
       }
       const bodyHtml = `<div>인식: "${escHtml(topSpoken)}"</div><div style="margin-top:4px">${wordSpans}</div>`;
-      showResultSheet(headerText, bodyHtml, headerColor, false);
+      showResultSheet(headerText, bodyHtml, headerColor, false, willAutoAdvance);
     }
 
     function scheduleTikiTakaNextTurn() {
       clearTimeout(tikiTakaAdvanceTimer);
       tikiTakaAdvanceTimer = setTimeout(() => {
+        tikiTakaAdvanceTimer = null;
         if (currentScreen !== 'PRACTICE' || !isTikiTakaActiveContext()) return;
         const list = getActiveList();
         const cur = list[currentIndex], next = list[currentIndex + 1];
         if (cur && next && next.env === cur.env && next.category === cur.category) {
           currentIndex += 1; revealTemp = false; resultCardVisible = false;
+          $('btnResultPause').style.display = 'none';
+          saveCurrentResumePosition(false);
           renderPractice();
           if (isAiPartnerTurn(next)) startCurrentTikiTakaTurnIfPartner();
         }
-      }, 1250);
+      }, 2400);
     }
 
     // ==================== PITCH GRAPH & RECORDING (NATIVE + WEB AUDIO) ====================
@@ -2093,12 +2314,20 @@
     }
 
     async function startWebRecording(item) {
+      if (isStartingWebRec || isRecording) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         showToast('이 브라우저에서는 마이크 녹음을 지원하지 않습니다.');
         return;
       }
+      isStartingWebRec = true;
       try {
-        webMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        isStartingWebRec = false;
+        if (activeModalId !== 'PITCH') {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
+        webMediaStream = stream;
         webRecChunks = [];
         const candidates = IS_IOS ? ['audio/mp4', 'audio/aac', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
         const chosenMime = (typeof MediaRecorder.isTypeSupported === 'function')
@@ -2111,6 +2340,7 @@
         webRecItemKey = itemKey(item);
         updatePitchRecButtonUi(true, '녹음 중입니다. 문장을 말한 뒤 중지 버튼을 누르세요.');
       } catch (_) {
+        isStartingWebRec = false;
         stopRecordingSilently();
         showToast('마이크 권한을 허용해 주세요.');
       }
@@ -2184,12 +2414,11 @@
     }
 
     function playMyRecording() {
-      const curItem = getActivePracticeTargetItem();
+      const item = getActivePracticeTargetItem();
       if (IS_NATIVE) {
-        window.Android.playMyRecording(curItem ? itemKey(curItem) : '');
+        window.Android.playMyRecording(item ? itemKey(item) : '');
         return;
       }
-      const item = getActivePracticeTargetItem();
       if (!webRecBlob || (item && webRecItemKey && webRecItemKey !== itemKey(item))) {
         showToast('먼저 현재 문장을 녹음해 주세요.');
         return;
@@ -2292,10 +2521,12 @@
       if (activePitchSummary) activePitchSummary.textContent = obj.summary || '';
     };
     window.__onNativeAudioStopped = function () {
+      if (currentScreen === 'PRACTICE' && !dialogueFinishedFlag) saveCurrentResumePosition(false);
       clearTimeout(handsFreeTimer); handsFreeTimer = null;
       clearTimeout(tikiTakaAdvanceTimer); tikiTakaAdvanceTimer = null;
       clearTimeout(autoMicTimer); autoMicTimer = null;
       clearTimeout(wrongWordLoopTimer); wrongWordLoopTimer = null;
+      const bp = $('btnResultPause'); if (bp) bp.style.display = 'none';
       isRecording = false; isSttListening = false; isPttHolding = false; nativeSttHasSpeech = false;
       isShadowing = false; isHandsFree = false; isPartnerSpeaking = false; isWrongWordLooping = false;
       drillTargetWord = null;
@@ -2344,6 +2575,7 @@
       revealTemp = false;
       resultCardVisible = false;
       isSttTransientBanner = false;
+      $('btnResultPause').style.display = 'none';
       $('resultSheet').classList.remove('open');
       lastPitchRef = []; lastPitchUser = [];
     }
@@ -2363,6 +2595,14 @@
     }
 
     function navigateBackFromPractice() {
+      if (tikiTakaAdvanceTimer && isTikiTakaActiveContext()) {
+        const list = getActiveList();
+        const cur = list[currentIndex], next = list[currentIndex + 1];
+        if (cur && next && next.env === cur.env && next.category === cur.category) {
+          currentIndex += 1;
+        }
+      }
+      if (!dialogueFinishedFlag) saveCurrentResumePosition(false);
       stopAllAudio(false);
       dialogueFinishedFlag = false;
       if (!isTikiTakaActiveContext()) {
@@ -2395,13 +2635,26 @@
       const canTiki = supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bm, wk, q);
       if (canTiki && typeof opts.useTikiTaka === 'boolean') prefs.isTikiTakaMode = opts.useTikiTaka;
       bookmarkOnly = bm; weakOnly = wk; searchQuery = q;
-      currentIndex = 0; dialogueFinishedFlag = false;
+      const activeList = getActiveList();
+      const useTikiNow = isTikiTakaActiveContext();
+      if (typeof opts.resumeIndex === 'number' && opts.resumeIndex >= 0 && opts.resumeIndex < activeList.length) {
+        currentIndex = opts.resumeIndex;
+      } else if (!opts.restartFromZero && !bm && !wk && !q && selectedEnv !== ENV_ALL && selectedCategory !== '전체') {
+        currentIndex = getSavedResumeIndex(selectedIsCustom, selectedEnv, selectedCategory, activeList.length);
+      } else {
+        currentIndex = 0;
+      }
+      dialogueFinishedFlag = false;
       resetFeedbackPanels();
-      savePrefs();
-      if (opts.openFocusListFirst || !isTikiTakaActiveContext()) {
+      if (!opts.openFocusListFirst) saveCurrentResumePosition(false);
+      else savePrefs();
+      if (opts.openFocusListFirst || (!useTikiNow && !opts.directPractice)) {
         showScreen('FOCUS_LIST');
       } else {
         showScreen('PRACTICE');
+        if (currentIndex > 0 && !opts.silentResumeToast) {
+          showToast(`${currentIndex + 1}번 문장부터 이어서 시작합니다.`);
+        }
         startCurrentTikiTakaTurnIfPartner();
       }
     }
@@ -2447,7 +2700,7 @@
     }
 
     function renderLearnTab(body) {
-      if (!IS_NATIVE && IS_IOS && !IS_STANDALONE && !localStorage.getItem(LS_PWA_TIP_DISMISSED)) {
+      if (!IS_NATIVE && IS_IOS && !IS_STANDALONE && !lsGet(LS_PWA_TIP_DISMISSED)) {
         const tip = document.createElement('div');
         tip.className = 'pwa-tip';
         tip.innerHTML = `<div class="flex-1"><b>아이폰 앱으로 설치:</b> Safari 하단 공유 버튼 → <b>홈 화면에 추가</b>를 누르면 오프라인 앱으로 바로 실행됩니다.</div>
@@ -2460,19 +2713,40 @@
       }
 
       const stats = updateDailyStatsData();
+      const validResume = getValidLastSession();
       const sum = document.createElement('div');
       sum.className = 'card';
       sum.style.marginBottom = '20px';
       sum.innerHTML = `<div class="row gap-10">
         <div class="col flex-1">
           <div style="font-size:12px;color:var(--text2)">오늘의 연습</div>
-          <div style="font-size:15px;font-weight:700;margin-top:3px">${stats.count > 0 ? `${stats.count}문장 완료 · 평균 정확도 ${stats.avg}%` : '상황을 선택해 대화를 시작해 보세요'}</div>
+          <div style="font-size:15px;font-weight:700;margin-top:3px">${stats.count > 0 ? `${stats.count}문장 연습 · 평균 정확도 ${stats.avg}%` : '상황을 선택해 대화를 시작해 보세요'}</div>
         </div>
         ${wrongWords.length ? `<button class="pill" id="btnHomeWrongPill">틀린 단어 ${wrongWords.length}</button>` : ''}
-      </div>`;
+      </div>${validResume ? `<button class="resume-bar" id="btnHomeResume">
+        <span class="pill" style="padding:4px 9px;font-size:11px">이어하기</span>
+        <div class="col flex-1">
+          <div style="font-size:13px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(validResume.env)} · ${escHtml(validResume.category)}</div>
+          <div style="font-size:11.5px;color:var(--text2);margin-top:1px">${validResume.useTikiTaka ? '티키타카' : '선택 집중'} · ${validResume.index + 1}/${validResume.total}번 문장</div>
+        </div>
+        <span style="color:var(--accent);display:inline-flex">${SVG.next.replace('<svg ', '<svg width="18" height="18" fill="currentColor" ')}</span>
+      </button>` : ''}`;
       body.appendChild(sum);
       const wp = sum.querySelector('#btnHomeWrongPill');
       if (wp) wp.onclick = () => { activeHomeTab = TAB_REVIEW; renderHome(); };
+      const rb = sum.querySelector('#btnHomeResume');
+      if (rb && validResume) {
+        rb.onclick = () => enterCategory({
+          isCustom: validResume.isCustom,
+          env: validResume.env,
+          category: validResume.category,
+          useTikiTaka: validResume.useTikiTaka,
+          openFocusListFirst: false,
+          directPractice: true,
+          resumeIndex: validResume.index,
+          silentResumeToast: true
+        });
+      }
 
       const lbl = document.createElement('div');
       lbl.className = 'section-label';
@@ -2483,13 +2757,24 @@
       grid.className = 'env-grid';
       const envs = [...new Set(defaultItems.map((it) => it.env))];
       envs.forEach((env) => {
-        const cnt = defaultItems.filter((it) => it.env === env).length;
+        const envItems = defaultItems.filter((it) => it.env === env);
+        const prog = getProgressForItems(envItems, false, prefs.isTikiTakaMode);
+        const stateCls = prog.status === 'done' ? ' done-card' : (prog.status === 'progress' ? ' in-progress' : '');
+        const pct = prog.total > 0 ? Math.round((prog.done / prog.total) * 100) : 0;
+        const cntHtml = prog.status === 'done'
+          ? `<span style="color:var(--success);font-weight:800">✓ 완료 ${prog.done}/${prog.total}</span>`
+          : (prog.status === 'progress'
+            ? `<span style="color:var(--accent-text);font-weight:800">진행 ${prog.done}/${prog.total} (${pct}%)</span>`
+            : `${envItems.length}문장`);
+        const barHtml = prog.done > 0
+          ? `<div class="mini-prog-track"><div class="mini-prog-fill${prog.status === 'done' ? ' done' : ''}" style="width:${pct}%"></div></div>`
+          : '';
         const c = document.createElement('div');
-        c.className = 'card env-card clickable';
+        c.className = 'card env-card clickable' + stateCls;
         c.innerHTML = `<div class="icon-badge">${envIconSvg(env)}</div>
           <div class="env-title">${escHtml(env)}</div>
           <div class="env-sub">${escHtml(envSubtitle(env))}</div>
-          <div class="env-cnt">${cnt}문장</div>`;
+          <div class="env-cnt">${cntHtml}</div>${barHtml}`;
         c.onclick = () => { browsingIsCustom = false; browsingEnv = env; showScreen('SUBCATS'); };
         grid.appendChild(c);
       });
@@ -2655,7 +2940,7 @@
 
       const secRow = document.createElement('div');
       secRow.className = 'row gap-8';
-      secRow.style.cssText = 'margin:10px 0 20px';
+      secRow.style.cssText = 'margin:10px 0 16px';
       const btnAdd = document.createElement('button');
       btnAdd.className = 'btn-tonal'; btnAdd.style.flex = '1.15'; btnAdd.textContent = '직접 추가';
       btnAdd.onclick = () => showDirectAddModal();
@@ -2664,6 +2949,30 @@
       btnExp.onclick = triggerCsvExport;
       secRow.appendChild(btnAdd); secRow.appendChild(btnExp);
       body.appendChild(secRow);
+
+      const customResume = getValidCustomSession();
+      if (customResume) {
+        const rCard = document.createElement('div');
+        rCard.className = 'card clickable in-progress row gap-10';
+        rCard.style.cssText = 'margin-bottom:16px;padding:12px 14px';
+        rCard.innerHTML = `<span class="pill" style="padding:4px 9px;font-size:11px">이어하기</span>
+          <div class="col flex-1">
+            <div style="font-size:13.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(customResume.env)} · ${escHtml(customResume.category)}</div>
+            <div style="font-size:11.5px;color:var(--text2);margin-top:2px">${customResume.useTikiTaka ? '티키타카' : '선택 집중'} · ${customResume.index + 1}/${customResume.total}번 문장</div>
+          </div>
+          <span style="color:var(--accent);display:inline-flex">${SVG.next.replace('<svg ', '<svg width="18" height="18" fill="currentColor" ')}</span>`;
+        rCard.onclick = () => enterCategory({
+          isCustom: true,
+          env: customResume.env,
+          category: customResume.category,
+          useTikiTaka: customResume.useTikiTaka,
+          openFocusListFirst: false,
+          directPractice: true,
+          resumeIndex: customResume.index,
+          silentResumeToast: true
+        });
+        body.appendChild(rCard);
+      }
 
       const groups = [...new Set(customItems.map((it) => it.env))];
       const lbl = document.createElement('div');
@@ -2684,14 +2993,26 @@
         const grpItems = customItems.filter((it) => it.env === grp);
         const subCats = [...new Set(grpItems.map((it) => it.category))];
         const isDlg = customSetHasDialogue(grp);
+        const prog = getProgressForItems(grpItems, true, isDlg && prefs.isTikiTakaMode);
+        const stateCls = prog.status === 'done' ? ' done-card' : (prog.status === 'progress' ? ' in-progress' : '');
+        const pct = prog.total > 0 ? Math.round((prog.done / prog.total) * 100) : 0;
+        const progSuffix = prog.status === 'done'
+          ? ` · <span style="color:var(--success);font-weight:800">✓ 완료 ${prog.done}/${prog.total}</span>`
+          : (prog.status === 'progress'
+            ? ` · <span style="color:var(--accent-text);font-weight:800">진행 ${prog.done}/${prog.total} (${pct}%)</span>`
+            : '');
+        const barHtml = prog.done > 0
+          ? `<div class="mini-prog-track" style="margin-top:6px"><div class="mini-prog-fill${prog.status === 'done' ? ' done' : ''}" style="width:${pct}%"></div></div>`
+          : '';
         const row = document.createElement('div');
-        row.className = 'card clickable row gap-12';
+        row.className = 'card clickable row gap-12' + stateCls;
         row.style.marginBottom = '10px';
         row.innerHTML = `<div class="icon-badge" style="width:42px;height:42px">${envIconSvg(grp)}</div>
           <div class="col flex-1">
             <div style="font-size:16px;font-weight:700">${escHtml(grp)}</div>
-            <div style="font-size:12px;color:var(--text2);margin-top:3px">${isDlg ? '대화형 · ' : ''}${subCats.length}개 소분류 · ${grpItems.length}문장</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:3px">${isDlg ? '대화형 · ' : ''}${subCats.length}개 소분류 · ${grpItems.length}문장${progSuffix}</div>
             <div style="font-size:11.5px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(subCats.slice(0, 3).join(' · '))}</div>
+            ${barHtml}
           </div>`;
         const bDel = document.createElement('button');
         bDel.className = 'icon-btn sm'; bDel.style.color = 'var(--text3)'; bDel.innerHTML = SVG.trash;
@@ -2748,15 +3069,34 @@
       cats.forEach((cat) => {
         const catItems = items.filter((it) => it.category === cat);
         const catCanTiki = !browsingIsCustom || customSetHasDialogue(browsingEnv, cat);
+        const launchTiki = catCanTiki && prefs.isTikiTakaMode;
+        const prog = getProgressForItems(catItems, browsingIsCustom, launchTiki);
+        const savedResumeIdx = getSavedResumeIndex(browsingIsCustom, browsingEnv, cat, catItems.length);
+        const stateCls = prog.status === 'done'
+          ? ' done-card'
+          : ((prog.status === 'progress' || savedResumeIdx > 0) ? ' in-progress' : '');
+        const pct = prog.total > 0 ? Math.round((prog.done / prog.total) * 100) : 0;
+        const rightBadge = prog.status === 'done'
+          ? `<span class="pill success" style="padding:4px 9px;font-size:11.5px">✓ 완료</span>`
+          : (prog.status === 'progress'
+            ? `<span class="pill" style="padding:4px 9px;font-size:11.5px">${prog.done}/${prog.total}</span>`
+            : (savedResumeIdx > 0
+              ? `<span class="pill" style="padding:4px 9px;font-size:11px">이어하기</span>`
+              : `<span style="font-size:12.5px;color:var(--text3);flex-shrink:0">${catItems.length}</span>`));
         const preview = catItems[0]?.en || '';
+        const resumeHint = savedResumeIdx > 0 ? `이어하기 ${savedResumeIdx + 1}/${catItems.length} · ` : '';
+        const barHtml = prog.done > 0
+          ? `<div class="mini-prog-track" style="margin-top:7px"><div class="mini-prog-fill${prog.status === 'done' ? ' done' : ''}" style="width:${pct}%"></div></div>`
+          : '';
         const row = document.createElement('div');
-        row.className = 'card clickable row gap-10';
+        row.className = 'card clickable row gap-10' + stateCls;
         row.style.marginBottom = '10px';
         row.innerHTML = `<div class="col flex-1">
             <div style="font-size:15.5px;font-weight:700">${escHtml(cat)}</div>
-            <div style="font-size:12.5px;color:var(--text2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(browsingIsCustom && catCanTiki ? `대화형 · ${preview}` : preview)}</div>
+            <div style="font-size:12.5px;color:var(--text2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(resumeHint + (browsingIsCustom && catCanTiki ? `대화형 · ${preview}` : preview))}</div>
+            ${barHtml}
           </div>
-          <span style="font-size:12.5px;color:var(--text3)">${catItems.length}</span>`;
+          ${rightBadge}`;
         if (browsingIsCustom) {
           const bDel = document.createElement('button');
           bDel.className = 'icon-btn sm'; bDel.style.color = 'var(--text3)'; bDel.innerHTML = SVG.trash;
@@ -2777,7 +3117,6 @@
         chev.style.cssText = 'color:var(--text3);display:inline-flex'; chev.innerHTML = SVG.next.replace('<svg ', '<svg width="18" height="18" fill="currentColor" ');
         row.appendChild(chev);
         row.onclick = () => {
-          const launchTiki = catCanTiki && prefs.isTikiTakaMode;
           enterCategory({ isCustom: browsingIsCustom, env: browsingEnv, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki });
         };
         body.appendChild(row);
@@ -2796,20 +3135,28 @@
         return;
       }
 
+      let activeRowEl = null;
       list.forEach((item, idx) => {
         const isCustomItem = selectedIsCustom || customItems.includes(item);
-        const isWeak = weakSet.has(itemKey(item));
+        const k = itemKey(item);
+        const isWeak = weakSet.has(k);
+        const isDone = completedSet.has(k);
+        const isCur = idx === currentIndex;
         let meta = String(idx + 1).padStart(2, '0');
         if (!isCustomItem || customSetHasDialogue(item.env, item.category)) meta += /^partner$/i.test(item.speaker) ? ' · 상대' : ' · 나';
         else meta += ' · 내 자료';
+        const best = Number(bestScores[k]) || 0;
+        if (isDone) meta += best ? ` · ✓ 완료 (${best}%)` : ' · ✓ 완료';
         if (item.bookmarked) meta += ' · 북마크';
         if (isWeak) meta += ' · 약점';
+        if (isCur && idx > 0) meta += ' · 이어하기';
 
         const row = document.createElement('div');
-        row.className = 'card clickable row gap-10' + (idx === currentIndex ? ' highlight' : '');
+        row.className = 'card clickable row gap-10' + (isDone ? ' done-card' : '') + (isCur ? ' highlight' : '');
         row.style.cssText = 'padding:13px 12px 13px 16px;margin-bottom:10px';
+        const metaColor = isWeak ? 'var(--danger)' : (isDone ? 'var(--success)' : (isCur && idx > 0 ? 'var(--accent-text)' : 'var(--text3)'));
         row.innerHTML = `<div class="col flex-1">
-            <div style="font-size:11px;font-weight:700;color:${isWeak ? 'var(--danger)' : 'var(--text3)'}">${escHtml(meta)}</div>
+            <div style="font-size:11px;font-weight:700;color:${metaColor}">${escHtml(meta)}</div>
             <div style="font-size:15px;font-weight:700;margin-top:4px;line-height:1.3">${escHtml(item.en)}</div>
             <div style="font-size:13px;color:var(--text2);margin-top:4px">${escHtml(item.kr)}</div>
           </div>`;
@@ -2826,10 +3173,14 @@
           stopAllAudio(false);
           if (supportsTikiTakaFor(selectedIsCustom, selectedEnv, selectedCategory, bookmarkOnly, weakOnly, searchQuery)) prefs.isTikiTakaMode = false;
           currentIndex = idx; dialogueFinishedFlag = false;
-          resetFeedbackPanels(); savePrefs(); showScreen('PRACTICE');
+          resetFeedbackPanels(); saveCurrentResumePosition(false); showScreen('PRACTICE');
         };
+        if (isCur) activeRowEl = row;
         body.appendChild(row);
       });
+      if (activeRowEl && currentIndex > 0) {
+        requestAnimationFrame(() => activeRowEl.scrollIntoView({ block: 'center' }));
+      }
     }
 
     // ==================== SCREEN 4: PRACTICE ====================
@@ -2860,12 +3211,18 @@
         $('practiceProgressFill').style.width = '0%';
         $('practiceModePill').style.display = 'none';
         $('partnerBubble').style.display = 'none';
+        $('mainCard').classList.remove('done-card');
+        $('btnCardResult').style.display = 'none';
+        $('btnCardResult').onclick = null;
         $('btnCardHideEn').style.display = 'none';
         $('btnCardBookmark').style.display = 'none';
+        $('btnDockPrev').classList.add('disabled');
+        $('btnDockNext').classList.add('disabled');
         $('cardBadge').className = 'card-badge muted';
         $('cardBadge').textContent = '비어 있음';
         $('cardKr').textContent = '연습할 문장이 없습니다.';
         $('cardEn').textContent = '';
+        $('cardEn').onclick = null;
         $('cardTip').textContent = '';
         return;
       }
@@ -2910,7 +3267,90 @@
       const nextSame = (list[currentIndex + 1] && list[currentIndex + 1].env === item.env && list[currentIndex + 1].category === item.category && !isAiPartnerTurn(list[currentIndex + 1])) ? list[currentIndex + 1] : null;
       const mainItem = (tikiVisual && isAiTurn && nextSame) ? nextSame : item;
       const mainIsAi = isAiPartnerTurn(mainItem);
-      const mainIsWeak = weakSet.has(itemKey(mainItem));
+      const mainKey = itemKey(mainItem);
+      const mainIsWeak = weakSet.has(mainKey);
+      const mainIsDone = completedSet.has(mainKey);
+      const mainBest = Number(bestScores[mainKey]) || 0;
+      $('mainCard').classList.toggle('done-card', mainIsDone && !dialogueFinishedFlag);
+
+      // Update Previous / Next dock button visual disabled state
+      let canGoPrev = false, canGoNext = false;
+      if (!isTikiTakaActiveContext()) {
+        canGoPrev = currentIndex > 0;
+        canGoNext = currentIndex < list.length - 1;
+      } else {
+        if (dialogueFinishedFlag) {
+          canGoPrev = list.some((it) => !isAiPartnerTurn(it));
+          canGoNext = false;
+        } else {
+          const curSpeakIdx = (isAiTurn && nextSame) ? currentIndex + 1 : currentIndex;
+          for (let p = curSpeakIdx - 1; p >= 0; p--) {
+            if (!isAiPartnerTurn(list[p])) { canGoPrev = true; break; }
+          }
+          const step = (isAiTurn && nextSame) ? 2 : 1;
+          canGoNext = currentIndex + step < list.length;
+        }
+      }
+      $('btnDockPrev').classList.toggle('disabled', !canGoPrev);
+      $('btnDockNext').classList.toggle('disabled', !canGoNext);
+
+      // Show "결과 N%" / "마지막 결과 N%" / "이전 결과 N%" (scoped strictly to current category/list)
+      const curSavedRes = lastResults[mainKey];
+      const prevInScope = lastGradedRecord && (
+        (lastGradedRecord.env === mainItem.env && lastGradedRecord.category === mainItem.category) ||
+        list.some((it) => itemKey(it) === lastGradedRecord.key)
+      ) ? lastGradedRecord : null;
+      const prevSavedRes = prevInScope && prevInScope.key !== mainKey ? prevInScope : null;
+      const btnRes = $('btnCardResult');
+      if (dialogueFinishedFlag && (curSavedRes || prevInScope)) {
+        const finRec = curSavedRes || prevInScope.result;
+        btnRes.style.display = '';
+        btnRes.className = 'card-res-btn' + (finRec.score >= 80 ? ' has-done' : ' is-prev');
+        btnRes.textContent = `마지막 결과 ${finRec.score}%`;
+        btnRes.onclick = () => {
+          if (resultCardVisible && !isSttTransientBanner) {
+            resultCardVisible = false;
+            $('resultSheet').classList.remove('open');
+          } else {
+            renderSavedResultToSheet(finRec, '마지막 문장 결과');
+          }
+        };
+      } else if (curSavedRes && !dialogueFinishedFlag) {
+        btnRes.style.display = '';
+        btnRes.className = 'card-res-btn' + (curSavedRes.score >= 80 ? ' has-done' : '');
+        btnRes.textContent = `결과 ${curSavedRes.score}%`;
+        btnRes.onclick = () => {
+          if (pauseTikiTakaAutoAdvance()) {
+            showToast('자동 넘김을 멈췄습니다. 확인 후 [다음]을 눌러 주세요.');
+            return;
+          }
+          if (resultCardVisible && !isSttTransientBanner) {
+            resultCardVisible = false;
+            $('resultSheet').classList.remove('open');
+          } else {
+            renderSavedResultToSheet(curSavedRes, '내 채점 결과');
+          }
+        };
+      } else if (prevSavedRes) {
+        btnRes.style.display = '';
+        btnRes.className = 'card-res-btn is-prev';
+        btnRes.textContent = `이전 결과 ${prevSavedRes.result.score}%`;
+        btnRes.onclick = () => {
+          if (pauseTikiTakaAutoAdvance()) {
+            showToast('자동 넘김을 멈췄습니다.');
+            return;
+          }
+          if (resultCardVisible && !isSttTransientBanner) {
+            resultCardVisible = false;
+            $('resultSheet').classList.remove('open');
+          } else {
+            renderSavedResultToSheet(prevSavedRes.result, '이전 문장 결과');
+          }
+        };
+      } else {
+        btnRes.style.display = 'none';
+        btnRes.onclick = null;
+      }
 
       const badge = $('cardBadge');
       if (isShadowing || isHandsFree) {
@@ -2920,13 +3360,16 @@
         if (dialogueFinishedFlag) { badge.className = 'card-badge success'; badge.textContent = '대화 완료'; }
         else if (isAiTurn && nextSame) { badge.className = 'card-badge muted'; badge.textContent = isPartnerSpeaking ? '곧 내 차례' : '내 차례 준비'; }
         else if (isAiTurn && !nextSame) { badge.className = 'card-badge muted'; badge.textContent = '상대방 마무리'; }
-        else { badge.className = 'card-badge' + (mainIsWeak ? ' danger' : ''); badge.textContent = mainIsWeak ? '내 차례 · 약점' : '내 차례'; }
+        else {
+          badge.className = 'card-badge' + (mainIsWeak ? ' danger' : (mainIsDone ? ' success' : ''));
+          badge.textContent = mainIsWeak ? '내 차례 · 약점' : (mainIsDone ? `내 차례 · ✓ 완료${mainBest ? ` (${mainBest}%)` : ''}` : '내 차례');
+        }
       } else {
         const isCustomItem = selectedIsCustom || customItems.includes(mainItem);
         const showRole = !isCustomItem || customSetHasDialogue(mainItem.env, mainItem.category);
         const baseTag = !showRole ? '내 자료' : (/^partner$/i.test(mainItem.speaker) ? '상대방 문장' : '내 문장');
-        badge.className = 'card-badge' + (mainIsWeak ? ' danger' : '');
-        badge.textContent = mainIsWeak ? `${baseTag} · 약점` : baseTag;
+        badge.className = 'card-badge' + (mainIsWeak ? ' danger' : (mainIsDone ? ' success' : ''));
+        badge.textContent = mainIsWeak ? `${baseTag} · 약점` : (mainIsDone ? `${baseTag} · ✓ 완료${mainBest ? ` (${mainBest}%)` : ''}` : baseTag);
       }
 
       const btnHide = $('btnCardHideEn');
@@ -3031,7 +3474,7 @@
         const cur = list[currentIndex] || list[0];
         currentIndex = Math.max(0, list.findIndex((it) => it.env === cur.env && it.category === cur.category));
       }
-      savePrefs(); resetFeedbackPanels(); renderPractice();
+      saveCurrentResumePosition(false); resetFeedbackPanels(); renderPractice();
       showToast(prefs.isRoleSwapped ? '역할 교대: 상대방 역할을 직접 말합니다.' : '기본 역할(나)로 돌아왔습니다.');
       startCurrentTikiTakaTurnIfPartner();
     }
@@ -3040,27 +3483,71 @@
       const list = getActiveList();
       if (!list.length) return;
       const wasFinished = dialogueFinishedFlag;
-      stopAllAudio(false); dialogueFinishedFlag = false;
+      stopAllAudio(false);
+      dialogueFinishedFlag = false;
+
       if (!isTikiTakaActiveContext()) {
-        currentIndex = (currentIndex + delta + list.length) % list.length;
-        resetFeedbackPanels(); renderPractice(); return;
+        const target = currentIndex + delta;
+        if (target < 0) { showToast('첫 번째 문장입니다.'); return; }
+        if (target >= list.length) { showToast('마지막 문장입니다.'); return; }
+        currentIndex = target;
+        saveCurrentResumePosition(false);
+        resetFeedbackPanels();
+        renderPractice();
+        const saved = lastResults[itemKey(list[currentIndex])];
+        if (saved) renderSavedResultToSheet(saved, '이전 채점 결과');
+        return;
       }
-      const n = list.length, cur = list[currentIndex] || list[0];
-      let nextIdx = currentIndex;
-      if (delta > 0) {
-        const nxt = list[currentIndex + 1];
-        const pair = !wasFinished && isAiPartnerTurn(cur) && nxt && nxt.env === cur.env && nxt.category === cur.category && !isAiPartnerTurn(nxt);
-        nextIdx = (currentIndex + (pair ? 2 : 1)) % n;
-      } else {
-        const prev = list[currentIndex - 1];
-        const onSecond = !isAiPartnerTurn(cur) && prev && prev.env === cur.env && prev.category === cur.category && isAiPartnerTurn(prev);
-        let t = (currentIndex - (onSecond ? 2 : 1) + n) % n;
-        const ti = list[t], b = list[t - 1];
-        if (!isAiPartnerTurn(ti) && b && b.env === ti.env && b.category === ti.category && isAiPartnerTurn(b)) t -= 1;
-        nextIdx = t;
+
+      const n = list.length;
+      if (delta < 0) {
+        // 대화 완료 상태에서 이전을 누르면 마지막으로 말한 문장과 결과를 바로 표시
+        if (wasFinished) {
+          let lastMe = n - 1;
+          while (lastMe > 0 && isAiPartnerTurn(list[lastMe])) lastMe--;
+          currentIndex = lastMe;
+          saveCurrentResumePosition(false);
+          resetFeedbackPanels();
+          renderPractice();
+          const saved = lastResults[itemKey(list[currentIndex])];
+          if (saved) renderSavedResultToSheet(saved, '이전 채점 결과');
+          return;
+        }
+        // 현재 표시 중인 내 말하기 턴을 기준으로 직전 내 말하기 턴을 찾음 (상대방 자동재생 없이 바로 결과 확인 가능!)
+        const curItem = list[currentIndex] || list[0];
+        const curNext = list[currentIndex + 1];
+        const curSpeakIdx = (isAiPartnerTurn(curItem) && curNext && curNext.env === curItem.env && curNext.category === curItem.category && !isAiPartnerTurn(curNext))
+          ? currentIndex + 1
+          : currentIndex;
+        let prevMe = curSpeakIdx - 1;
+        while (prevMe >= 0 && isAiPartnerTurn(list[prevMe])) prevMe--;
+        if (prevMe < 0) {
+          showToast('첫 번째 문장입니다.');
+          return;
+        }
+        currentIndex = prevMe;
+        saveCurrentResumePosition(false);
+        resetFeedbackPanels();
+        renderPractice();
+        const saved = lastResults[itemKey(list[currentIndex])];
+        if (saved) renderSavedResultToSheet(saved, '이전 채점 결과');
+        return;
+      }
+
+      // delta > 0: 다음 대화 세트로 이동
+      const cur = list[currentIndex] || list[0];
+      const nxt = list[currentIndex + 1];
+      const showingPair = !wasFinished && isAiPartnerTurn(cur) && nxt && nxt.env === cur.env && nxt.category === cur.category && !isAiPartnerTurn(nxt);
+      const nextIdx = currentIndex + (showingPair ? 2 : 1);
+      if (nextIdx >= n) {
+        showToast('마지막 문장입니다.');
+        return;
       }
       currentIndex = nextIdx;
-      resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner();
+      saveCurrentResumePosition(false);
+      resetFeedbackPanels();
+      renderPractice();
+      startCurrentTikiTakaTurnIfPartner();
     }
 
     function restartCurrentCategoryDialogue() {
@@ -3069,6 +3556,7 @@
       const cur = list[currentIndex] || list[0];
       currentIndex = Math.max(0, list.findIndex((it) => it.env === cur.env && it.category === cur.category));
       stopAllAudio(false); dialogueFinishedFlag = false;
+      saveCurrentResumePosition(false);
       resetFeedbackPanels(); renderPractice();
       if (isTikiTakaActiveContext()) startCurrentTikiTakaTurnIfPartner();
     }
@@ -3108,13 +3596,13 @@
       if (cb && !silent) cb();
     }
 
-    function openConfirmModal(title, message, onConfirm) {
+    function openConfirmModal(title, message, onConfirm, confirmLabel = '삭제') {
       const div = document.createElement('div');
-      div.style.cssText = 'font-size:14px;color:var(--text2);line-height:1.5;padding:6px 0';
+      div.style.cssText = 'font-size:14px;color:var(--text2);line-height:1.5;padding:6px 0;white-space:pre-line';
       div.textContent = message;
       openModal('CONFIRM', title, div, [
         { label: '취소', onClick: () => closeModal() },
-        { label: '삭제', variant: 'danger', onClick: () => { closeModal(); onConfirm(); } }
+        { label: confirmLabel, variant: 'danger', onClick: () => { closeModal(); onConfirm(); } }
       ]);
     }
 
@@ -3398,7 +3886,41 @@
       autoChk.querySelector('input').onchange = (e) => { prefs.autoMicAfterPartner = e.target.checked; savePrefs(); };
       body.appendChild(autoChk);
 
-      // 6. App Info
+      // 6. Progress & Resume Reset
+      const prTitle = document.createElement('div'); prTitle.className = 'sec-title'; prTitle.textContent = '학습 진행도';
+      body.appendChild(prTitle);
+      const prDesc = document.createElement('div');
+      prDesc.style.cssText = 'font-size:12px;color:var(--text2);margin-bottom:8px;line-height:1.4';
+      prDesc.textContent = `80% 이상 통과 완료 ${completedSet.size}문장 · 이어하기 저장 ${Object.keys(resumePositions).length}곳`;
+      body.appendChild(prDesc);
+      const btnResetProg = document.createElement('button');
+      btnResetProg.className = 'btn-tonal';
+      btnResetProg.style.cssText = 'width:100%;height:40px;color:var(--danger);font-weight:700';
+      btnResetProg.textContent = '진행 표시 · 이어하기 초기화';
+      btnResetProg.onclick = () => {
+        if (!completedSet.size && !Object.keys(resumePositions).length && !lastSession && !lastCustomSession && !Object.keys(lastResults).length) {
+          showToast('초기화할 진행 기록이 없습니다.');
+          return;
+        }
+        openConfirmModal('진행도 초기화', '완료 표시(80% 이상 통과), 채점 결과, 이어하기 위치를 모두 초기화할까요?\n(북마크와 내 자료 문장은 유지됩니다.)', () => {
+          completedSet.clear();
+          bestScores = {};
+          lastResults = {};
+          lastGradedRecord = null;
+          resumePositions = {};
+          lastSession = null;
+          lastCustomSession = null;
+          savePrefs();
+          if (currentScreen === 'HOME') renderHome();
+          else if (currentScreen === 'SUBCATS') renderSubcats();
+          else if (currentScreen === 'FOCUS_LIST') renderFocusList();
+          else if (currentScreen === 'PRACTICE') renderPractice();
+          showToast('학습 진행도와 이어하기 기록이 초기화되었습니다.');
+        }, '초기화');
+      };
+      body.appendChild(btnResetProg);
+
+      // 7. App Info
       const iTitle = document.createElement('div'); iTitle.className = 'sec-title'; iTitle.textContent = '앱 정보';
       body.appendChild(iTitle);
       const ver = IS_NATIVE && window.Android.getAppVersion ? window.Android.getAppVersion() : 'v1.0 (Offline PWA)';
@@ -3425,7 +3947,7 @@
           actions.push(['선택 집중 모드로 전환 (문장 목록)', () => { stopAllAudio(false); prefs.isTikiTakaMode = false; savePrefs(); showScreen('FOCUS_LIST'); }]);
           actions.push([prefs.isRoleSwapped ? '역할 교대 해제 (기본 나 역할)' : '역할 교대 (상대방 역할 말하기)', toggleRoleSwap]);
         } else {
-          actions.push(['티키타카 대화 모드로 전환', () => { stopAllAudio(false); prefs.isTikiTakaMode = true; dialogueFinishedFlag = false; savePrefs(); resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner(); }]);
+          actions.push(['티키타카 대화 모드로 전환', () => { stopAllAudio(false); prefs.isTikiTakaMode = true; dialogueFinishedFlag = false; saveCurrentResumePosition(false); resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner(); }]);
         }
       } else {
         actions.push(['전체 문장 목록 보기', () => showScreen('FOCUS_LIST')]);
@@ -3440,6 +3962,7 @@
         if (isHandsFree) stopAutoLoops();
         else if (getActiveList().length && ensureEnglishTtsReadyOrPrompt()) { stopAllAudio(false); dialogueFinishedFlag = false; isHandsFree = true; showToast('핸즈프리 모드: 원음 후 따라 말할 시간을 자동으로 줍니다.'); renderPractice(); speakCurrentItem('HANDSFREE_ITEM'); }
       }]);
+      if (currentIndex > 0) actions.push(['처음부터 다시 시작 (1번 문장)', restartCurrentCategoryDialogue]);
       actions.push(['녹음 및 억양(Pitch) 분석', showPitchModal]);
       actions.push([`틀린 단어 모아보기 (${wrongWords.length})`, showWrongWordsModal]);
       if (canEdit) actions.push(['현재 문장 수정 / 삭제', () => showEditSentenceModal(editableCustom)]);
@@ -3679,11 +4202,14 @@
             const remain = Math.max(0, MAX_CUSTOM_TOTAL_ROWS - customItems.length);
             if (!remain) { showToast(`최대 ${MAX_CUSTOM_TOTAL_ROWS}문장까지 저장할 수 있습니다.`); return; }
             const toAdd = built.slice(0, remain);
+            const firstAdded = toAdd[0];
             customItems.push(...toAdd);
             saveCustomItems();
             closeModal();
+            const catList = customItems.filter((it) => it.env === grp && it.category === cat);
+            const firstNewIdx = Math.max(0, catList.indexOf(firstAdded));
             const launchTiki = customSetHasDialogue(grp, cat) && prefs.isTikiTakaMode;
-            enterCategory({ isCustom: true, env: grp, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki });
+            enterCategory({ isCustom: true, env: grp, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki, resumeIndex: firstNewIdx, silentResumeToast: true });
             showToast(`${toAdd.length}개 문장 저장 완료 (${grp} · ${cat})`);
           }
         }
@@ -3728,11 +4254,14 @@
             const en = sanitizeTextField(body.querySelector('#edEn').value, 500);
             const tip = sanitizeTextField(body.querySelector('#edTip').value, 500);
             if (!kr || !en) { showToast('한글과 영어 문장을 모두 입력해 주세요.'); return; }
+            const updatedObj = { env: grp, category: cat, speaker: spk, kr, en, tip, bookmarked: !!target.bookmarked };
             const idx = customItems.indexOf(target);
-            if (idx >= 0) customItems[idx] = { env: grp, category: cat, speaker: spk, kr, en, tip, bookmarked: !!target.bookmarked };
+            if (idx >= 0) customItems[idx] = updatedObj;
             pruneOrphanWeakKeys(); saveCustomItems(); closeModal();
+            const catList = customItems.filter((it) => it.env === grp && it.category === cat);
+            const editedIdx = Math.max(0, catList.indexOf(updatedObj));
             const launchTiki = customSetHasDialogue(grp, cat) && prefs.isTikiTakaMode;
-            enterCategory({ isCustom: true, env: grp, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki });
+            enterCategory({ isCustom: true, env: grp, category: cat, useTikiTaka: launchTiki, openFocusListFirst: !launchTiki, resumeIndex: editedIdx, silentResumeToast: true });
           }
         }
       ], { cancelOutside: false });
@@ -3778,10 +4307,10 @@
       $('btnPracticeSettings').innerHTML = SVG.settings;
       $('btnPartnerPlay').innerHTML = SVG.speaker;
       $('btnResultClose').innerHTML = SVG.close;
-      $('btnDockPrev').innerHTML = SVG.prev;
+      $('btnDockPrev').innerHTML = `${SVG.prev}<span>이전</span>`;
       $('btnDockSpeaker').innerHTML = SVG.speaker;
       $('btnDockMic').innerHTML = SVG.mic;
-      $('btnDockNext').innerHTML = SVG.next;
+      $('btnDockNext').innerHTML = `${SVG.next}<span>다음</span>`;
 
       $('navTab0').innerHTML = `${SVG.home}<span>학습</span>`;
       $('navTab1').innerHTML = `${SVG.review}<span>복습</span>`;
@@ -3820,7 +4349,14 @@
       $('btnPracticeBack').onclick = navigateBackFromPractice;
       $('btnPracticeMore').onclick = showPracticeMoreModal;
       $('btnPartnerPlay').onclick = replayPartnerBubble;
-      $('btnResultClose').onclick = () => { resultCardVisible = false; $('resultSheet').classList.remove('open'); };
+      $('btnResultPause').onclick = () => {
+        if (pauseTikiTakaAutoAdvance()) showToast('자동 넘김을 멈췄습니다. 확인 후 [다음]을 눌러 주세요.');
+      };
+      $('btnResultClose').onclick = () => {
+        pauseTikiTakaAutoAdvance();
+        resultCardVisible = false;
+        $('resultSheet').classList.remove('open');
+      };
 
       $('practiceModePill').onclick = () => {
         if (isShadowing || isHandsFree) { stopAutoLoops(); showToast('자동 반복을 중지했습니다.'); }
@@ -3857,6 +4393,9 @@
 
       // Cleanly stop audio/STT/recording when browser tab or iOS PWA goes to background
       document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          if (currentScreen === 'PRACTICE' && !dialogueFinishedFlag) saveCurrentResumePosition(false);
+        }
         if (document.hidden && !IS_NATIVE) {
           stopAllAudio(false);
           if (currentScreen === 'PRACTICE') renderPractice();
@@ -3871,6 +4410,7 @@
       document.addEventListener('click', (e) => {
         const span = e.target.closest && e.target.closest('.word-tap');
         if (!span) return;
+        if (span.closest && span.closest('#resultSheet')) pauseTikiTakaAutoAdvance();
         const w = span.getAttribute('data-word');
         const p = span.getAttribute('data-partner') === '1';
         if (w) speakSingleWordAt1x(w, p);
