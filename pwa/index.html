@@ -315,7 +315,9 @@
       display: inline-flex; align-items: center; justify-content: center;
       flex-shrink: 0; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
     }
-    .dock-mic.listening { background: var(--success); color: #FFFFFF; transform: scale(1.06); }
+    .dock-mic:active { transform: scale(0.95); opacity: 0.92; }
+    .dock-mic.listening { background: var(--success); color: #FFFFFF; transform: scale(1.06); opacity: 1; }
+    .dock-mic.disabled { opacity: 0.35; }
     .dock-mic svg { width: 30px; height: 30px; fill: currentColor; }
     .dock-manual {
       width: 100%; display: none; gap: 10px; height: 52px; align-items: center;
@@ -376,6 +378,29 @@
     }
     .radio-item input { margin-top: 2px; accent-color: var(--accent); width: 17px; height: 17px; flex-shrink: 0; }
     .radio-desc { font-size: 11.5px; color: var(--text2); margin-top: 2px; }
+    .toggle-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 12px; border-radius: 12px;
+      background: var(--muted); border: 1px solid var(--divider);
+      cursor: pointer;
+    }
+    .toggle-switch {
+      position: relative; width: 44px; height: 26px; flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider {
+      position: absolute; inset: 0; border-radius: 26px;
+      background: var(--text3); transition: background 0.18s ease;
+    }
+    .toggle-slider::before {
+      content: ''; position: absolute; left: 3px; top: 3px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: #FFFFFF; transition: transform 0.18s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+    .toggle-switch input:checked + .toggle-slider { background: var(--accent); }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+    .dim-disabled { opacity: 0.45; pointer-events: none; }
     .sec-title {
       font-size: 12.5px; font-weight: 800; color: var(--accent-text);
       margin: 14px 0 6px;
@@ -686,6 +711,7 @@
       appThemeIndex: 0,
       isTikiTakaMode: true,
       isRoleSwapped: false,
+      scoreCheckEnabled: true,
       sttInputMode: STT_MODE_PTT,
       tikiTakaPassThreshold: 70,
       autoMicAfterPartner: false,
@@ -987,6 +1013,7 @@
           const obj = JSON.parse(raw);
           Object.assign(prefs, obj.prefs || {});
           prefs.appThemeIndex = Math.max(0, Math.min(THEMES.length - 1, Number(prefs.appThemeIndex) || 0));
+          prefs.scoreCheckEnabled = (obj.prefs && typeof obj.prefs.scoreCheckEnabled === 'boolean') ? obj.prefs.scoreCheckEnabled : true;
           prefs.sttInputMode = Math.max(0, Math.min(2, Number(prefs.sttInputMode) || 0));
           prefs.tikiTakaPassThreshold = [60, 70, 80].includes(Number(prefs.tikiTakaPassThreshold)) ? Number(prefs.tikiTakaPassThreshold) : 70;
           prefs.speechRate = [0.8, 1.0, 1.2].includes(Number(prefs.speechRate)) ? Number(prefs.speechRate) : 1.0;
@@ -1704,7 +1731,7 @@
             currentIndex += 1; revealTemp = false; saveCurrentResumePosition(false); renderPractice();
             if (isAiPartnerTurn(next)) {
               startCurrentTikiTakaTurnIfPartner();
-            } else if (prefs.autoMicAfterPartner && prefs.sttInputMode !== STT_MODE_PTT) {
+            } else if (prefs.scoreCheckEnabled && prefs.autoMicAfterPartner && prefs.sttInputMode !== STT_MODE_PTT) {
               autoMicTimer = setTimeout(() => {
                 if (currentScreen === 'PRACTICE' && isTikiTakaActiveContext() && !isSttListening && !isRecording) startSttSession(false);
               }, 450);
@@ -1791,6 +1818,7 @@
     }
 
     function startSttSession(fromPtt) {
+      if (!prefs.scoreCheckEnabled) { isPttHolding = false; return; }
       const list = getActiveList();
       if (!list.length) { isPttHolding = false; return; }
       if (isTikiTakaActiveContext() && dialogueFinishedFlag) { isPttHolding = false; return; }
@@ -1960,7 +1988,7 @@
     }
 
     function handlePttDown(ev) {
-      if (prefs.sttInputMode !== STT_MODE_PTT) return;
+      if (!prefs.scoreCheckEnabled || prefs.sttInputMode !== STT_MODE_PTT) return;
       ev.preventDefault();
       if (isPttHolding) return;
       try { if (ev.currentTarget && ev.pointerId != null) ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) {}
@@ -1970,7 +1998,7 @@
     }
 
     function handlePttUp() {
-      if (prefs.sttInputMode !== STT_MODE_PTT || !isPttHolding) return;
+      if (!prefs.scoreCheckEnabled || prefs.sttInputMode !== STT_MODE_PTT || !isPttHolding) return;
       isPttHolding = false;
       if (!isSttListening) { updatePracticeDockMicUi(); return; }
       const held = Date.now() - pttPressStartMs;
@@ -2980,7 +3008,9 @@
       const list = getActiveList();
       $('practiceTitle').textContent = bookmarkOnly ? '북마크 복습' : (weakOnly ? '약점 복습' : (searchQuery.trim() ? `"${searchQuery.trim()}"` : (selectedCategory === '전체' ? (selectedEnv === ENV_ALL ? '전체' : selectedEnv) : selectedCategory)));
       $('btnDockSpeed').textContent = `${prefs.speechRate}x`;
+      if (!prefs.scoreCheckEnabled) resultCardVisible = false;
       $('resultSheet').classList.toggle('open', resultCardVisible);
+      if (list.length && (currentIndex < 0 || currentIndex >= list.length)) currentIndex = 0;
       updatePracticeDockMicUi();
 
       if (!list.length) {
@@ -3079,7 +3109,10 @@
       ) ? lastGradedRecord : null;
       const prevSavedRes = prevInScope && prevInScope.key !== mainKey ? prevInScope : null;
       const btnRes = $('btnCardResult');
-      if (dialogueFinishedFlag && (curSavedRes || prevInScope)) {
+      if (!prefs.scoreCheckEnabled) {
+        btnRes.style.display = 'none';
+        btnRes.onclick = null;
+      } else if (dialogueFinishedFlag && (curSavedRes || prevInScope)) {
         const finRec = curSavedRes || prevInScope.result;
         btnRes.style.display = '';
         btnRes.className = 'card-res-btn' + (finRec.score >= 80 ? ' has-done' : ' is-prev');
@@ -3195,6 +3228,36 @@
 
     function updatePracticeDockMicUi() {
       const pttRow = $('dockPttRow'), manRow = $('dockManualRow'), mic = $('btnDockMic'), cap = $('dockCaption');
+      if (!prefs.scoreCheckEnabled) {
+        const list = getActiveList();
+        pttRow.style.display = 'flex';
+        manRow.classList.remove('open');
+        mic.classList.remove('listening');
+        mic.classList.toggle('disabled', !list.length);
+        mic.innerHTML = SVG.review;
+        mic.setAttribute('aria-label', '말하기 완료 · 다음');
+        cap.className = 'dock-caption';
+        let isLastTikiTurn = false;
+        if (isTikiTakaVisualActive() && list.length) {
+          const safeIdx = Math.max(0, Math.min(list.length - 1, currentIndex));
+          const cur = list[safeIdx];
+          const nxt = list[safeIdx + 1];
+          const showingPair = isAiPartnerTurn(cur) && nxt && nxt.env === cur.env && nxt.category === cur.category && !isAiPartnerTurn(nxt);
+          const nextItem = list[safeIdx + (showingPair ? 2 : 1)];
+          isLastTikiTurn = !nextItem || nextItem.env !== cur.env || nextItem.category !== cur.category;
+        }
+        cap.textContent = !list.length
+          ? '연습할 문장이 없습니다'
+          : (dialogueFinishedFlag
+            ? '대화 완료 · 탭하여 처음부터 다시'
+            : (isTikiTakaVisualActive()
+              ? (isLastTikiTurn ? '점수 체크 꺼짐 · 말한 뒤 탭하여 대화 완료' : '점수 체크 꺼짐 · 말한 뒤 탭하여 다음 대사')
+              : (currentIndex >= list.length - 1 ? '점수 체크 꺼짐 · 마지막 문장입니다' : '점수 체크 꺼짐 · 말한 뒤 탭하여 다음 문장')));
+        return;
+      }
+      mic.classList.remove('disabled');
+      mic.innerHTML = SVG.mic;
+      mic.setAttribute('aria-label', '말하기');
       cap.className = 'dock-caption' + ((isPttHolding || isSttListening) ? ' listening' : '');
       if (prefs.sttInputMode === STT_MODE_PTT) {
         pttRow.style.display = 'flex';
@@ -3272,7 +3335,7 @@
         saveCurrentResumePosition(false);
         resetFeedbackPanels();
         renderPractice();
-        const saved = lastResults[itemKey(list[currentIndex])];
+        const saved = prefs.scoreCheckEnabled ? lastResults[itemKey(list[currentIndex])] : null;
         if (saved) renderSavedResultToSheet(saved, '이전 채점 결과');
         return;
       }
@@ -3287,7 +3350,7 @@
           saveCurrentResumePosition(false);
           resetFeedbackPanels();
           renderPractice();
-          const saved = lastResults[itemKey(list[currentIndex])];
+          const saved = prefs.scoreCheckEnabled ? lastResults[itemKey(list[currentIndex])] : null;
           if (saved) renderSavedResultToSheet(saved, '이전 채점 결과');
           return;
         }
@@ -3307,7 +3370,7 @@
         saveCurrentResumePosition(false);
         resetFeedbackPanels();
         renderPractice();
-        const saved = lastResults[itemKey(list[currentIndex])];
+        const saved = prefs.scoreCheckEnabled ? lastResults[itemKey(list[currentIndex])] : null;
         if (saved) renderSavedResultToSheet(saved, '이전 채점 결과');
         return;
       }
@@ -3326,6 +3389,32 @@
       resetFeedbackPanels();
       renderPractice();
       startCurrentTikiTakaTurnIfPartner();
+    }
+
+    function advanceWithoutScoreCheck() {
+      const list = getActiveList();
+      if (!list.length) return;
+      if (isTikiTakaActiveContext() && dialogueFinishedFlag) {
+        restartCurrentCategoryDialogue();
+        return;
+      }
+      if (isTikiTakaActiveContext()) {
+        if (currentIndex < 0 || currentIndex >= list.length) currentIndex = 0;
+        const cur = list[currentIndex];
+        const nxt = list[currentIndex + 1];
+        const showingPair = isAiPartnerTurn(cur) && nxt && nxt.env === cur.env && nxt.category === cur.category && !isAiPartnerTurn(nxt);
+        const nextIdx = currentIndex + (showingPair ? 2 : 1);
+        const nextItem = list[nextIdx];
+        if (!nextItem || nextItem.env !== cur.env || nextItem.category !== cur.category) {
+          stopAllAudio(false);
+          dialogueFinishedFlag = true;
+          saveCurrentResumePosition(true);
+          renderPractice();
+          showToast('이 상황의 대화를 완료했습니다.');
+          return;
+        }
+      }
+      navigateTurn(1);
     }
 
     function restartCurrentCategoryDialogue() {
@@ -3612,9 +3701,22 @@
         body.appendChild(l);
       });
 
-      // 2. STT Mode
+      // 2. Score Check ON/OFF
+      const scTitle = document.createElement('div'); scTitle.className = 'sec-title'; scTitle.textContent = '점수 체크 (말하기 채점)';
+      body.appendChild(scTitle);
+      const scRow = document.createElement('label');
+      scRow.className = 'toggle-row';
+      scRow.innerHTML = `<div class="col flex-1">
+          <div style="font-size:13.5px;font-weight:700;color:var(--text)">말하기 점수 체크 사용</div>
+          <div style="font-size:11.5px;color:var(--text2);margin-top:3px;line-height:1.35">끄면 음성 채점·점수 기록 없이 자유롭게 듣고 말하며 다음으로 넘어갑니다.</div>
+        </div>
+        <span class="toggle-switch"><input type="checkbox" id="chkScoreCheck" ${prefs.scoreCheckEnabled ? 'checked' : ''} /><span class="toggle-slider"></span></span>`;
+      body.appendChild(scRow);
+
+      // 3. STT Mode
+      const sttSection = document.createElement('div');
       const sttTitle = document.createElement('div'); sttTitle.className = 'sec-title'; sttTitle.textContent = '말하기 인식 방식';
-      body.appendChild(sttTitle);
+      sttSection.appendChild(sttTitle);
       [
         [STT_MODE_PTT, '꾹 눌러서 말하기 (추천)', '누르는 동안 계속 듣고 손을 떼면 채점'],
         [STT_MODE_MANUAL, '여유 모드 (시작/완료 버튼)', '생각해도 끊기지 않고 완료를 눌러 채점'],
@@ -3627,8 +3729,9 @@
           prefs.sttInputMode = val; savePrefs();
           if (currentScreen === 'PRACTICE') updatePracticeDockMicUi();
         };
-        body.appendChild(l);
+        sttSection.appendChild(l);
       });
+      body.appendChild(sttSection);
 
       // 3. Font Size
       const fTitle = document.createElement('div'); fTitle.className = 'sec-title'; fTitle.textContent = '문장 글자 크기';
@@ -3647,8 +3750,9 @@
       activeSettingsVoiceRefresh = refVoice;
 
       // 5. TikiTaka threshold
+      const passSection = document.createElement('div');
       const pTitle = document.createElement('div'); pTitle.className = 'sec-title'; pTitle.textContent = '티키타카 통과 기준';
-      body.appendChild(pTitle);
+      passSection.appendChild(pTitle);
       const pRow = document.createElement('div'); pRow.className = 'row gap-12';
       [[60, '60%'], [70, '70% (추천)'], [80, '80%']].forEach(([val, lbl]) => {
         const l = document.createElement('label'); l.className = 'radio-item';
@@ -3656,13 +3760,32 @@
         l.querySelector('input').onchange = () => { prefs.tikiTakaPassThreshold = val; savePrefs(); };
         pRow.appendChild(l);
       });
-      body.appendChild(pRow);
+      passSection.appendChild(pRow);
 
       const autoChk = document.createElement('label'); autoChk.className = 'radio-item';
       autoChk.innerHTML = `<input type="checkbox" ${prefs.autoMicAfterPartner ? 'checked' : ''} />
         <span style="font-size:12px;color:var(--text2)">상대방 말 끝난 뒤 자동 마이크 켜기 (여유/자동 모드)</span>`;
       autoChk.querySelector('input').onchange = (e) => { prefs.autoMicAfterPartner = e.target.checked; savePrefs(); };
-      body.appendChild(autoChk);
+      passSection.appendChild(autoChk);
+      body.appendChild(passSection);
+
+      const syncScoreCheckUi = (enabled) => {
+        sttSection.classList.toggle('dim-disabled', !enabled);
+        passSection.classList.toggle('dim-disabled', !enabled);
+        sttSection.querySelectorAll('input').forEach((inp) => { inp.disabled = !enabled; });
+        passSection.querySelectorAll('input').forEach((inp) => { inp.disabled = !enabled; });
+      };
+      syncScoreCheckUi(prefs.scoreCheckEnabled);
+      scRow.querySelector('#chkScoreCheck').onchange = (e) => {
+        prefs.scoreCheckEnabled = !!e.target.checked;
+        if (!prefs.scoreCheckEnabled) {
+          cancelStt();
+          resultCardVisible = false;
+        }
+        syncScoreCheckUi(prefs.scoreCheckEnabled);
+        savePrefs();
+        if (currentScreen === 'PRACTICE') renderPractice();
+      };
 
       // 6. Progress & Resume Reset
       const prTitle = document.createElement('div'); prTitle.className = 'sec-title'; prTitle.textContent = '학습 진행도';
@@ -3730,7 +3853,19 @@
       } else {
         actions.push(['전체 문장 목록 보기', () => showScreen('FOCUS_LIST')]);
       }
-      actions.push([`말하기 방식 변경 (${sttLbl})`, showQuickSttModal]);
+      actions.push([prefs.scoreCheckEnabled ? '점수 체크 끄기 (자유 말하기)' : '점수 체크 켜기 (발음 채점)', () => {
+        prefs.scoreCheckEnabled = !prefs.scoreCheckEnabled;
+        if (!prefs.scoreCheckEnabled) {
+          pauseTikiTakaAutoAdvance();
+          clearTimeout(autoMicTimer); autoMicTimer = null;
+          cancelStt();
+          resultCardVisible = false;
+        }
+        savePrefs();
+        renderPractice();
+        showToast(prefs.scoreCheckEnabled ? '점수 체크가 켜졌습니다.' : '점수 체크가 꺼졌습니다. 자유롭게 말한 뒤 다음으로 넘어가세요.');
+      }]);
+      if (prefs.scoreCheckEnabled) actions.push([`말하기 방식 변경 (${sttLbl})`, showQuickSttModal]);
       actions.push(['음성 변경 (상대방 · 내 음성)', showQuickVoiceModal]);
       actions.push([isShadowing ? '쉐도잉 자동 반복 중지' : '쉐도잉 자동 반복 시작', () => {
         if (isShadowing) stopAutoLoops();
@@ -4084,7 +4219,7 @@
 
       const mic = $('btnDockMic');
       mic.addEventListener('contextmenu', (e) => e.preventDefault());
-      mic.addEventListener('click', () => { if (prefs.sttInputMode !== STT_MODE_PTT) startSttSession(false); });
+      mic.addEventListener('click', () => { if (!prefs.scoreCheckEnabled) advanceWithoutScoreCheck(); else if (prefs.sttInputMode !== STT_MODE_PTT) startSttSession(false); });
       mic.addEventListener('pointerdown', handlePttDown);
       window.addEventListener('pointerup', handlePttUp);
       window.addEventListener('pointercancel', handlePttUp);
@@ -4167,7 +4302,7 @@
         } catch (_) {}
       } else {
         try {
-          const res = await fetch('./starter_sentences.csv');
+          const res = await fetch('./starter_sentences.dat');
           if (res.ok) {
             const text = await res.text();
             defaultItems = parseDefaultCsvText(text);

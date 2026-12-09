@@ -1,0 +1,451 @@
+Env,Category,Speaker,KR,EN,Tip,Bookmarked
+"공항·비행","체크인·수하물","Partner","안녕하세요, 여권과 예약 확인서 보여주시겠어요?","Hello, may I see your passport and booking confirmation?","confirmation은 끝을 또렷하게 발음하세요.",false
+"공항·비행","체크인·수하물","Me","네, 여기 있습니다. 창가 쪽 좌석으로 배정받을 수 있을까요?","Sure, here you go. Could I get a window seat, please?","Could I get ~?은 가장 자연스러운 요청 표현입니다.",false
+"공항·비행","체크인·수하물","Partner","확인해 볼게요. 앞쪽 창가 자리가 하나 남아 있는데 괜찮으신가요?","Let me check. I have one window seat near the front. Is that okay?","near the front는 앞쪽 구역을 뜻합니다.",false
+"공항·비행","체크인·수하물","Me","네, 완벽해요. 부칠 짐이 하나 있는데 저울에 올릴까요?","Yes, that's perfect. I have one bag to check. Should I put it on the scale?","check a bag은 수하물을 위탁한다는 뜻입니다.",false
+"공항·비행","체크인·수하물","Partner","네, 올려주세요. 무게는 18킬로그램이라 추가 요금은 없습니다.","Yes, please. It's eighteen kilograms, so there's no extra charge.","extra charge는 추가 요금입니다.",false
+"공항·비행","체크인·수하물","Me","다행이네요. 이 백팩은 기내로 들고 타도 되나요?","That's a relief. Can I carry this backpack on board?","carry ~ on board는 기내 반입을 뜻합니다.",false
+"공항·비행","체크인·수하물","Partner","네, 기내 반입 규격에 맞아요. 보조배터리는 기내 수하물에 넣으셨죠?","Yes, it fits the cabin size limit. You packed your power bank in your carry-on, right?","power bank는 보조배터리, carry-on은 기내 수하물입니다.",false
+"공항·비행","체크인·수하물","Me","네, 백팩 안에 들어 있어요. 최종 목적지까지 짐이 바로 연결되나요?","Yes, it's in my backpack. Will my luggage be checked through to the final destination?","be checked through는 환승 시 최종 목적지까지 자동 연결됨을 뜻합니다.",false
+"공항·비행","체크인·수하물","Partner","네, 최종 목적지에서 찾으시면 됩니다. 여기 탑승권이고 12번 게이트예요.","Yes, you'll pick it up at your final destination. Here's your boarding pass, gate twelve.","boarding pass는 탑승권입니다.",false
+"공항·비행","체크인·수하물","Me","감사합니다. 탑승 시작은 몇 시인가요?","Thank you. What time does boarding start?","boarding은 비행기 탑승 절차를 말합니다.",false
+"공항·비행","보안검색·출국심사","Partner","다음 분 앞으로 오세요. 탑승권과 여권 준비해 주세요.","Next in line, please. Have your boarding pass and passport ready.","Have ~ ready는 ~을 미리 준비하라는 표현입니다.",false
+"공항·비행","보안검색·출국심사","Me","여기 있습니다. 노트북이랑 태블릿도 가방에서 꺼내야 하나요?","Here they are. Do I need to take my laptop and tablet out of my bag?","take ~ out of ~는 ~에서 꺼내다는 뜻입니다.",false
+"공항·비행","보안검색·출국심사","Partner","네, 전자기기는 따로 바구니에 담아 주세요. 액체류도 있으신가요?","Yes, please place electronics in a separate bin. Do you have any liquids?","separate bin은 별도 검색 바구니를 뜻합니다.",false
+"공항·비행","보안검색·출국심사","Me","작은 화장품 몇 개가 지퍼백에 들어 있어요. 여기 같이 둘게요.","I have a few small toiletries in a zip-top bag. I'll put them right here.","toiletries는 세면도구·화장품류입니다.",false
+"공항·비행","보안검색·출국심사","Partner","좋습니다. 외투와 벨트도 벗어서 바구니에 올려 주세요.","Great. Please take off your jacket and belt and put them in the tray.","take off는 옷·신발·벨트를 벗다는 뜻입니다.",false
+"공항·비행","보안검색·출국심사","Me","신발도 벗어야 하나요, 아니면 신고 지나가도 되나요?","Should I take off my shoes too, or can I keep them on?","keep ~ on은 계속 착용하고 있다는 표현입니다.",false
+"공항·비행","보안검색·출국심사","Partner","운동화는 그대로 신고 스캐너를 통과하셔도 됩니다.","You can keep your sneakers on and walk through the scanner.","walk through는 통과해서 걸어가라는 뜻입니다.",false
+"공항·비행","보안검색·출국심사","Me","알겠습니다. 그런데 제 가방이 다시 확인 쪽으로 빠졌는데 괜찮은가요?","Got it. Wait, my bag went to the side lane. Is everything okay?","side lane은 추가 확인 라인을 말합니다.",false
+"공항·비행","보안검색·출국심사","Partner","물병이 남아 있어서 확인만 할게요. 비워야 하는데 버려도 될까요?","There's a water bottle inside. We need to empty it. May I discard it?","discard는 폐기하다·버리다는 격식 표현입니다.",false
+"공항·비행","보안검색·출국심사","Me","아, 깜빡했네요. 그냥 버려 주세요. 감사합니다.","Oh, I forgot about that. Please go ahead and throw it away. Thanks.","go ahead and ~는 편하게 ~하셔도 됩니다라는 표현입니다.",false
+"공항·비행","탑승구·지연문의","Partner","무엇을 도와드릴까요? 탑승권 확인해 드릴까요?","How can I help you? Would you like me to check your boarding pass?","Would you like me to ~?는 제가 ~해 드릴까요?라는 표현입니다.",false
+"공항·비행","탑승구·지연문의","Me","네, 서울행 항공편이 지연된다고 떠서요. 얼마나 늦어지나요?","Yes, it says my flight to Seoul is delayed. How long will the delay be?","be delayed는 지연되다는 뜻입니다.",false
+"공항·비행","탑승구·지연문의","Partner","기상 상황 때문에 약 40분 정도 지연될 예정입니다.","Due to weather conditions, it's delayed by about forty minutes.","due to ~는 ~때문에라는 뜻입니다.",false
+"공항·비행","탑승구·지연문의","Me","혹시 환승편을 놓칠까 봐 걱정되는데요. 시간이 충분할까요?","I'm worried I might miss my connecting flight. Will I have enough time?","connecting flight는 환승 항공편입니다.",false
+"공항·비행","탑승구·지연문의","Partner","확인해 볼게요. 환승 시간이 1시간 20분 남아서 괜찮을 것 같아요.","Let me check. You still have an hour and twenty minutes, so you should be fine.","should be fine은 괜찮을 것 같다는 자연스러운 표현입니다.",false
+"공항·비행","탑승구·지연문의","Me","다행이네요. 탑승 게이트가 바뀔 가능성도 있나요?","That's good to hear. Is there any chance the boarding gate will change?","Is there any chance ~?는 ~할 가능성이 있나요?라는 표현입니다.",false
+"공항·비행","탑승구·지연문의","Partner","지금은 24번 게이트 그대로인데, 변경되면 방송으로 안내해 드립니다.","It's still gate twenty-four for now, and we'll make an announcement if it changes.","make an announcement는 안내 방송을 하다는 뜻입니다.",false
+"공항·비행","탑승구·지연문의","Me","알겠습니다. 여기서 가까운 곳에 충전할 수 있는 자리가 있나요?","Understood. Is there a charging station near this gate?","charging station은 충전 구역입니다.",false
+"공항·비행","탑승구·지연문의","Partner","네, 바로 왼쪽 카페 옆 좌석마다 콘센트가 있어요.","Yes, there are power outlets at the seats right next to the cafe on your left.","power outlet은 전원 콘센트입니다.",false
+"공항·비행","탑승구·지연문의","Me","친절하게 안내해 주셔서 감사합니다. 방송 잘 듣고 있을게요.","Thanks for the helpful information. I'll listen closely for the announcement.","listen closely는 주의 깊게 듣다는 뜻입니다.",false
+"공항·비행","기내식·좌석요청","Partner","실례합니다, 식사 준비해 드릴까요? 치킨과 비빔밥 중에 선택하실 수 있어요.","Excuse me, would you like dinner? We have chicken or bibimbap.","would you like ~?는 정중한 권유 표현입니다.",false
+"공항·비행","기내식·좌석요청","Me","비빔밥으로 주세요. 음료는 오렌지 주스로 부탁합니다.","I'll have the bibimbap, please. And could I get an orange juice?","주문할 때 I'll have ~가 가장 자연스럽습니다.",false
+"공항·비행","기내식·좌석요청","Partner","네, 여기 비빔밥과 오렌지 주스입니다. 물도 한 잔 드릴까요?","Sure, here's your bibimbap and orange juice. Would you like some water as well?","as well은 문장 끝에서 '또한'이라는 뜻입니다.",false
+"공항·비행","기내식·좌석요청","Me","네, 생수 한 병 주시면 좋겠어요. 그리고 기내가 좀 추운데 담요 하나 받을 수 있을까요?","Yes, a bottle of water would be great. Also, it's a bit chilly. Could I have a blanket?","a bit chilly는 약간 쌀쌀하다는 표현입니다.",false
+"공항·비행","기내식·좌석요청","Partner","물론이죠. 지금 바로 담요 가져다 드릴게요.","Of course. I'll bring you a blanket right away.","right away는 곧바로라는 뜻입니다.",false
+"공항·비행","기내식·좌석요청","Me","감사합니다. 혹시 헤드폰에서 소리가 한쪽만 나오는데 바꿔주실 수 있나요?","Thank you. Also, my headphones only work on one side. Could I get another pair?","another pair는 한 쌍(이어폰·헤드폰 등)을 새로 요청할 때 씁니다.",false
+"공항·비행","기내식·좌석요청","Partner","불편을 드려 죄송해요. 새 걸로 바로 교체해 드리겠습니다.","I'm sorry about that. I'll get you a new pair right now.","get you ~는 ~을 가져다 주겠다는 뜻입니다.",false
+"공항·비행","기내식·좌석요청","Me","고맙습니다. 착륙까지 대략 얼마나 남았나요?","Thanks a lot. About how much longer until we land?","How much longer until ~?은 ~까지 얼마나 남았나요?입니다.",false
+"공항·비행","기내식·좌석요청","Partner","약 2시간 정도 남았습니다. 식사 끝나시면 트레이 치워 드릴게요.","We have about two hours left. I'll clear your tray whenever you're finished.","clear one's tray는 식판을 치워주다는 뜻입니다.",false
+"공항·비행","기내식·좌석요청","Me","네, 감사합니다. 다 먹고 나서 알려드릴게요.","Okay, thank you. I'll let you know when I'm done.","I'm done은 다 끝냈다는 일상 표현입니다.",false
+"공항·비행","입국심사·수하물찾기","Partner","어서 오세요. 여권과 입국신고서 주시겠어요?","Welcome. May I see your passport and arrival card, please?","arrival card는 입국신고서입니다.",false
+"공항·비행","입국심사·수하물찾기","Me","네, 여기 있습니다.","Sure, here you go.","짧고 자연스럽게 건넬 때 쓰는 표현입니다.",false
+"공항·비행","입국심사·수하물찾기","Partner","이번 방문 목적이 무엇인가요? 출장인가요, 여행인가요?","What is the purpose of your visit? Business or pleasure?","purpose of your visit은 입국심사 단골 질문입니다.",false
+"공항·비행","입국심사·수하물찾기","Me","회사 출장으로 왔습니다. 고객사 미팅이 예정되어 있어요.","I'm here on business. I have meetings scheduled with our client.","on business는 출장 중이라는 뜻입니다.",false
+"공항·비행","입국심사·수하물찾기","Partner","얼마나 머무실 예정이고 어디서 숙박하시나요?","How long will you be staying, and where are you staying?","staying으로 체류 기간과 숙소를 함께 묻습니다.",false
+"공항·비행","입국심사·수하물찾기","Me","4박 5일 동안 머물 예정이고 시내 힐튼 호텔에 묵습니다.","I'll be staying for four nights at the Hilton Hotel downtown.","for four nights는 4박이라는 표현입니다.",false
+"공항·비행","입국심사·수하물찾기","Partner","좋습니다. 카메라를 보시고 오른손 검지 지문을 찍어 주세요.","Okay. Please look at the camera and place your right index finger on the scanner.","index finger는 검지 손가락입니다.",false
+"공항·비행","입국심사·수하물찾기","Me","네, 지금 올렸습니다. 다 된 건가요?","Done. Is that everything?","Is that everything?은 절차가 끝났는지 확인할 때 씁니다.",false
+"공항·비행","입국심사·수하물찾기","Partner","네, 끝났습니다. 수하물은 5번 컨베이어 벨트에서 찾으시면 돼요.","You're all set. You can claim your baggage at carousel five.","carousel은 공항 수하물 회전 벨트입니다.",false
+"공항·비행","입국심사·수하물찾기","Me","감사합니다. 좋은 하루 보내세요.","Thank you. Have a great day.","마무리 인사로 자연스럽게 건네세요.",false
+"호텔·숙박","체크인·예약확인","Partner","안녕하세요, 호텔에 오신 것을 환영합니다. 체크인 도와드릴까요?","Good afternoon, welcome to the hotel. Are you checking in?","check in은 호텔 투숙 등록입니다.",false
+"호텔·숙박","체크인·예약확인","Me","네, 이중배 이름으로 예약했습니다. 여기 예약 번호예요.","Yes, I have a reservation under Jungbae Lee. Here's my confirmation number.","under + 이름은 ~ 이름으로 예약했다는 뜻입니다.",false
+"호텔·숙박","체크인·예약확인","Partner","확인되었습니다. 3박 킹 베드 금연 객실 맞으시죠?","I see your reservation. A non-smoking king room for three nights, right?","non-smoking room은 금연 객실입니다.",false
+"호텔·숙박","체크인·예약확인","Me","네, 맞아요. 혹시 높은 층의 조용한 방으로 받을 수 있을까요?","Yes, that's right. Is it possible to get a quiet room on a higher floor?","on a higher floor는 높은 층에라는 뜻입니다.",false
+"호텔·숙박","체크인·예약확인","Partner","네, 14층 안쪽 객실로 배정해 드릴게요. 보증금용 카드 주시겠어요?","Sure, I can put you on the fourteenth floor away from the elevator. May I have a card for incidentals?","incidentals는 객실 부대비용 보증금을 뜻합니다.",false
+"호텔·숙박","체크인·예약확인","Me","여기 신용카드 있습니다. 체크아웃할 때 보증금은 바로 취소되나요?","Here's my credit card. Will the deposit be released when I check out?","release a deposit은 보증금 가승인을 해제한다는 뜻입니다.",false
+"호텔·숙박","체크인·예약확인","Partner","네, 추가 이용 내역이 없으면 체크아웃 시 바로 해제됩니다.","Yes, it will be released upon checkout if there are no extra charges.","upon checkout은 체크아웃 시점에라는 표현입니다.",false
+"호텔·숙박","체크인·예약확인","Me","좋아요. 와이파이 비밀번호는 어디에 적혀 있나요?","Sounds good. Where can I find the Wi-Fi password?","Wi-Fi는 와이파이로 또렷하게 발음하세요.",false
+"호텔·숙박","체크인·예약확인","Partner","카드키 봉투 안쪽에 적혀 있습니다. 엘리베이터는 오른쪽에 있어요.","It's written inside your key card holder. The elevators are to your right.","key card holder는 카드키 종이 지갑입니다.",false
+"호텔·숙박","체크인·예약확인","Me","감사합니다. 편히 쉬겠습니다.","Thank you. I appreciate your help.","I appreciate your help는 정중한 감사 표현입니다.",false
+"호텔·숙박","어메니티·객실요청","Partner","프런트 데스크입니다. 무엇을 도와드릴까요?","Front desk, how may I help you?","프런트 연결 시 기본 인사입니다.",false
+"호텔·숙박","어메니티·객실요청","Me","안녕하세요, 1408호인데요. 수건 두 장과 생수 두 병 더 받을 수 있을까요?","Hi, this is room fourteen oh eight. Could I get two extra towels and two bottles of water?","방 번호의 0은 보통 oh로 읽습니다.",false
+"호텔·숙박","어메니티·객실요청","Partner","네, 알겠습니다. 추가로 필요하신 물품이 있으신가요?","Certainly. Is there anything else you need?","Is there anything else ~?는 더 필요한 것이 있는지 묻는 표현입니다.",false
+"호텔·숙박","어메니티·객실요청","Me","혹시 칫솔 세트랑 휴대폰 충전 어댑터도 빌릴 수 있나요?","Could I also get a toothbrush kit and borrow a phone charger adapter?","borrow는 잠시 빌릴 때 사용합니다.",false
+"호텔·숙박","어메니티·객실요청","Partner","칫솔은 무료로 드리고, 어댑터는 대여 가능하세요. 어떤 타입인가요?","Toothbrushes are complimentary, and we can lend you an adapter. What type do you need?","complimentary는 호텔 무료 제공을 뜻합니다.",false
+"호텔·숙박","어메니티·객실요청","Me","USB-C 타입이면 됩니다. 방으로 가져다 주시나요?","USB-C would be great. Will someone bring them to my room?","bring ~ to my room은 객실 배달 요청입니다.",false
+"호텔·숙박","어메니티·객실요청","Partner","네, 10분 안에 하우스키핑 직원이 가져다 드릴게요.","Yes, housekeeping will deliver them within ten minutes.","within ten minutes는 10분 이내에라는 뜻입니다.",false
+"호텔·숙박","어메니티·객실요청","Me","감사합니다. 내일 아침 7시에 모닝콜도 예약할 수 있을까요?","Thank you. Could I also schedule a wake-up call for seven AM tomorrow?","wake-up call은 모닝콜입니다.",false
+"호텔·숙박","어메니티·객실요청","Partner","네, 내일 오전 7시로 모닝콜 설정해 두었습니다.","Sure, I've set a wake-up call for seven AM tomorrow.","set a wake-up call은 모닝콜을 설정하다는 뜻입니다.",false
+"호텔·숙박","어메니티·객실요청","Me","빠르게 처리해 주셔서 감사합니다.","Thanks for taking care of that so quickly.","take care of는 일을 처리해 준다는 자연스러운 표현입니다.",false
+"호텔·숙박","시설·조식문의","Partner","안녕하세요, 무엇을 도와드릴까요?","Hello, how can I assist you today?","assist는 help보다 조금 더 정중한 표현입니다.",false
+"호텔·숙박","시설·조식문의","Me","내일 아침 조식 시간과 장소가 어떻게 되나요?","What time and where is breakfast served tomorrow morning?","be served는 식사가 제공되다는 뜻입니다.",false
+"호텔·숙박","시설·조식문의","Partner","조식은 2층 레스토랑에서 오전 6시 30분부터 10시까지 운영합니다.","Breakfast is served on the second floor from six thirty to ten AM.","from A to B로 운영 시간을 말합니다.",false
+"호텔·숙박","시설·조식문의","Me","제 예약에 조식이 포함되어 있는지 확인해 주실 수 있나요?","Could you check if breakfast is included in my reservation?","be included in ~는 ~에 포함되다는 뜻입니다.",false
+"호텔·숙박","시설·조식문의","Partner","확인해 보니 포함되어 있어요. 입구에서 방 번호만 말씀하시면 됩니다.","Yes, it's included. Just give them your room number at the entrance.","give them your room number는 방 번호를 알려주라는 뜻입니다.",false
+"호텔·숙박","시설·조식문의","Me","좋네요. 헬스장과 세탁실은 몇 시까지 이용할 수 있나요?","Great. How late are the gym and laundry room open?","How late is ~ open?은 몇 시까지 여는지 묻는 표현입니다.",false
+"호텔·숙박","시설·조식문의","Partner","헬스장은 24시간 운영이고, 세탁 서비스는 밤 9시까지 접수됩니다.","The gym is open twenty-four hours, and laundry service is available until nine PM.","twenty-four hours는 24시간 운영입니다.",false
+"호텔·숙박","시설·조식문의","Me","헬스장 들어갈 때 객실 카드키가 필요한가요?","Do I need my room key card to get into the gym?","get into ~는 ~에 출입하다는 뜻입니다.",false
+"호텔·숙박","시설·조식문의","Partner","네, 입구 리더기에 카드키를 대시면 문이 열립니다.","Yes, just tap your key card on the reader at the door.","tap your card는 카드를 태그하라는 뜻입니다.",false
+"호텔·숙박","시설·조식문의","Me","알겠습니다. 자세히 알려주셔서 고맙습니다.","Got it. Thanks for the details.","Thanks for the details는 상세 안내에 대한 감사 표현입니다.",false
+"호텔·숙박","객실문제·해결요청","Partner","프런트 데스크입니다. 어떤 도움이 필요하신가요?","Front desk, how can I help you?","문제 접수 시 기본 응대입니다.",false
+"호텔·숙박","객실문제·해결요청","Me","1408호인데요. 에어컨 온도를 내려도 찬 바람이 안 나와요.","This is room fourteen oh eight. The air conditioner isn't blowing cold air even when I lower the temperature.","blow cold air는 찬 바람이 나오다는 표현입니다.",false
+"호텔·숙박","객실문제·해결요청","Partner","불편을 드려 정말 죄송합니다. 점검 기사를 바로 올려 보내 드릴까요?","I'm very sorry for the inconvenience. Would you like me to send maintenance up right away?","maintenance는 호텔 시설 정비팀입니다.",false
+"호텔·숙박","객실문제·해결요청","Me","네, 부탁드립니다. 그리고 욕실 배수도 조금 느린 것 같아요.","Yes, please. Also, the bathroom sink seems to drain pretty slowly.","drain slowly는 물이 천천히 빠진다는 뜻입니다.",false
+"호텔·숙박","객실문제·해결요청","Partner","같이 확인하도록 전달하겠습니다. 지금 방에 계신가요?","I'll have them check that too. Are you in the room right now?","have them check는 그들이 확인하게 하겠다는 표현입니다.",false
+"호텔·숙박","객실문제·해결요청","Me","네, 지금 방에 있어요. 만약 수리가 오래 걸리면 방을 바꿀 수도 있나요?","Yes, I'm here now. If it takes a long time to fix, could I switch rooms?","switch rooms는 객실을 변경한다는 뜻입니다.",false
+"호텔·숙박","객실문제·해결요청","Partner","물론이죠. 바로 해결이 안 되면 같은 등급의 다른 객실로 옮겨 드릴게요.","Of course. If we can't fix it quickly, we'll move you to another room of the same type.","move you to ~는 다른 방으로 옮겨드린다는 표현입니다.",false
+"호텔·숙박","객실문제·해결요청","Me","다행이네요. 기사님 오시기 전에 인터폰 주시나요?","That's reassuring. Will the technician call before coming up?","reassuring은 안심이 된다는 표현입니다.",false
+"호텔·숙박","객실문제·해결요청","Partner","네, 올라가기 전에 먼저 전화드리고 노크할 겁니다.","Yes, he'll call first and knock when he arrives.","knock은 문을 두드리다는 뜻입니다.",false
+"호텔·숙박","객실문제·해결요청","Me","신경 써 주셔서 감사합니다. 기다리고 있을게요.","Thank you for handling this. I'll be waiting.","handle은 문제를 처리하다는 뜻입니다.",false
+"호텔·숙박","체크아웃·짐보관","Partner","좋은 아침입니다. 체크아웃 도와드릴까요?","Good morning. Are you ready to check out?","check out은 퇴실 절차입니다.",false
+"호텔·숙박","체크아웃·짐보관","Me","네, 1408호 체크아웃하려고요. 여기 카드키 두 장입니다.","Yes, I'd like to check out of room fourteen oh eight. Here are both key cards.","both key cards는 카드키 두 장 모두를 뜻합니다.",false
+"호텔·숙박","체크아웃·짐보관","Partner","감사합니다. 미니바나 객실 내 추가 이용하신 항목 있으신가요?","Thank you. Did you use anything from the minibar?","minibar는 객실 내 유료 음료·간식입니다.",false
+"호텔·숙박","체크아웃·짐보관","Me","아니요, 아무것도 이용하지 않았어요. 영수증을 이메일로 받을 수 있을까요?","No, I didn't use anything. Could you email me the receipt?","email me ~는 이메일로 보내달라는 표현입니다.",false
+"호텔·숙박","체크아웃·짐보관","Partner","네, 등록된 이메일 주소로 보내 드렸습니다. 종이 영수증도 필요하신가요?","Sure, I've sent it to the email on file. Do you need a printed copy too?","email on file은 등록된 이메일입니다.",false
+"호텔·숙박","체크아웃·짐보관","Me","회사 제출용으로 종이 영수증도 한 장 부탁드릴게요.","Yes, I'd like a printed copy for my company expense report.","expense report는 출장 경비 정산서입니다.",false
+"호텔·숙박","체크아웃·짐보관","Partner","여기 인쇄해 드렸습니다. 공항까지 가실 교통편은 준비되셨나요?","Here you go. Do you need any help with transportation to the airport?","transportation은 교통편입니다.",false
+"호텔·숙박","체크아웃·짐보관","Me","비행기가 저녁이라서 오후 4시까지 짐을 좀 맡겨둘 수 있을까요?","My flight is tonight, so could I store my luggage here until four PM?","store my luggage는 짐을 보관한다는 뜻입니다.",false
+"호텔·숙박","체크아웃·짐보관","Partner","물론이죠. 여기 짐 보관표 드릴게요. 찾으실 때 보여주세요.","Of course. Here's your claim ticket. Just show this when you pick it up.","claim ticket은 수하물 보관증입니다.",false
+"호텔·숙박","체크아웃·짐보관","Me","정말 감사합니다. 덕분에 편하게 잘 지냈어요.","Thank you so much. I had a very comfortable stay.","had a comfortable stay는 잘 머물렀다는 인사입니다.",false
+"식당·카페","자리안내·웨이팅","Partner","어서 오세요! 몇 분이신가요?","Welcome! How many in your party?","party는 식당에서 일행이라는 뜻으로 자주 씁니다.",false
+"식당·카페","자리안내·웨이팅","Me","두 명입니다. 예약은 안 했는데 지금 바로 앉을 수 있을까요?","Table for two, please. We don't have a reservation. Is there a wait?","Is there a wait?는 대기 시간이 있는지 묻는 표현입니다.",false
+"식당·카페","자리안내·웨이팅","Partner","지금 만석이라 15분 정도 기다리셔야 합니다. 괜찮으실까요?","We're full right now, so it'll be about a fifteen-minute wait. Is that okay?","fifteen-minute wait는 15분 대기입니다.",false
+"식당·카페","자리안내·웨이팅","Me","네, 괜찮아요. 대기 명단에 이름 올려주세요.","That's fine. Please put us on the waitlist.","put us on the waitlist는 대기 명단에 올려달라는 표현입니다.",false
+"식당·카페","자리안내·웨이팅","Partner","성함을 어떻게 적어 드릴까요? 자리 나면 불러 드릴게요.","What name should I put it under? I'll call you when your table is ready.","What name should I put it under?는 어떤 이름으로 적을지 묻는 말입니다.",false
+"식당·카페","자리안내·웨이팅","Me","JB로 적어 주세요. 혹시 야외 테라스 자리가 더 빨리 나나요?","Under JB, please. Would a patio table be faster?","patio table은 야외 테라스 좌석입니다.",false
+"식당·카페","자리안내·웨이팅","Partner","아, 테라스 자리는 지금 바로 안내해 드릴 수 있어요. 나가 보시겠어요?","Actually, we have a patio table available right now. Would you like to take it?","available right now는 지금 바로 가능하다는 뜻입니다.",false
+"식당·카페","자리안내·웨이팅","Me","네, 좋아요! 거기로 앉을게요.","Yes, that sounds great! We'll take that.","We'll take that은 그걸로 하겠다는 표현입니다.",false
+"식당·카페","자리안내·웨이팅","Partner","이쪽으로 따라오세요. 여기 메뉴판이고, 서버가 곧 올 겁니다.","Follow me this way. Here are your menus, and your server will be right with you.","be right with you는 곧 응대하겠다는 표현입니다.",false
+"식당·카페","자리안내·웨이팅","Me","감사합니다. 우선 물 두 잔 먼저 주실 수 있나요?","Thank you. Could we start with two glasses of water?","start with ~는 먼저 ~을 주문할 때 씁니다.",false
+"식당·카페","메뉴추천·알레르기","Partner","안녕하세요, 주문하실 준비 되셨나요?","Hi there, are you ready to order?","are you ready to order?는 식당 단골 표현입니다.",false
+"식당·카페","메뉴추천·알레르기","Me","아직 고민 중이에요. 여기서 제일 인기 있는 메뉴가 뭔가요?","Not quite yet. What's the most popular dish here?","Not quite yet은 아직 다 못 정했다는 표현입니다.",false
+"식당·카페","메뉴추천·알레르기","Partner","그릴드 연어 스테이크랑 트러플 파스타가 가장 잘 나갑니다.","Our grilled salmon and truffle pasta are the bestsellers.","bestseller는 가장 잘 팔리는 메뉴입니다.",false
+"식당·카페","메뉴추천·알레르기","Me","둘 다 맛있어 보이네요. 혹시 파스타에 땅콩이나 견과류가 들어가나요?","They both sound delicious. Does the pasta contain any peanuts or tree nuts?","contain은 ~을 포함하다라는 뜻입니다.",false
+"식당·카페","메뉴추천·알레르기","Partner","견과류는 안 들어가지만 크림과 치즈가 들어갑니다. 알레르기가 있으신가요?","No nuts, just cream and cheese. Do you have a food allergy?","food allergy는 음식 알레르기입니다.",false
+"식당·카페","메뉴추천·알레르기","Me","네, 제가 땅콩 알레르기가 있어서요. 연어 스테이크로 주문할게요.","Yes, I'm allergic to peanuts. I'll go with the grilled salmon.","be allergic to ~는 ~에 알레르기가 있다는 뜻입니다.",false
+"식당·카페","메뉴추천·알레르기","Partner","알겠습니다, 주방에 꼭 전달할게요. 사이드 메뉴는 어떤 걸로 하시겠어요?","Got it, I'll let the kitchen know. What would you like for your side?","side는 곁들임 메뉴입니다.",false
+"식당·카페","메뉴추천·알레르기","Me","구운 채소로 주세요. 소스는 따로 담아주실 수 있나요?","I'll have the roasted vegetables. Could I get the sauce on the side?","on the side는 소스를 따로 달라는 필수 표현입니다.",false
+"식당·카페","메뉴추천·알레르기","Partner","네, 소스 따로 준비해 드릴게요. 음료는 필요하신가요?","Sure, sauce on the side. Can I get you anything to drink?","Can I get you ~?는 ~을 가져다 드릴까요?입니다.",false
+"식당·카페","메뉴추천·알레르기","Me","탄산수에 레몬 한 조각 넣어서 주세요. 감사합니다.","Sparkling water with a slice of lemon, please. Thank you.","sparkling water는 탄산수입니다.",false
+"식당·카페","카페음료·커스텀주문","Partner","어서 오세요! 어떤 음료로 준비해 드릴까요?","Hi, welcome in! What can I get started for you?","카페에서 주문받을 때 가장 흔한 인사입니다.",false
+"식당·카페","카페음료·커스텀주문","Me","아이스 아메리카노 톨 사이즈 한 잔 주세요.","Can I get a tall iced Americano, please?","크기-온도-음료 순으로 말하면 자연스럽습니다.",false
+"식당·카페","카페음료·커스텀주문","Partner","네, 샷 추가나 시럽 필요하신가요?","Sure, would you like an extra shot or any syrup?","extra shot은 에스프레소 샷 추가입니다.",false
+"식당·카페","카페음료·커스텀주문","Me","시럽은 빼주시고 얼음은 조금만 넣어주세요.","No syrup, please, and could you go light on the ice?","go light on ~는 ~을 적게 넣어달라는 현지 표현입니다.",false
+"식당·카페","카페음료·커스텀주문","Partner","얼음 적게 넣어드릴게요. 디카페인도 있는데 기본 원두로 드릴까요?","Light ice, got it. Regular espresso or decaf?","decaf는 디카페인입니다.",false
+"식당·카페","카페음료·커스텀주문","Me","디카페인으로 바꿀 수 있나요? 그리고 크루아상 하나도 같이 주세요.","Can I make it decaf? And I'll also take a croissant.","make it ~는 ~으로 해달라는 표현입니다.",false
+"식당·카페","카페음료·커스텀주문","Partner","네, 크루아상은 따뜻하게 데워 드릴까요?","Sure, would you like the croissant warmed up?","warmed up은 데워드린다는 뜻입니다.",false
+"식당·카페","카페음료·커스텀주문","Me","네, 데워 주세요. 여기서 먹고 갈게요.","Yes, please heat it up. It's for here.","for here는 매장 식사, to go는 포장입니다.",false
+"식당·카페","카페음료·커스텀주문","Partner","총 9달러 50센트입니다. 성함 알려주시면 음료 나올 때 불러드릴게요.","Your total is nine fifty. Can I get a name for the order?","nine fifty처럼 달러·센트를 줄여 말합니다.",false
+"식당·카페","카페음료·커스텀주문","Me","JB입니다. 카드로 결제할게요.","It's JB. I'll pay by card.","pay by card는 카드 결제입니다.",false
+"식당·카페","추가요청·리필","Partner","식사는 입맛에 맞으신가요?","How is everything tasting so far?","식사 중간에 서버가 맛을 물어볼 때 씁니다.",false
+"식당·카페","추가요청·리필","Me","정말 맛있어요! 혹시 냅킨 좀 더 주실 수 있나요?","Everything is delicious! Could we get some extra napkins, please?","extra napkins는 추가 냅킨입니다.",false
+"식당·카페","추가요청·리필","Partner","네, 바로 가져다 드릴게요. 음료 리필도 해드릴까요?","Of course, I'll bring those right over. Would you like a refill on your drink?","bring ~ right over는 곧 가져다 주겠다는 뜻입니다.",false
+"식당·카페","추가요청·리필","Me","네, 아이스티 한 잔 리필 부탁드려요. 그리고 앞접시 하나만 더 주실래요?","Yes, I'd love a refill on my iced tea. Could we also get an extra small plate?","small plate는 앞접시입니다.",false
+"식당·카페","추가요청·리필","Partner","알겠습니다. 핫소스나 후추도 필요하신가요?","Sure thing. Do you need any hot sauce or black pepper?","Sure thing은 '물론이죠'의 캐주얼한 표현입니다.",false
+"식당·카페","추가요청·리필","Me","후추만 좀 주시면 좋겠어요. 아, 그리고 이 스테이크가 생각보다 덜 익었어요.","Just black pepper, please. Actually, this steak is a little undercooked.","undercooked는 덜 익었다는 표현입니다.",false
+"식당·카페","추가요청·리필","Partner","죄송합니다! 미디엄으로 조금 더 익혀서 바로 다시 드릴게요.","I'm so sorry about that! Let me take it back and have it cooked to medium.","have it cooked to medium은 미디엄으로 익혀오겠다는 뜻입니다.",false
+"식당·카페","추가요청·리필","Me","감사합니다. 서두르지 않으셔도 돼요.","Thank you. No rush at all.","No rush는 서두르지 않아도 된다는 배려 표현입니다.",false
+"식당·카페","추가요청·리필","Partner","금방 준비해 드리겠습니다. 잠시만 기다려 주세요.","I'll have it right back out to you. Just a moment.","right back out은 금방 다시 내오겠다는 뜻입니다.",false
+"식당·카페","추가요청·리필","Me","네, 신경 써 주셔서 고맙습니다.","Thanks for taking care of it.","친절하게 마무리하세요.",false
+"식당·카페","계산·영수증·포장","Partner","식사 다 마치셨나요? 디저트나 커피 더 필요하신가요?","Are you all finished? Would you like any dessert or coffee?","all finished는 식사가 끝났는지 묻는 표현입니다.",false
+"식당·카페","계산·영수증·포장","Me","아니요, 배불러요. 계산서 좀 가져다 주시겠어요?","No, I'm full. Could we get the check, please?","미국에서는 계산서를 보통 check 또는 bill이라고 합니다.",false
+"식당·카페","계산·영수증·포장","Partner","네, 여기 계산서입니다. 남은 음식은 포장해 드릴까요?","Here's your check. Would you like a box for the leftovers?","leftovers는 남은 음식입니다.",false
+"식당·카페","계산·영수증·포장","Me","네, 파스타가 좀 남아서 포장 용기 하나 부탁드려요.","Yes, could I get a to-go box for the leftover pasta?","to-go box는 포장 용기입니다.",false
+"식당·카페","계산·영수증·포장","Partner","여기 포장 용기 드릴게요. 결제는 한 번에 하시나요, 나눠서 하시나요?","Here's a box for you. Will you be paying together or separately?","pay separately는 각자 계산(더치페이)입니다.",false
+"식당·카페","계산·영수증·포장","Me","카드로 각자 반반 나눠서 결제할 수 있을까요?","Could we split the bill evenly on two cards?","split the bill evenly는 금액을 반반 나눈다는 뜻입니다.",false
+"식당·카페","계산·영수증·포장","Partner","물론이죠. 카드 두 장 주시면 처리해 드릴게요.","No problem. I can take both cards and run them for you.","run a card는 카드를 결제 처리한다는 뜻입니다.",false
+"식당·카페","계산·영수증·포장","Me","여기 있습니다. 혹시 계산서에 팁이 이미 포함되어 있나요?","Here they are. Is gratuity already included on the bill?","gratuity는 서비스 팁을 뜻합니다.",false
+"식당·카페","계산·영수증·포장","Partner","아니요, 팁은 포함되어 있지 않아서 원하시는 만큼 적어주시면 됩니다.","No, gratuity isn't included, so you can add whatever you'd like.","add whatever you'd like는 원하는 만큼 추가하라는 표현입니다.",false
+"식당·카페","계산·영수증·포장","Me","알겠습니다. 음식 정말 맛있게 잘 먹었습니다.","Got it. Thank you, the meal was wonderful.","식사 후 좋은 인상을 남기는 인사입니다.",false
+"교통·길찾기","지하철·티켓구매","Partner","안녕하세요, 티켓 구매 도와드릴까요?","Hi, do you need help buying a ticket?","지하철역 안내원과의 대화입니다.",false
+"교통·길찾기","지하철·티켓구매","Me","네, 시청역까지 가는 편도 표 한 장 사고 싶어요.","Yes, I'd like to buy a one-way ticket to City Hall Station.","one-way ticket은 편도, round-trip은 왕복입니다.",false
+"교통·길찾기","지하철·티켓구매","Partner","시청역이면 2구간이라 3달러 50센트입니다. 교통카드도 필요하신가요?","City Hall is in zone two, so it's three fifty. Do you need a transit card?","transit card는 교통카드입니다.",false
+"교통·길찾기","지하철·티켓구매","Me","며칠 동안 계속 탈 거라서 충전식 교통카드로 사는 게 나을까요?","I'll be riding for a few days. Should I get a reloadable transit card?","reloadable은 재충전 가능한이라는 뜻입니다.",false
+"교통·길찾기","지하철·티켓구매","Partner","네, 그게 훨씬 편해요. 카드값 2달러에 20달러 충전해 드릴까요?","Yes, that's much easier. Would you like to load twenty dollars plus the two-dollar card fee?","load + 금액은 카드에 충전한다는 표현입니다.",false
+"교통·길찾기","지하철·티켓구매","Me","네, 그렇게 해주세요. 신용카드 결제 되나요?","Yes, please. Do you accept credit cards?","Do you accept ~?는 결제 수단 확인 표현입니다.",false
+"교통·길찾기","지하철·티켓구매","Partner","네, 단말기에 카드를 대 주세요. 영수증도 드릴까요?","Yes, just tap your card on the terminal. Would you like a receipt?","terminal은 결제 단말기입니다.",false
+"교통·길찾기","지하철·티켓구매","Me","네, 영수증 주세요. 시청역 가려면 몇 번 플랫폼으로 가야 하나요?","Yes, please. Which platform do I take to go to City Hall?","Which platform ~?은 몇 번 승강장인지 묻는 표현입니다.",false
+"교통·길찾기","지하철·티켓구매","Partner","에스컬레이터 타고 내려가서 2번 플랫폼 북행 열차를 타시면 됩니다.","Go down the escalator to platform two and take the northbound train.","northbound는 북쪽 방면입니다.",false
+"교통·길찾기","지하철·티켓구매","Me","감사합니다. 몇 정거장이나 가야 하나요?","Thank you. How many stops is it from here?","How many stops?는 몇 정거장인지 묻는 필수 표현입니다.",false
+"교통·길찾기","길찾기·환승문의","Partner","무슨 일이세요? 길 찾고 계신가요?","Hi, are you looking for somewhere?","길을 묻는 상황을 자연스럽게 시작합니다.",false
+"교통·길찾기","길찾기·환승문의","Me","실례지만 중앙역으로 가는 가장 빠른 길을 알려주실 수 있나요?","Excuse me, could you tell me the fastest way to Central Station?","the fastest way to ~는 ~로 가는 가장 빠른 길입니다.",false
+"교통·길찾기","길찾기·환승문의","Partner","여기서 그린 라인을 타고 세 정거장 가서 블루 라인으로 갈아타세요.","Take the Green Line for three stops and transfer to the Blue Line.","transfer to ~는 ~로 환승하다는 뜻입니다.",false
+"교통·길찾기","길찾기·환승문의","Me","환승역 이름이 무엇인가요?","What is the name of the transfer station?","transfer station은 환승역입니다.",false
+"교통·길찾기","길찾기·환승문의","Partner","파크 스트리트역이에요. 표지판이 잘 되어 있어서 찾기 쉬워요.","It's Park Street Station. Just follow the blue signs, it's easy to find.","follow the signs는 표지판을 따라가라는 표현입니다.",false
+"교통·길찾기","길찾기·환승문의","Me","거기서 걸어서 가면 얼마나 걸릴까요?","How long would it take to walk from there?","How long does it take to ~?는 소요 시간 질문입니다.",false
+"교통·길찾기","길찾기·환승문의","Partner","역에서 나와서 직진으로 두 블록만 걸으면 5분도 안 걸려요.","Once you exit the station, walk straight for two blocks. It takes less than five minutes.","walk straight for two blocks는 두 블록 직진입니다.",false
+"교통·길찾기","길찾기·환승문의","Me","혹시 몇 번 출구로 나가야 하나요?","Which exit should I take?","Which exit ~?은 몇 번 출구인지 묻는 표현입니다.",false
+"교통·길찾기","길찾기·환승문의","Partner","3번 출구로 나가시면 바로 오른편에 큰 시계탑이 보일 거예요.","Take exit three, and you'll see a big clock tower right on your right.","right on your right는 바로 오른쪽에라는 뜻입니다.",false
+"교통·길찾기","길찾기·환승문의","Me","덕분에 쉽게 찾을 수 있겠어요. 정말 감사합니다!","That makes it so easy to find. Thank you so much!","상대방 설명에 감사할 때 자연스럽게 쓰세요.",false
+"교통·길찾기","택시·우버이용","Partner","안녕하세요! 어디로 모셔다 드릴까요?","Hi there! Where are we headed today?","Where are we headed?는 기사님이 목적지를 묻는 친근한 표현입니다.",false
+"교통·길찾기","택시·우버이용","Me","안녕하세요, 공항 제2터미널로 가주세요. 이중배 맞으시죠?","Hi, Terminal Two at the airport, please. Are you confirming for Jungbae?","터미널 번호를 먼저 또렷이 말하세요.",false
+"교통·길찾기","택시·우버이용","Partner","네, 맞아요. 트렁크에 캐리어 실어 드릴게요. 안전벨트 매주세요.","Yes, that's right. Let me put your suitcase in the trunk. Please buckle up.","buckle up은 안전벨트를 매라는 표현입니다.",false
+"교통·길찾기","택시·우버이용","Me","감사합니다. 지금 길이 많이 막히나요? 얼마나 걸릴까요?","Thanks. Is traffic heavy right now? How long will it take?","heavy traffic은 교통 체증이 심하다는 뜻입니다.",false
+"교통·길찾기","택시·우버이용","Partner","고속도로가 조금 막혀서 35분 정도 걸릴 것 같아요. 급하신가요?","The highway is a bit backed up, so about thirty-five minutes. Are you in a hurry?","backed up은 도로가 밀린다는 현지 표현입니다.",false
+"교통·길찾기","택시·우버이용","Me","조금 여유는 있는데, 가능하면 가장 빠른 길로 부탁드려요. 그리고 에어컨 바람을 살짝만 줄여주실 수 있나요?","I have some buffer time, but please take the fastest route. Also, could you turn down the AC a bit?","turn down은 세기·볼륨을 낮춘다는 표현입니다.",false
+"교통·길찾기","택시·우버이용","Partner","물론이죠, 지금 줄였어요. 제2터미널 어느 항공사 구역에 내려드릴까요?","Sure thing, I just turned it down. Which airline area at Terminal Two?","drop off할 항공사 구역을 확인합니다.",false
+"교통·길찾기","택시·우버이용","Me","대한항공 출발 구역 앞에서 내려주세요.","Please drop me off near the Korean Air departures area.","drop me off는 나를 내려달라는 필수 표현입니다.",false
+"교통·길찾기","택시·우버이용","Partner","다 왔습니다. 트렁크 열어 드릴게요. 안전한 여행 되세요!","We're here. I'll pop the trunk for you. Have a safe flight!","pop the trunk는 트렁크를 열어준다는 표현입니다.",false
+"교통·길찾기","택시·우버이용","Me","감사합니다! 안전 운전하세요.","Thank you so much! Drive safely.","기사님께 건네는 마무리 인사입니다.",false
+"교통·길찾기","버스·정류장확인","Partner","네, 어서 타세요. 어디까지 가시나요?","Hop on. Where are you heading?","Hop on은 버스에 어서 타라는 표현입니다.",false
+"교통·길찾기","버스·정류장확인","Me","이 버스가 시립 박물관으로 가나요?","Does this bus go to the City Museum?","Does this bus go to ~?는 노선 확인 필수 표현입니다.",false
+"교통·길찾기","버스·정류장확인","Partner","네, 갑니다. 박물관 바로 앞 정류장에 서요.","Yes, it does. It stops right in front of the museum.","right in front of는 바로 앞에라는 뜻입니다.",false
+"교통·길찾기","버스·정류장확인","Me","요금이 얼마인가요? 현금 말고 카드로 찍어도 되나요?","How much is the fare? Can I tap my card instead of using cash?","fare는 대중교통 요금입니다.",false
+"교통·길찾기","버스·정류장확인","Partner","요금은 2달러 50센트고, 저기 노란 단말기에 카드 대시면 됩니다.","The fare is two fifty, and you can tap your card on the yellow reader.","reader는 카드 단말기입니다.",false
+"교통·길찾기","버스·정류장확인","Me","찍었습니다. 박물관 정류장에 도착하면 알려주실 수 있나요?","Got it. Could you let me know when we get to the museum stop?","let me know when ~은 ~할 때 알려달라는 표현입니다.",false
+"교통·길찾기","버스·정류장확인","Partner","네, 6정거장 뒤예요. 안내판에 Museum이라고 뜰 때 벨 누르시면 됩니다.","Sure, it's six stops away. Just press the stop button when you see Museum on the screen.","press the stop button은 하차 벨을 누른다는 뜻입니다.",false
+"교통·길찾기","버스·정류장확인","Me","알겠습니다. 내릴 때는 뒤쪽 문으로 나가면 되나요?","Okay. Should I exit through the back door?","exit through ~는 ~을 통해 나가다는 뜻입니다.",false
+"교통·길찾기","버스·정류장확인","Partner","네, 뒷문으로 내리시면 됩니다. 자리에 앉아 계세요.","Yes, please use the rear door. Go ahead and take a seat.","rear door는 뒷문입니다.",false
+"교통·길찾기","버스·정류장확인","Me","친절하게 알려주셔서 감사합니다.","Thank you for being so helpful.","기사님께 감사 인사를 건넵니다.",false
+"교통·길찾기","렌터카·인수반납","Partner","안녕하세요, 렌터카 픽업 도와드릴까요? 운전면허증과 예약서 보여주세요.","Hello, here to pick up a rental car? May I see your driver's license and reservation?","pick up은 차량 인수입니다.",false
+"교통·길찾기","렌터카·인수반납","Me","네, 여기 국제운전면허증과 한국 면허증, 그리고 여권입니다.","Yes, here's my international driving permit, my Korean license, and my passport.","international driving permit은 국제운전면허증입니다.",false
+"교통·길찾기","렌터카·인수반납","Partner","확인되었습니다. 예약하신 중형 세단으로 준비돼 있어요. 완전 면책 보험 추가하실 건가요?","Everything looks good. Your mid-size sedan is ready. Would you like to add full coverage insurance?","full coverage insurance는 완전 면책 보험입니다.",false
+"교통·길찾기","렌터카·인수반납","Me","네, 마음 편하게 완전 보험으로 추가할게요. 하루에 얼마인가요?","Yes, I'd like full coverage for peace of mind. How much is it per day?","for peace of mind는 안심하기 위해라는 좋은 표현입니다.",false
+"교통·길찾기","렌터카·인수반납","Partner","하루 25달러 추가됩니다. 연료는 가득 채워서 반납하시는 조건이에요.","It's twenty-five dollars a day. It's a full-to-full fuel policy.","full-to-full은 가득 받아서 가득 반납하는 조건입니다.",false
+"교통·길찾기","렌터카·인수반납","Me","알겠습니다. 차에 타기 전에 흠집 있는지 같이 확인해도 될까요?","Got it. Can we inspect the car for any scratches before I drive off?","inspect for scratches는 흠집을 사전 점검하는 것입니다.",false
+"교통·길찾기","렌터카·인수반납","Partner","물론이죠. 뒷범퍼 왼쪽에 작은 긁힘 하나 있는데 기록해 두겠습니다.","Of course. There's a small scratch on the left rear bumper. I'll note it on the form.","note it on the form은 서류에 기록해 둔다는 뜻입니다.",false
+"교통·길찾기","렌터카·인수반납","Me","감사합니다. 내비게이션은 애플 카플레이 연결되나요?","Thanks. Does the car support Apple CarPlay?","support는 기능을 지원한다는 뜻입니다.",false
+"교통·길찾기","렌터카·인수반납","Partner","네, USB 케이블 연결하시면 바로 됩니다. 반납은 일요일 오후 5시까지입니다.","Yes, just plug in a USB cable. Your return is due Sunday at five PM.","due는 마감·반납 기한을 뜻합니다.",false
+"교통·길찾기","렌터카·인수반납","Me","확인했습니다. 안전 운전해서 제시간에 반납할게요.","Confirmed. I'll drive safely and return it on time.","on time은 정시에라는 표현입니다.",false
+"쇼핑·편의","의류·사이즈문의","Partner","어서 오세요! 찾으시는 물건 있으시면 편하게 말씀해 주세요.","Welcome in! Let me know if you're looking for anything specific.","anything specific은 특정하게 찾는 물건입니다.",false
+"쇼핑·편의","의류·사이즈문의","Me","감사합니다. 이 네이비 재킷 미디엄 사이즈가 있을까요?","Thanks. Do you have this navy jacket in a medium?","in a medium처럼 사이즈 앞에 in을 씁니다.",false
+"쇼핑·편의","의류·사이즈문의","Partner","잠시만요, 창고에 재고 있는지 확인해 볼게요.","Let me check if we have one in the back.","in the back은 매장 뒤 창고 재고를 뜻합니다.",false
+"쇼핑·편의","의류·사이즈문의","Me","네, 감사합니다. 혹시 다른 색상도 나오나요?","Thank you. Does it come in any other colors?","come in + 색상은 다른 색이 나오는지 묻는 표현입니다.",false
+"쇼핑·편의","의류·사이즈문의","Partner","미디엄 하나 찾았어요! 차콜 그레이 색상도 있습니다. 입어보시겠어요?","I found one medium! It also comes in charcoal gray. Would you like to try it on?","try it on은 옷을 입어본다는 뜻입니다.",false
+"쇼핑·편의","의류·사이즈문의","Me","네, 입어볼게요. 피팅룸이 어디 있나요?","Yes, I'd like to try it on. Where are the fitting rooms?","fitting room은 탈의실입니다.",false
+"쇼핑·편의","의류·사이즈문의","Partner","저쪽 끝 오른쪽에 있습니다. 사이즈가 안 맞으면 말씀해 주세요.","They're right over there in the back right corner. Let me know if you need another size.","another size는 다른 사이즈입니다.",false
+"쇼핑·편의","의류·사이즈문의","Me","입어봤는데 어깨가 조금 끼네요. 라지 사이즈로 한 번만 입어봐도 될까요?","It feels a bit tight in the shoulders. Could I try a large instead?","tight in the shoulders는 어깨가 끼다는 표현입니다.",false
+"쇼핑·편의","의류·사이즈문의","Partner","여기 라지 사이즈입니다. 훨씬 편하게 맞으실 거예요.","Here's a large. This should fit much more comfortably.","fit comfortably는 편하게 맞는다는 뜻입니다.",false
+"쇼핑·편의","의류·사이즈문의","Me","오, 라지가 딱 좋네요! 이걸로 살게요.","Oh, the large fits great! I'll take this one.","I'll take this one은 이걸로 사겠다는 표현입니다.",false
+"쇼핑·편의","교환·환불요청","Partner","안녕하세요, 무엇을 도와드릴까요?","Hi, how can I help you today?","고객 서비스 데스크 인사입니다.",false
+"쇼핑·편의","교환·환불요청","Me","어제 여기서 산 셔츠를 다른 사이즈로 교환하고 싶어서요.","I'd like to exchange this shirt I bought yesterday for a different size.","exchange A for B는 A를 B로 교환하다는 뜻입니다.",false
+"쇼핑·편의","교환·환불요청","Partner","네, 영수증이랑 택 그대로 있으신가요?","Sure, do you have the receipt and are the tags still attached?","tags still attached는 상품 택이 붙어 있다는 뜻입니다.",false
+"쇼핑·편의","교환·환불요청","Me","네, 영수증 여기 있고 한 번도 안 입었어요.","Yes, here's the receipt, and it hasn't been worn.","hasn't been worn은 착용하지 않았다는 표현입니다.",false
+"쇼핑·편의","교환·환불요청","Partner","확인했습니다. 어떤 사이즈로 바꿔드릴까요?","Looks good. What size would you like to swap it for?","swap은 exchange의 자연스러운 구어 표현입니다.",false
+"쇼핑·편의","교환·환불요청","Me","한 치수 작은 걸로 바꾸고 싶은데, 재고가 없다면 환불도 가능한가요?","I'd like one size down, and if it's out of stock, could I get a refund?","one size down은 한 치수 작은 사이즈입니다.",false
+"쇼핑·편의","교환·환불요청","Partner","확인해 보니 스몰 사이즈는 품절이네요. 결제하신 카드로 환불해 드릴까요?","Let me check—small is out of stock. Would you like a refund to your original card?","out of stock은 품절입니다.",false
+"쇼핑·편의","교환·환불요청","Me","네, 카드로 환불 부탁드릴게요. 환불 처리까지 며칠 걸리나요?","Yes, please refund it to my card. How many days will it take to process?","how many days to process는 처리 소요일 질문입니다.",false
+"쇼핑·편의","교환·환불요청","Partner","영업일 기준 3일에서 5일 정도 걸립니다. 여기 환불 영수증이에요.","It usually takes three to five business days. Here's your return receipt.","business days는 영업일 기준입니다.",false
+"쇼핑·편의","교환·환불요청","Me","깔끔하게 처리해 주셔서 감사합니다.","Thanks for making that so easy.","친절한 환불 처리에 대한 감사 인사입니다.",false
+"쇼핑·편의","결제·면세혜택","Partner","고르신 물건 다 되셨나요? 이쪽으로 올려주세요.","Did you find everything okay? You can place your items right here.","Did you find everything okay?는 계산대 단골 인사입니다.",false
+"쇼핑·편의","결제·면세혜택","Me","네, 이 두 개 계산할게요. 혹시 지금 할인 행사 적용되는 상품인가요?","Yes, just these two. Are either of these on sale right now?","on sale은 할인 중이라는 뜻입니다.",false
+"쇼핑·편의","결제·면세혜택","Partner","네, 두 번째 상품이 20퍼센트 할인됩니다. 쇼핑백 필요하신가요?","Yes, the second item is twenty percent off. Would you like a bag?","twenty percent off는 20% 할인입니다.",false
+"쇼핑·편의","결제·면세혜택","Me","네, 작은 봉투 하나 주세요. 외국인 면세(택스 리펀)도 가능한가요?","Yes, a small bag please. Do you offer tax-free shopping for tourists?","tax-free shopping은 면세 혜택입니다.",false
+"쇼핑·편의","결제·면세혜택","Partner","네, 100달러 이상 구매하셔서 가능해요. 여권 보여주시겠어요?","Yes, since your total is over one hundred dollars. May I see your passport?","over one hundred dollars는 100달러 이상입니다.",false
+"쇼핑·편의","결제·면세혜택","Me","여기 여권 있습니다. 공항에서 따로 서류를 내야 하나요?","Here's my passport. Do I need to submit the form at the airport?","submit the form은 서류를 제출하다는 뜻입니다.",false
+"쇼핑·편의","결제·면세혜택","Partner","네, 이 면세 영수증을 출국 전에 공항 택스 리펀 카운터에 보여주세요.","Yes, just show this tax refund form at the airport counter before departure.","before departure는 출국 전에라는 뜻입니다.",false
+"쇼핑·편의","결제·면세혜택","Me","알겠습니다. 결제는 해외 겸용 신용카드로 할게요. 현지 통화로 결제해 주세요.","Got it. I'll pay with my credit card. Please charge me in the local currency.","local currency는 현지 통화 결제(이중 환전 방지)입니다.",false
+"쇼핑·편의","결제·면세혜택","Partner","네, 현지 통화로 결제했습니다. 서명만 한 번 해주세요.","Done, charged in local currency. Please sign right here.","sign은 서명하라는 뜻입니다.",false
+"쇼핑·편의","결제·면세혜택","Me","감사합니다. 영수증과 여권 잘 챙겼어요.","Thank you. I have my receipt and passport.","결제 후 물품 확인 마무리입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Partner","안녕하세요! 찾으시는 거 있으세요?","Hi! Can I help you find anything?","마트·편의점 직원의 인사입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Me","실례지만 생수랑 컵라면은 몇 번 통로에 있나요?","Excuse me, which aisle are the bottled water and instant noodles in?","aisle은 발음이 [아일]입니다(s는 묵음).",false
+"쇼핑·편의","편의점·마트쇼핑","Partner","생수는 3번 통로, 라면은 5번 통로 인터내셔널 코너에 있어요.","Bottled water is in aisle three, and instant noodles are in aisle five, in the international section.","international section은 수입·세계 식품 코너입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Me","감사합니다. 그리고 이 도시락 여기서 전자레인지로 데워도 되나요?","Thanks. Also, can I heat up this lunch box in the microwave here?","microwave는 전자레인지입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Partner","네, 계산대 옆에 전자레인지 있어요. 뚜껑만 살짝 열고 데우세요.","Yes, there's a microwave next to the counter. Just crack the lid open a bit.","crack the lid open은 뚜껑을 살짝 열라는 표현입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Me","알겠습니다. 나무젓가락이랑 물티슈도 같이 주실 수 있나요?","Got it. Could I also get a pair of chopsticks and a wet wipe?","wet wipe는 물티슈입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Partner","여기 있습니다. 멤버십 포인트 적립하시나요?","Here you go. Do you have a rewards card with us?","rewards card는 적립 카드입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Me","아니요, 여행객이라서 없어요. 총 얼마인가요?","No, I'm just visiting. What's my total?","What's my total?은 총액이 얼마인지 묻는 표현입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Partner","11달러 20센트입니다. 애플페이나 카드 다 가능해요.","That comes to eleven twenty. You can use Apple Pay or a card.","comes to는 합계가 ~이 나온다는 뜻입니다.",false
+"쇼핑·편의","편의점·마트쇼핑","Me","카드로 찍을게요. 감사합니다!","I'll tap my card. Thanks!","tap my card는 비접촉 카드 결제입니다.",false
+"쇼핑·편의","약국·증상설명","Partner","안녕하세요, 약국입니다. 어디가 불편하신가요?","Hello, welcome to the pharmacy. How can I help you?","pharmacy는 약국입니다.",false
+"쇼핑·편의","약국·증상설명","Me","어제부터 목이 따갑고 콧물이 계속 나요. 감기약 추천해 주실 수 있나요?","I've had a sore throat and a runny nose since yesterday. Could you recommend some cold medicine?","sore throat은 인후통, runny nose는 콧물입니다.",false
+"쇼핑·편의","약국·증상설명","Partner","열이나 두통도 있으신가요?","Do you have a fever or a headache as well?","fever는 열, headache는 두통입니다.",false
+"쇼핑·편의","약국·증상설명","Me","열은 없는데 머리가 살짝 지끈거려요. 일해야 해서 졸리지 않은 약으로 주세요.","No fever, just a mild headache. I need to work, so please give me a non-drowsy one.","non-drowsy는 졸리지 않은 약이라는 핵심 단어입니다.",false
+"쇼핑·편의","약국·증상설명","Partner","이 주간용 종합감기약이 좋아요. 낮에 먹어도 졸리지 않습니다.","This daytime cold and flu medicine works well. It won't make you sleepy.","daytime medicine은 낮 복용용 약입니다.",false
+"쇼핑·편의","약국·증상설명","Me","하루에 몇 번, 몇 알씩 먹어야 하나요?","How many times a day should I take it, and how many pills?","복용법 확인 질문입니다.",false
+"쇼핑·편의","약국·증상설명","Partner","6시간마다 식후에 두 알씩 물과 함께 드시면 됩니다.","Take two pills with water every six hours after meals.","every six hours는 6시간마다입니다.",false
+"쇼핑·편의","약국·증상설명","Me","알겠습니다. 혹시 목 캔디나 소화제도 같이 살 수 있나요?","Got it. Could I also get some throat lozenges and stomach medicine?","throat lozenges는 목 캔디(트로키)입니다.",false
+"쇼핑·편의","약국·증상설명","Partner","네, 바로 옆 진열대에 있어요. 약 알레르기는 따로 없으시죠?","Yes, they're right on the next shelf. You don't have any drug allergies, right?","drug allergies는 약물 알레르기입니다.",false
+"쇼핑·편의","약국·증상설명","Me","네, 없어요. 친절하게 설명해 주셔서 감사합니다.","No, I don't. Thank you for explaining everything so clearly.","약사에게 감사 인사로 마무리합니다.",false
+"사무실·업무","일정조율·미팅잡기","Partner","안녕하세요, 이번 주 프로젝트 리뷰 미팅 일정을 좀 잡고 싶은데요.","Hi, I'd like to schedule our project review meeting for this week.","schedule a meeting은 회의를 잡다는 뜻입니다.",false
+"사무실·업무","일정조율·미팅잡기","Me","네, 좋습니다. 언제가 편하신가요?","Sure, sounds good. When works best for you?","When works best for you?는 비즈니스 필수 표현입니다.",false
+"사무실·업무","일정조율·미팅잡기","Partner","목요일 오후 2시는 어떠세요? 한 시간 정도면 충분할 것 같아요.","How about Thursday at two PM? One hour should be enough.","How about ~?은 시간 제안 표현입니다.",false
+"사무실·업무","일정조율·미팅잡기","Me","목요일 2시는 다른 회의가 겹쳐 있어요. 금요일 오전 10시는 가능하신가요?","I have a conflict at two on Thursday. Would Friday at ten AM work instead?","have a conflict는 일정이 겹친다는 뜻입니다.",false
+"사무실·업무","일정조율·미팅잡기","Partner","금요일 오전 10시 딱 좋네요. 화상으로 진행할까요, 회의실에서 만날까요?","Friday at ten AM works great. Should we meet online or in a conference room?","conference room은 회의실입니다.",false
+"사무실·업무","일정조율·미팅잡기","Me","해외 팀원도 참여하니까 팀즈 화상 회의로 진행하는 게 좋겠어요.","Since our overseas team is joining, let's make it a Teams call.","make it a ~ call은 화상·전화 회의로 잡자는 뜻입니다.",false
+"사무실·업무","일정조율·미팅잡기","Partner","좋습니다. 제가 곧 캘린더 초대장과 안건을 보내드릴게요.","Sounds good. I'll send out the calendar invite and agenda shortly.","calendar invite는 일정 초대장, agenda는 안건입니다.",false
+"사무실·업무","일정조율·미팅잡기","Me","감사합니다. 회의 전에 검토해야 할 자료가 있으면 같이 첨부해 주세요.","Thanks. Please attach any materials we should review beforehand.","beforehand는 사전에·미리라는 뜻입니다.",false
+"사무실·업무","일정조율·미팅잡기","Partner","네, 오늘 오후까지 최신 슬라이드 공유해 드리겠습니다.","Will do. I'll share the latest slides by this afternoon.","Will do는 알겠습니다의 간결한 비즈니스 표현입니다.",false
+"사무실·업무","일정조율·미팅잡기","Me","고맙습니다. 슬라이드 확인하고 금요일 오전에 뵙겠습니다.","Thank you. I'll review the slides and see you Friday morning.","회의 확정 마무리 인사입니다.",false
+"사무실·업무","업무진행·상태공유","Partner","안녕하세요, 지금 진행 중인 작업 현황을 간단히 공유해 주실 수 있나요?","Hi, could you give me a quick update on your current tasks?","give a quick update는 간단한 현황 공유입니다.",false
+"사무실·업무","업무진행·상태공유","Me","네, 1단계 테스트는 어제 완료했고 결과 보고서를 정리 중입니다.","Sure, I finished phase one testing yesterday and I'm wrapping up the report.","wrap up은 마무리한다는 자주 쓰는 표현입니다.",false
+"사무실·업무","업무진행·상태공유","Partner","빠르네요! 특이 사항이나 막히는 부분은 없었나요?","That's fast! Did you run into any blockers or unexpected issues?","run into blockers는 진행을 막는 장애물을 만나다는 뜻입니다.",false
+"사무실·업무","업무진행·상태공유","Me","사소한 설정 오류가 하나 있었는데 어제 오후에 수정해서 재검증까지 끝냈습니다.","There was one minor config error, but I fixed and re-verified it yesterday afternoon.","re-verified는 재검증 완료를 뜻합니다.",false
+"사무실·업무","업무진행·상태공유","Partner","잘 처리하셨네요. 다음 단계 작업은 언제쯤 시작할 수 있을까요?","Nice work. When do you think you can kick off the next phase?","kick off는 새 단계를 시작한다는 표현입니다.",false
+"사무실·업무","업무진행·상태공유","Me","오늘 보고서 공유하자마자 내일 오전부터 바로 착수할 예정입니다.","Right after I share the report today, I'll start tomorrow morning.","Right after ~는 ~하자마자입니다.",false
+"사무실·업무","업무진행·상태공유","Partner","일정대로 순조롭게 가고 있네요. 이번 주 금요일 목표 일정은 무리 없겠죠?","Sounds like we're right on track. Are we still good for Friday's target date?","on track은 일정대로 순조롭게 진행 중이라는 뜻입니다.",false
+"사무실·업무","업무진행·상태공유","Me","네, 추가 변경 사항만 없으면 금요일 오후까지 완료 가능합니다.","Yes, as long as there are no scope changes, we'll finish by Friday afternoon.","scope changes는 업무 범위 변경입니다.",false
+"사무실·업무","업무진행·상태공유","Partner","알겠습니다. 중간에 지원이 필요하면 언제든 바로 알려주세요.","Great. Let me know right away if you need any support along the way.","along the way는 진행 도중에라는 뜻입니다.",false
+"사무실·업무","업무진행·상태공유","Me","네, 감사합니다. 보고서 완성되면 메일로 먼저 드리겠습니다.","Will do, thank you. I'll email the report once it's ready.","once it's ready는 준비되는 대로입니다.",false
+"사무실·업무","자료요청·피드백","Partner","보내주신 초안 잘 받았습니다. 오늘 오후에 훑어볼게요.","I got your draft. I'll take a look this afternoon.","take a look은 한번 살펴보겠다는 표현입니다.",false
+"사무실·업무","자료요청·피드백","Me","감사합니다. 특히 3페이지 일정 부분이 현실적인지 확인 부탁드려요.","Thanks. In particular, could you check if the timeline on page three looks realistic?","In particular는 특히라는 표현입니다.",false
+"사무실·업무","자료요청·피드백","Partner","네, 중점적으로 볼게요. 혹시 작년 비교 데이터도 함께 볼 수 있을까요?","Sure, I'll focus on that. Could you also send over last year's comparison data?","send over는 자료를 보내달라는 표현입니다.",false
+"사무실·업무","자료요청·피드백","Me","네, 정리된 엑셀 파일이 있어서 10분 안에 공유 폴더에 올려둘게요.","Sure, I have the Excel file ready. I'll upload it to the shared folder within ten minutes.","shared folder는 공유 폴더입니다.",false
+"사무실·업무","자료요청·피드백","Partner","고맙습니다. 피드백은 문서에 직접 코멘트로 남겨도 괜찮을까요?","Thanks. Is it okay if I leave my feedback directly as comments in the file?","leave comments는 문서에 댓글을 남기다는 뜻입니다.",false
+"사무실·업무","자료요청·피드백","Me","네, 그게 수정 내역 추적하기에도 훨씬 편해요.","Yes, that makes it much easier to track the revisions.","track the revisions는 수정 내역을 추적한다는 뜻입니다.",false
+"사무실·업무","자료요청·피드백","Partner","알겠습니다. 내일 오전 11시까지 검토 마치고 알려드릴게요.","Sounds good. I'll finish my review and get back to you by eleven AM tomorrow.","get back to you는 확인 후 회신하겠다는 뜻입니다.",false
+"사무실·업무","자료요청·피드백","Me","감사합니다. 수정할 부분 반영해서 최종본은 내일 오후에 배포하겠습니다.","Thank you. I'll apply your comments and distribute the final version tomorrow afternoon.","apply comments는 피드백을 반영한다는 뜻입니다.",false
+"사무실·업무","자료요청·피드백","Partner","완벽하네요. 최종본 나가기 전에 한 번만 더 확인해 주세요.","Perfect. Let's do a quick sanity check before sending out the final copy.","sanity check는 최종 이상 여부 간단 점검입니다.",false
+"사무실·업무","자료요청·피드백","Me","네, 배포 전에 최종 확인 요청드리겠습니다.","Will do. I'll ping you for a final check before distributing.","ping you는 메신저로 가볍게 연락한다는 뜻입니다.",false
+"사무실·업무","이슈보고·일정변경","Partner","안녕하세요, 급하게 공유할 내용이 있다고 하셔서 바로 전화드렸어요.","Hi, I called right away since you said there's an urgent update.","urgent update는 긴급 공유 사항입니다.",false
+"사무실·업무","이슈보고·일정변경","Me","빠르게 받아주셔서 감사합니다. 테스트 도중 예상치 못한 이슈가 하나 발견됐어요.","Thanks for picking up quickly. We ran into an unexpected issue during testing.","pick up은 전화를 받다는 뜻입니다.",false
+"사무실·업무","이슈보고·일정변경","Partner","어떤 이슈인가요? 전체 일정에 영향이 클까요?","What's the issue? Will it have a major impact on our schedule?","major impact는 큰 영향입니다.",false
+"사무실·업무","이슈보고·일정변경","Me","원인은 파악했는데 수정하고 재검증하는 데 이틀 정도 더 필요합니다.","We found the root cause, but we need about two extra days to fix and retest it.","root cause는 근본 원인입니다.",false
+"사무실·업무","이슈보고·일정변경","Partner","그럼 이번 주 목요일 배포는 어렵겠네요. 월요일로 미뤄야 할까요?","So Thursday's release won't be possible. Should we push it back to Monday?","push back은 일정을 뒤로 미루다는 핵심 표현입니다.",false
+"사무실·업무","이슈보고·일정변경","Me","네, 품질 리스크를 줄이려면 월요일 오전으로 조정하는 게 안전합니다.","Yes, to reduce quality risk, moving it to Monday morning is the safest option.","safest option은 가장 안전한 선택입니다.",false
+"사무실·업무","이슈보고·일정변경","Partner","알겠습니다. 고객사에는 제가 먼저 연락해서 상황을 설명해 둘게요.","Understood. I'll reach out to the client first and explain the situation.","reach out to는 ~에게 연락하다는 뜻입니다.",false
+"사무실·업무","이슈보고·일정변경","Me","감사합니다. 원인 분석과 대응 계획 요약본을 30분 안에 보내드릴게요.","Thank you. I'll send you a summary of the root cause and action plan within thirty minutes.","action plan은 대응·실행 계획입니다.",false
+"사무실·업무","이슈보고·일정변경","Partner","좋아요. 추가 리소스가 필요하면 지금 바로 말씀해 주세요.","Great. Let me know right now if you need additional resources.","additional resources는 추가 인력·자원입니다.",false
+"사무실·업무","이슈보고·일정변경","Me","현재 팀 내에서 해결 가능합니다. 진행 상황은 매일 저녁 업데이트하겠습니다.","We can handle it within our team. I'll send daily evening updates.","within our team은 팀 내부에서 해결 가능하다는 표현입니다.",false
+"사무실·업무","출장·방문객응대","Partner","안녕하세요, 멀리서 오시느라 고생 많으셨습니다! 오시는 길은 괜찮으셨나요?","Welcome! Thanks for traveling all this way. How was your trip?","all this way는 먼 길을 와주셔서라는 뉘앙스입니다.",false
+"사무실·업무","출장·방문객응대","Me","반갑게 맞아주셔서 감사합니다. 비행기도 정시에 도착해서 편하게 왔어요.","Thanks for the warm welcome. The flight arrived on time, so it was a smooth trip.","smooth trip은 순조로운 이동이었습니다.",false
+"사무실·업무","출장·방문객응대","Partner","다행이네요. 회의 시작 전에 커피나 물 한 잔 하실래요?","Glad to hear it. Would you like some coffee or water before we get started?","before we get started는 시작하기 전에입니다.",false
+"사무실·업무","출장·방문객응대","Me","따뜻한 아메리카노 한 잔 주시면 감사하겠습니다.","A hot Americano would be great, thank you.","would be great는 정중한 수락 표현입니다.",false
+"사무실·업무","출장·방문객응대","Partner","바로 준비해 드릴게요. 회의실은 4층이고, 와이파이 게스트 계정도 여기 있습니다.","I'll get that right away. The meeting room is on the fourth floor, and here's the guest Wi-Fi.","guest Wi-Fi는 방문객용 와이파이입니다.",false
+"사무실·업무","출장·방문객응대","Me","감사합니다. 노트북을 화면에 연결해야 하는데 HDMI 케이블이 있나요?","Thank you. I need to connect my laptop to the screen. Is there an HDMI cable?","connect ~ to the screen은 화면 연결입니다.",false
+"사무실·업무","출장·방문객응대","Partner","네, 테이블 가운데에 HDMI랑 USB-C 어댑터 둘 다 준비되어 있어요.","Yes, both HDMI and a USB-C adapter are on the table.","둘 다 준비되어 있다는 안내입니다.",false
+"사무실·업무","출장·방문객응대","Me","잘 준비해 주셨네요. 점심 식사 전에 기술 세션부터 먼저 진행할까요?","You're well prepared. Should we cover the technical session before lunch?","cover는 주제를 다루다는 뜻입니다.",false
+"사무실·업무","출장·방문객응대","Partner","네, 오전 10시부터 기술 논의하고 12시에 근처 식당으로 이동하면 딱 좋겠어요.","Yes, let's do the technical discussion at ten and head to lunch nearby at noon.","head to ~는 ~로 이동하다는 표현입니다.",false
+"사무실·업무","출장·방문객응대","Me","완벽한 일정이네요. 그럼 지금 바로 회의실로 올라가시죠.","That's a great plan. Let's head up to the meeting room now.","head up은 위층으로 올라가자는 뜻입니다.",false
+"집·일상","배달주문·주소확인","Partner","여보세요, 배달 기사인데요. 지금 아파트 정문 앞에 도착했습니다.","Hello, this is your delivery driver. I'm at the front gate of your apartment.","delivery driver는 배달 기사입니다.",false
+"집·일상","배달주문·주소확인","Me","안녕하세요! 공동현관 비밀번호는 별표 1234 우물정 누르시면 돼요.","Hi! For the building entrance, press star one two three four pound.","별표는 star, 우물정(#)은 pound 또는 hash입니다.",false
+"집·일상","배달주문·주소확인","Partner","네, 열렸어요. 몇 동 몇 호로 올라가면 되나요?","Got it, it's open. Which building and unit number should I go to?","unit number는 호수입니다.",false
+"집·일상","배달주문·주소확인","Me","102동 804호입니다. 엘리베이터 타고 바로 올라오시면 돼요.","Building one oh two, unit eight oh four. Just take the elevator right up.","right up은 바로 올라오라는 표현입니다.",false
+"집·일상","배달주문·주소확인","Partner","알겠습니다. 문 앞에 두고 초인종 눌러드릴까요?","Okay. Should I leave it at the door and ring the bell?","leave it at the door는 문 앞 배달 요청입니다.",false
+"집·일상","배달주문·주소확인","Me","초인종은 누르지 마시고 문 앞에 둔 다음 문자 한 통만 부탁드려요.","Please don't ring the bell. Just leave it by the door and text me.","text me는 문자 달라는 표현입니다.",false
+"집·일상","배달주문·주소확인","Partner","네, 그렇게 하겠습니다. 아, 혹시 추가 소스 잘 챙겨져 있는지 확인하셨나요?","Sure, I'll do that. By the way, did you ask for extra sauces?","By the way는 그런데라는 전환 표현입니다.",false
+"집·일상","배달주문·주소확인","Me","네, 갈릭 디핑 소스 두 개 추가했어요. 봉투 안에 들어 있나요?","Yes, I added two garlic dipping sauces. Are they in the bag?","in the bag은 봉투 안에 들어 있는지 묻는 말입니다.",false
+"집·일상","배달주문·주소확인","Partner","네, 영수증이랑 같이 확인했습니다. 지금 문 앞에 두고 사진 보내드릴게요.","Yes, I checked with the receipt. I'm dropping it off now and sending a photo.","drop off는 물건을 내려놓고 간다는 뜻입니다.",false
+"집·일상","배달주문·주소확인","Me","안전하게 배달해 주셔서 감사합니다. 수고하세요!","Thanks for delivering it safely. Take care!","Take care는 조심히 가라는 인사입니다.",false
+"집·일상","집안수리·관리실문의","Partner","관리사무소입니다. 무엇을 도와드릴까요?","Maintenance office, how can I help you?","아파트 관리실 응대입니다.",false
+"집·일상","집안수리·관리실문의","Me","안녕하세요, 804호인데요. 주방 싱크대 아래에서 물이 조금씩 새는 것 같아요.","Hi, this is unit eight oh four. I think there's a small leak under the kitchen sink.","leak은 누수·물이 새는 현상입니다.",false
+"집·일상","집안수리·관리실문의","Partner","어머, 바닥이 많이 젖었나요? 우선 아래 밸브를 잠그실 수 있으신가요?","Oh, is the floor wet? Can you turn off the valve underneath for now?","turn off the valve는 밸브를 잠그다는 뜻입니다.",false
+"집·일상","집안수리·관리실문의","Me","네, 일단 밸브는 잠갔고 수건으로 닦아 두었어요.","Yes, I already shut off the valve and wiped up the water with towels.","wipe up은 바닥의 물기를 닦아내다는 뜻입니다.",false
+"집·일상","집안수리·관리실문의","Partner","잘 대처하셨어요. 오늘 오후 2시쯤 수리 기사님이 방문해도 괜찮으실까요?","Good job. Would it work if a plumber stops by around two PM today?","plumber는 배관공, stop by는 들르다는 뜻입니다.",false
+"집·일상","집안수리·관리실문의","Me","오후 2시에는 제가 외출 중이라서, 5시 이후나 내일 오전이 좋을 것 같아요.","I'll be out at two, so after five PM or tomorrow morning would be better.","I'll be out은 외출 중이라는 뜻입니다.",false
+"집·일상","집안수리·관리실문의","Partner","그럼 내일 오전 10시로 예약해 드릴게요. 오시기 전에 전화드릴 겁니다.","Then I'll schedule it for ten AM tomorrow. He'll call before arriving.","before arriving은 도착 전에입니다.",false
+"집·일상","집안수리·관리실문의","Me","감사합니다. 혹시 출장비나 수리비는 따로 청구되나요?","Thanks. Will there be a separate service fee for the repair?","service fee는 출장·수리비입니다.",false
+"집·일상","집안수리·관리실문의","Partner","기본 배관 부품 교체는 관리실 지원이라 별도 비용은 없습니다.","Standard pipe parts are covered by the building, so there's no extra cost.","be covered by ~는 ~에서 비용을 부담한다는 뜻입니다.",false
+"집·일상","집안수리·관리실문의","Me","다행이네요. 내일 오전 10시에 기다리고 있겠습니다.","That's a relief. I'll be home at ten tomorrow morning.","약속 시간을 다시 확인하며 마무리합니다.",false
+"집·일상","주말계획·여가대화","Partner","벌써 금요일이네요! 이번 주말에 특별한 계획 있으세요?","It's Friday already! Do you have any special plans for the weekend?","주말 계획을 묻는 가장 자연스러운 스몰토크입니다.",false
+"집·일상","주말계획·여가대화","Me","토요일 오전에는 좀 푹 자고 오후에 근처 공원에서 산책하려고요.","I plan to sleep in Saturday morning and take a walk in the park in the afternoon.","sleep in은 늦잠 자다는 표현입니다.",false
+"집·일상","주말계획·여가대화","Partner","좋네요! 요즘 날씨가 선선해서 걷기 딱 좋더라고요.","That sounds nice! The weather has been cool lately, perfect for walking.","lately는 최근에라는 뜻입니다.",false
+"집·일상","주말계획·여가대화","Me","맞아요. 일요일에는 밀린 집안일도 좀 하고 영화 한 편 보려고요.","Right. On Sunday, I'll catch up on some chores and watch a movie.","catch up on chores는 밀린 집안일을 하다는 뜻입니다.",false
+"집·일상","주말계획·여가대화","Partner","요즘 볼 만한 영화 있나요? 저도 집에서 뭐 볼지 찾고 있었거든요.","Any good movies out lately? I've been looking for something to watch at home too.","looking for something to watch는 볼거리를 찾고 있다는 뜻입니다.",false
+"집·일상","주말계획·여가대화","Me","최근에 나온 SF 영화가 평이 좋더라고요. 보고 재밌으면 추천해 드릴게요.","There's a new sci-fi movie with great reviews. I'll recommend it if it's good.","sci-fi는 [사이파이]로 발음합니다.",false
+"집·일상","주말계획·여가대화","Partner","좋아요! 저는 주말에 가족들이랑 근교로 드라이브 다녀올 예정이에요.","Awesome! I'm planning to go for a drive out of town with my family.","out of town은 시외·근교로 나간다는 표현입니다.",false
+"집·일상","주말계획·여가대화","Me","정말 좋겠네요. 맛있는 것도 많이 드시고 푹 쉬다 오세요.","That sounds wonderful. Enjoy good food and get plenty of rest.","plenty of rest는 충분한 휴식입니다.",false
+"집·일상","주말계획·여가대화","Partner","감사합니다! 월요일에 뵙겠습니다. 즐거운 주말 보내세요!","Thanks! See you Monday. Have a great weekend!","주말 전 마무리 인사입니다.",false
+"집·일상","주말계획·여가대화","Me","네, 좋은 주말 보내세요!","You too, have a great weekend!","간결하고 자연스러운 응답입니다.",false
+"집·일상","이웃인사·택배수령","Partner","안녕하세요, 옆집 분이시죠? 엘베 기다리시는 중인가요?","Hi there, you're my next-door neighbor, right? Waiting for the elevator?","next-door neighbor는 바로 옆집 이웃입니다.",false
+"집·일상","이웃인사·택배수령","Me","네, 안녕하세요! 출근하시는 길인가요?","Yes, hi! Are you heading to work?","heading to work는 출근길이라는 표현입니다.",false
+"집·일상","이웃인사·택배수령","Partner","네, 맞아요. 아, 어제 저희 집 앞으로 택배가 하나 잘못 왔더라고요.","Yes, I am. Oh, by the way, a package for you was delivered to my door by mistake yesterday.","by mistake는 실수로라는 뜻입니다.",false
+"집·일상","이웃인사·택배수령","Me","어머, 정말요? 어제 배송 완료라고 떴는데 못 찾아서 궁금했거든요.","Oh really? It said delivered yesterday, and I was wondering where it went.","was wondering은 궁금해하고 있었다는 표현입니다.",false
+"집·일상","이웃인사·택배수령","Partner","현관 안에 안전하게 보관해 두었어요. 오늘 저녁에 가져다 드릴까요?","I kept it safe inside my hallway. Should I bring it over tonight?","bring it over는 가져다 주겠다는 뜻입니다.",false
+"집·일상","이웃인사·택배수령","Me","아니에요, 번거로우신데 제가 저녁 7시쯤 찾아가도 될까요?","No, I don't want to bother you. Could I come grab it around seven tonight?","come grab it은 가서 챙겨오겠다는 친근한 표현입니다.",false
+"집·일상","이웃인사·택배수령","Partner","그럼요, 7시에 집에 있을 테니 편하실 때 노크해 주세요.","Sure, I'll be home at seven, so just knock whenever you're ready.","whenever you're ready는 편할 때 언제든이라는 뜻입니다.",false
+"집·일상","이웃인사·택배수령","Me","챙겨주셔서 정말 감사합니다. 이따가 커피라도 한 잔 들고 갈게요.","Thank you so much for holding onto it. I'll bring over some coffee later.","hold onto는 보관해 주다는 표현입니다.",false
+"집·일상","이웃인사·택배수령","Partner","아유, 괜찮아요! 이웃끼리 당연하죠. 이따 저녁에 봬요.","Oh, you don't have to! Happy to help. See you tonight.","Happy to help는 기꺼이 돕겠다는 인사입니다.",false
+"집·일상","이웃인사·택배수령","Me","네, 오늘 하루도 좋은 하루 보내세요!","Thanks, have a great day!","밝게 인사하며 마무리합니다.",false
+"집·일상","운동·건강관리","Partner","요즘 안색이 좋아 보이세요! 운동 새로 시작하셨나요?","You look really energetic lately! Did you start a new workout routine?","workout routine은 운동 루틴입니다.",false
+"집·일상","운동·건강관리","Me","네, 두 달 전부터 퇴근하고 일주일에 세 번씩 헬스장에 다니고 있어요.","Yes, I've been going to the gym three times a week after work for two months.","three times a week는 주 3회입니다.",false
+"집·일상","운동·건강관리","Partner","대단하시네요! 주로 어떤 운동을 하세요?","That's impressive! What kind of workouts do you usually do?","What kind of ~?는 종류를 묻는 표현입니다.",false
+"집·일상","운동·건강관리","Me","유산소 30분 뛰고 근력 운동을 40분 정도 하고 있어요.","I do thirty minutes of cardio and about forty minutes of strength training.","cardio는 유산소, strength training은 근력 운동입니다.",false
+"집·일상","운동·건강관리","Partner","꾸준히 하기 쉽지 않은데 대단해요. 식단 관리도 같이 하시나요?","It's hard to stay consistent. Are you watching your diet too?","watch one's diet는 식단을 신경 쓰다는 뜻입니다.",false
+"집·일상","운동·건강관리","Me","너무 빡빡하게는 안 하고, 야식 줄이고 단백질 위주로 먹으려고 해요.","Nothing too strict—I'm just cutting back on late-night snacks and eating more protein.","cut back on은 ~을 줄이다는 표현입니다.",false
+"집·일상","운동·건강관리","Partner","확실히 체력이 좀 좋아진 게 느껴지시나요?","Do you feel a difference in your stamina?","stamina는 체력·지구력입니다.",false
+"집·일상","운동·건강관리","Me","네, 오후에 덜 피곤하고 밤에 잠도 훨씬 잘 와요.","Definitely. I feel less tired in the afternoon and sleep much better at night.","Definitely는 확실히 그렇다는 강조 표현입니다.",false
+"집·일상","운동·건강관리","Partner","저도 자극받았어요. 이번 주부터는 저녁에 러닝이라도 시작해야겠어요.","You've inspired me. I should at least start jogging in the evenings this week.","at least는 적어도·최소한입니다.",false
+"집·일상","운동·건강관리","Me","처음에는 무리하지 마시고 20분 가볍게 뛰는 것부터 시작해 보세요!","Don't overdo it at first—start with an easy twenty-minute jog!","overdo it은 무리하다는 뜻입니다.",false
+"친구집·모임","집들이·방문인사","Partner","어서 와! 길 안 헤매고 잘 찾아왔네. 들어와!","Welcome! Glad you found the place easily. Come on in!","Come on in은 어서 들어오라는 친근한 인사입니다.",false
+"친구집·모임","집들이·방문인사","Me","초대해 줘서 고마워! 와, 집이 진짜 깔끔하고 넓다.","Thanks for having me! Wow, your place is so clean and spacious.","Thanks for having me는 초대받았을 때 필수 인사입니다.",false
+"친구집·모임","집들이·방문인사","Partner","고마워, 어제 하루 종일 치웠어. 신발은 거기 현관에 벗고 들어와.","Thanks, I spent all day cleaning yesterday. You can leave your shoes by the door.","leave your shoes by the door는 현관에 신발을 벗어두라는 말입니다.",false
+"친구집·모임","집들이·방문인사","Me","빈손으로 오기 뭐해서 와인 한 병이랑 디저트 좀 사 왔어.","I didn't want to come empty-handed, so I brought a bottle of wine and some dessert.","empty-handed는 빈손으로라는 뜻입니다.",false
+"친구집·모임","집들이·방문인사","Partner","뭘 이런 걸 다 사 왔어, 정말 고마워! 이따가 저녁 먹고 같이 마시자.","You shouldn't have, thank you so much! Let's open it after dinner.","You shouldn't have는 선물을 받았을 때 고맙다는 관용 표현입니다.",false
+"친구집·모임","집들이·방문인사","Me","채광도 너무 좋다. 여기 이사 온 지 얼마나 됐어?","The natural light is amazing too. How long have you lived here?","natural light는 자연 채광입니다.",false
+"친구집·모임","집들이·방문인사","Partner","이제 딱 한 달 됐어. 아직 커튼이랑 액자 몇 개는 정리 중이야.","It's been just a month. I'm still setting up the curtains and a few frames.","still setting up은 아직 정리·설치 중이라는 뜻입니다.",false
+"친구집·모임","집들이·방문인사","Me","그래도 벌써 아늑하고 분위기 진짜 좋다. 집 구경 좀 해도 돼?","It already feels super cozy. Can I get a quick tour of the place?","cozy는 아늑한, quick tour는 집 구경입니다.",false
+"친구집·모임","집들이·방문인사","Partner","당연하지! 먼저 거실이랑 발코니부터 보여줄게.","Of course! Let me show you the living room and balcony first.","show you ~는 ~을 구경시켜 주겠다는 뜻입니다.",false
+"친구집·모임","집들이·방문인사","Me","발코니 전망이 끝내주네! 여기서 커피 마시면 진짜 좋겠다.","The balcony view is awesome! Having coffee out here must be amazing.","must be ~는 틀림없이 ~하겠다는 추측 표현입니다.",false
+"친구집·모임","식사·음료권하기","Partner","앉아서 편하게 있어. 뭐 마실래? 맥주, 콜라, 커피 다 있어.","Make yourself at home. What can I get you to drink? I have beer, soda, and coffee.","Make yourself at home은 편하게 있으라는 표현입니다.",false
+"친구집·모임","식사·음료권하기","Me","시원한 맥주 한 캔이면 좋을 것 같아. 내가 뭐 도와줄 거 없어?","A cold beer sounds great. Can I help you with anything?","help you with anything은 도울 일이 있는지 묻는 표현입니다.",false
+"친구집·모임","식사·음료권하기","Partner","아니야, 거의 다 됐어. 그냥 거실에서 쉬고 있어.","No, it's almost ready. Just relax in the living room.","거의 다 됐다는 친근한 응답입니다.",false
+"친구집·모임","식사·음료권하기","Me","냄새가 너무 좋은데! 오늘 메뉴가 뭐야?","It smells incredible! What are we having tonight?","What are we having?은 오늘 메뉴가 뭔지 묻는 말입니다.",false
+"친구집·모임","식사·음료권하기","Partner","바비큐 폭립이랑 샐러드 만들었어. 매운 거 잘 먹지?","I made BBQ ribs and salad. You're okay with spicy food, right?","okay with ~는 ~을 괜찮아하냐는 표현입니다.",false
+"친구집·모임","식사·음료권하기","Me","응, 나 매운 거 완전 좋아해! 접시랑 포크는 내가 세팅할게.","Yeah, I love spicy food! Let me set the table with plates and forks.","set the table은 식탁을 차리다는 뜻입니다.",false
+"친구집·모임","식사·음료권하기","Partner","고마워, 찬장 위 칸에 접시 있어. 자, 다 됐다! 먹자.","Thanks, the plates are in the top cabinet. Alright, it's ready! Let's dig in.","Let's dig in은 '잘 먹겠습니다 / 맛있게 먹자'의 현지 표현입니다.",false
+"친구집·모임","식사·음료권하기","Me","와, 진짜 식당에서 파는 것보다 맛있어! 레시피 알려줘.","Whoa, this is even better than a restaurant! You have to share the recipe.","share the recipe는 요리법을 알려달라는 뜻입니다.",false
+"친구집·모임","식사·음료권하기","Partner","마음에 든다니 다행이다. 눈치 보지 말고 많이 먹어!","I'm glad you like it. Please help yourself to seconds!","help yourself to seconds는 마음껏 더 덜어 먹으라는 표현입니다.",false
+"친구집·모임","식사·음료권하기","Me","응, 진짜 맛있어서 두 번은 더 먹을 것 같아!","Trust me, I'm definitely going back for seconds!","go back for seconds는 한 번 더 덜어 먹는다는 표현입니다.",false
+"친구집·모임","근황토크·안부묻기","Partner","진짜 오랜만이다! 그동안 어떻게 지냈어?","Long time no see! How have you been lately?","오랜만에 만난 친구에게 쓰는 기본 인사입니다.",false
+"친구집·모임","근황토크·안부묻기","Me","잘 지냈지! 요즘 회사 프로젝트 때문에 정신없이 바빴어.","I've been good! Work has been crazy busy with a new project.","crazy busy는 엄청 바쁘다는 구어 표현입니다.",false
+"친구집·모임","근황토크·안부묻기","Partner","힘들었겠다. 그래도 프로젝트는 잘 마무리돼 가고 있어?","That sounds exhausting. Is the project going smoothly at least?","exhausting은 기진맥진하게 만드는이라는 뜻입니다.",false
+"친구집·모임","근황토크·안부묻기","Me","응, 큰 고비는 넘겨서 이제 좀 숨 돌릴 틈이 생겼어. 너는 요즘 어때?","Yeah, we're past the hardest part, so I can finally breathe. How about you?","past the hardest part는 큰 고비를 넘겼다는 표현입니다.",false
+"친구집·모임","근황토크·안부묻기","Partner","나는 최근에 부서를 옮겨서 새 업무에 적응하는 중이야.","I recently switched teams, so I'm still adjusting to the new role.","adjust to는 ~에 적응하다는 뜻입니다.",false
+"친구집·모임","근황토크·안부묻기","Me","오, 축하해! 새 팀 분위기는 어때? 잘 맞아?","Oh, congrats! How's the vibe on the new team? Do you like it?","vibe는 분위기라는 자연스러운 표현입니다.",false
+"친구집·모임","근황토크·안부묻기","Partner","응, 동료들도 다 친절하고 배울 게 많아서 만족스러워.","Yeah, everyone is super friendly and I'm learning a lot, so I'm happy with it.","happy with는 ~에 만족한다는 뜻입니다.",false
+"친구집·모임","근황토크·안부묻기","Me","다행이다! 가족분들도 다 건강하게 잘 지내시지?","That's great to hear! How's your family doing?","상대방 가족 안부를 묻는 자연스러운 표현입니다.",false
+"친구집·모임","근황토크·안부묻기","Partner","응, 다들 잘 지내. 조만간 다 같이 여행 가려고 계획 중이야.","Everyone is doing well. We're planning a family trip soon.","plan a trip은 여행을 계획하다는 뜻입니다.",false
+"친구집·모임","근황토크·안부묻기","Me","멋지다! 다녀와서 사진 꼭 보여줘.","Awesome! Make sure to show me photos when you get back.","Make sure to ~는 꼭 ~해줘라는 표현입니다.",false
+"친구집·모임","약속잡기·장소정하기","Partner","우리 다음 주에 다 같이 저녁 한번 먹을까?","Should we all get together for dinner next week?","get together는 모임을 갖다는 표현입니다.",false
+"친구집·모임","약속잡기·장소정하기","Me","좋지! 나 다음 주 수요일이랑 금요일 저녁은 시간 돼.","I'm in! I'm free next Wednesday and Friday evening.","I'm in은 나도 참여하겠다는 뜻입니다.",false
+"친구집·모임","약속잡기·장소정하기","Partner","다른 애들한테 물어보니까 금요일 저녁이 제일 많이 된대.","I checked with the others, and Friday night works for most of us.","works for most of us는 대부분 시간이 된다는 뜻입니다.",false
+"친구집·모임","약속잡기·장소정하기","Me","그럼 금요일 7시로 정하자. 어디서 만날까?","Then let's lock in Friday at seven. Where should we meet?","lock in은 일정·약속을 확정하다는 표현입니다.",false
+"친구집·모임","약속잡기·장소정하기","Partner","강남역 근처가 다들 오기 편하지 않을까? 고깃집 어때?","Somewhere near Gangnam Station would be convenient for everyone. How about Korean BBQ?","convenient for everyone은 모두에게 편한 위치입니다.",false
+"친구집·모임","약속잡기·장소정하기","Me","완전 좋지! 근데 금요일 저녁엔 사람 많으니까 미리 예약해야겠다.","Sounds amazing! Friday nights get packed, so we should book a table in advance.","get packed는 사람으로 꽉 찬다는 뜻입니다.",false
+"친구집·모임","약속잡기·장소정하기","Partner","맞아, 인원 확정되면 내가 내일 전화해서 예약해 둘게.","Good point. Once we get a final headcount, I'll call and book tomorrow.","headcount는 참석 인원수입니다.",false
+"친구집·모임","약속잡기·장소정하기","Me","고마워! 단톡방에 시간하고 장소 공지 올려둘게.","Thanks! I'll post the time and location in the group chat.","group chat은 단체 채팅방입니다.",false
+"친구집·모임","약속잡기·장소정하기","Partner","응, 늦는 사람 있으면 미리 말해달라고 적어줘.","Sure, tell everyone to give us a heads-up if they're running late.","heads-up은 사전 알림, running late는 늦는다는 뜻입니다.",false
+"친구집·모임","약속잡기·장소정하기","Me","알겠어, 지금 바로 올릴게. 다음 주 금요일에 보자!","Got it, posting it now. See you next Friday!","약속을 확정하며 마무리합니다.",false
+"친구집·모임","작별인사·다음약속","Partner","벌써 시간이 이렇게 됐네! 오늘 와줘서 진짜 고마워.","I can't believe how late it is! Thanks so much for coming over today.","coming over는 놀러 오다는 표현입니다.",false
+"친구집·모임","작별인사·다음약속","Me","시간 가는 줄 몰랐네. 오늘 덕분에 너무 즐겁고 맛있게 잘 먹었어.","Time really flew by. I had such a fun time and the food was amazing.","Time flew by는 시간이 쏜살같이 지나갔다는 표현입니다.",false
+"친구집·모임","작별인사·다음약속","Partner","막차 시간 괜찮아? 역까지 걸어가는 길에 데려다 줄까?","Are you okay for the last train? Do you want me to walk you to the station?","walk you to ~는 ~까지 배웅해 주겠다는 뜻입니다.",false
+"친구집·모임","작별인사·다음약속","Me","아니야, 바로 앞에 버스 있어서 괜찮아. 여기까지만 나와도 돼.","No, I'm good. There's a bus stop right outside, so you don't need to come out.","I'm good은 정중히 사양할 때 자주 씁니다.",false
+"친구집·모임","작별인사·다음약속","Partner","알겠어. 두고 가는 물건 없지? 휴대폰이랑 지갑 챙겼어?","Okay. Did you grab everything? Phone and wallet?","grab everything은 소지품을 다 챙겼는지 묻는 말입니다.",false
+"친구집·모임","작별인사·다음약속","Me","응, 다 챙겼어! 다음에는 우리 집에서 한 번 모이자.","Yep, got everything! Let's hang out at my place next time.","hang out은 어울려 놀다는 표현입니다.",false
+"친구집·모임","작별인사·다음약속","Partner","좋아, 완전 기대된다! 집에 도착하면 메시지 하나 보내줘.","Sounds like a plan! Text me when you get home safe.","Text me when you get home은 집에 도착하면 연락하라는 표현입니다.",false
+"친구집·모임","작별인사·다음약속","Me","응, 도착하자마자 연락할게. 오늘 진짜 고마웠어!","Will do, I'll text you as soon as I get in. Thanks again for tonight!","as soon as ~는 ~하자마자입니다.",false
+"친구집·모임","작별인사·다음약속","Partner","조심히 들어가고 푹 쉬어! 잘 가!","Get home safe and get some rest! Bye!","작별 인사입니다.",false
+"친구집·모임","작별인사·다음약속","Me","응, 너도 잘 자! 곧 또 보자!","You too, good night! See you soon!","자연스럽게 마무리하세요.",false
+"학교·학원","수업질문·이해확인","Partner","지금까지 설명한 내용 중에서 질문 있는 사람 있나요?","Does anyone have any questions about what we covered so far?","cover so far는 지금까지 다룬 내용입니다.",false
+"학교·학원","수업질문·이해확인","Me","저 질문 있습니다. 방금 설명하신 두 번째 공식이 잘 이해가 안 돼요.","I have a question. I'm a bit confused about the second formula you just explained.","be confused about은 ~이 헷갈린다는 표현입니다.",false
+"학교·학원","수업질문·이해확인","Partner","좋은 질문이에요. 어느 부분이 가장 헷갈리나요?","Good question. Which part is unclear to you?","unclear는 명확하지 않다는 뜻입니다.",false
+"학교·학원","수업질문·이해확인","Me","분모에 들어가는 값이 왜 두 배로 늘어나는지 한 번 더 설명해 주실 수 있나요?","Could you go over why the denominator doubles one more time?","go over는 다시 설명하다·검토하다는 표현입니다.",false
+"학교·학원","수업질문·이해확인","Partner","아, 두 구간을 동시에 측정하기 때문이에요. 예시 숫자를 넣어서 볼게요.","Sure, it's because we measure two intervals at once. Let's plug in some sample numbers.","plug in numbers는 숫자를 대입해 본다는 뜻입니다.",false
+"학교·학원","수업질문·이해확인","Me","아, 예시로 보니까 이제 확실히 이해가 되네요!","Oh, seeing it with an example makes total sense now!","makes total sense는 완벽히 이해된다는 표현입니다.",false
+"학교·학원","수업질문·이해확인","Partner","이해됐다니 다행이에요. 이 부분은 다음 주 퀴즈에도 나올 거예요.","Glad it clicked. This part will also be on next week's quiz.","click은 머릿속에서 탁 이해된다는 뜻입니다.",false
+"학교·학원","수업질문·이해확인","Me","알겠습니다. 혹시 오늘 수업 슬라이드는 포털에 올라오나요?","Got it. Will today's lecture slides be uploaded to the portal?","lecture slides는 수업 강의 자료입니다.",false
+"학교·학원","수업질문·이해확인","Partner","네, 수업 끝나고 오늘 저녁 안으로 올려드릴게요.","Yes, I'll post them online by this evening after class.","post online은 온라인에 게시하다는 뜻입니다.",false
+"학교·학원","수업질문·이해확인","Me","감사합니다. 올려주시면 꼭 다시 복습할게요.","Thank you. I'll definitely review them once they're up.","once they're up은 올라오는 대로입니다.",false
+"학교·학원","과제·마감기한문의","Partner","네, 들어오세요. 어떤 일로 찾아왔나요?","Come on in. What can I help you with?","교수님·강사님 연구실 방문 인사입니다.",false
+"학교·학원","과제·마감기한문의","Me","안녕하세요, 이번 주 리포트 과제 형식을 확인하고 싶어서 왔습니다.","Hi, I wanted to double-check the format for this week's report assignment.","double-check은 재확인하다는 뜻입니다.",false
+"학교·학원","과제·마감기한문의","Partner","네, 분량은 3페이지에서 5페이지 정도이고 PDF로 제출하면 됩니다.","Sure, it should be three to five pages and submitted as a PDF.","submitted as a PDF는 PDF로 제출입니다.",false
+"학교·학원","과제·마감기한문의","Me","참고문헌 목록도 페이지 수에 포함되나요?","Does the reference list count toward the page limit?","count toward는 ~에 포함되다는 표현입니다.",false
+"학교·학원","과제·마감기한문의","Partner","아니요, 참고문헌은 별도예요. 본문 기준으로 3페이지 이상이면 됩니다.","No, references are separate. The main body should be at least three pages.","main body는 리포트 본문입니다.",false
+"학교·학원","과제·마감기한문의","Me","알겠습니다. 제출 마감은 금요일 자정까지 맞나요?","Got it. Is the deadline still Friday at midnight?","deadline은 마감 기한입니다.",false
+"학교·학원","과제·마감기한문의","Partner","네, 금요일 밤 11시 59분까지 온라인으로 제출하면 됩니다.","Yes, please upload it online by eleven fifty-nine PM on Friday.","upload it online은 온라인 제출입니다.",false
+"학교·학원","과제·마감기한문의","Me","혹시 작성 중에 막히는 부분이 있으면 이메일로 여쭤봐도 될까요?","If I get stuck while writing, is it okay to email you a question?","get stuck은 진행하다 막힌다는 표현입니다.",false
+"학교·학원","과제·마감기한문의","Partner","물론이죠, 목요일 오후 전까지만 보내주면 바로 답장해 줄게요.","Of course, just email me before Thursday afternoon so I can reply in time.","in time은 제시간에라는 뜻입니다.",false
+"학교·학원","과제·마감기한문의","Me","감사합니다. 꼼꼼히 작성해서 기한 안에 제출하겠습니다.","Thank you. I'll work carefully and turn it in on time.","turn in은 과제를 제출하다는 표현입니다.",false
+"학교·학원","스터디그룹·역할분담","Partner","다들 모였으니까 이번 팀 프로젝트 역할을 좀 나눠볼까요?","Now that everyone's here, let's divide up the roles for our team project.","divide up은 역할을 나누다는 뜻입니다.",false
+"학교·학원","스터디그룹·역할분담","Me","좋아요. 크게 자료 조사, 슬라이드 제작, 발표로 나누면 어떨까요?","Sounds good. How about splitting it into research, slides, and presenting?","split into ~는 ~로 나누다는 표현입니다.",false
+"학교·학원","스터디그룹·역할분담","Partner","좋은 생각이에요. 각자 자신 있는 파트 맡으면 빠를 것 같아요.","Good idea. It'll go faster if we each take the part we're strongest at.","strongest at은 가장 자신 있는 분야입니다.",false
+"학교·학원","스터디그룹·역할분담","Me","저는 자료 조사랑 데이터 정리 부분을 맡을게요.","I can take care of the research and data organization.","take care of는 ~을 맡아서 처리하다는 뜻입니다.",false
+"학교·학원","스터디그룹·역할분담","Partner","고마워요! 그럼 제가 디자인이랑 발표 슬라이드 전체를 정리할게요.","Thanks! Then I'll put together the design and presentation slides.","put together는 자료를 취합해 만들다는 표현입니다.",false
+"학교·학원","스터디그룹·역할분담","Me","자료는 언제까지 넘겨드리면 슬라이드 작업하시기 편할까요?","When do you need my research by so you have enough time for the slides?","When do you need ~ by?는 마감 요청 질문입니다.",false
+"학교·학원","스터디그룹·역할분담","Partner","화요일 저녁 8시까지 공유 문서에 올려주시면 수요일에 완성할게요.","If you upload it to our shared doc by Tuesday at eight PM, I'll finish the slides Wednesday.","shared doc은 공유 문서입니다.",false
+"학교·학원","스터디그룹·역할분담","Me","알겠어요, 화요일 저녁 전까지 꼭 올려둘게요. 목요일에 같이 리허설할까요?","Got it, I'll have it up before Tuesday night. Should we rehearse together on Thursday?","rehearse는 발표 예행연습을 하다는 뜻입니다.",false
+"학교·학원","스터디그룹·역할분담","Partner","네, 목요일 수업 끝나고 스터디룸에서 한 번 맞춰보면 완벽하겠어요.","Yes, let's run through it once in the study room after class on Thursday.","run through는 처음부터 끝까지 맞춰본다는 표현입니다.",false
+"학교·학원","스터디그룹·역할분담","Me","좋아요! 다 같이 힘내서 잘 해봅시다.","Awesome! Let's do a great job together.","팀원들과 의욕적으로 마무리합니다.",false
+"학교·학원","발표준비·피드백","Partner","방금 발표 리허설 잘 들었어요! 전체 흐름이 아주 깔끔하네요.","Great job on the rehearsal! The overall flow is really smooth.","overall flow는 전체적인 흐름입니다.",false
+"학교·학원","발표준비·피드백","Me","감사합니다. 시간은 딱 맞았나요, 아니면 조금 길었나요?","Thanks. Was my timing right, or did I run a little long?","run long은 예상보다 시간이 길어졌다는 표현입니다.",false
+"학교·학원","발표준비·피드백","Partner","8분 30초 걸렸어요. 제한 시간이 10분이니까 아주 적당해요.","It took eight and a half minutes. Since the limit is ten minutes, that's a great pace.","great pace는 적절한 속도입니다.",false
+"학교·학원","발표준비·피드백","Me","다행이네요. 혹시 발표 중에 보완하면 좋을 부분이 있었나요?","That's a relief. Was there anything I should improve?","improve는 개선하다는 뜻입니다.",false
+"학교·학원","발표준비·피드백","Partner","4번 슬라이드 그래프 설명할 때 목소리를 조금만 더 천천히 하시면 좋겠어요.","When explaining the chart on slide four, try slowing down just a bit.","slow down은 속도를 늦추라는 표현입니다.",false
+"학교·학원","발표준비·피드백","Me","아, 긴장해서 거기서 말이 빨라졌나 봐요. 표시해 두고 천천히 말할게요.","Oh, I must have sped up because I was nervous. I'll mark it and slow down there.","speed up은 빨라지다는 뜻입니다.",false
+"학교·학원","발표준비·피드백","Partner","그리고 결론 부분에서 핵심 요약 세 가지를 강조하면 더 기억에 남을 거예요.","Also, emphasizing the three key takeaways at the end will make it more memorable.","key takeaways는 핵심 요약 포인트입니다.",false
+"학교·학원","발표준비·피드백","Me","좋은 조언이에요! 질의응답 시간에 어떤 질문이 나올 것 같으세요?","Great tip! What kind of questions do you think might come up during Q&A?","come up은 질문·이슈가 제기되다는 표현입니다.",false
+"학교·학원","발표준비·피드백","Partner","아마 비용 대비 효과나 실제 적용 사례를 물어볼 가능성이 커요.","They'll probably ask about cost-effectiveness or real-world examples.","real-world examples는 실제 적용 사례입니다.",false
+"학교·학원","발표준비·피드백","Me","미리 예상 답변 두 가지 정도 준비해 두어야겠어요. 피드백 정말 고마워요!","I'll prepare a couple of sample answers in advance. Thanks so much for the feedback!","in advance는 미리라는 표현입니다.",false
+"학교·학원","수강신청·상담","Partner","안녕하세요, 학사 상담실입니다. 어떤 과목 때문에 오셨나요?","Hello, academic advising office. Which course are you here to discuss?","academic advising은 수강·학사 상담입니다.",false
+"학교·학원","수강신청·상담","Me","안녕하세요, 이번 학기에 비즈니스 영어 회화 수업을 신청하고 싶은데요.","Hi, I'd like to enroll in the Business English Conversation course this semester.","enroll in은 수업에 등록·수강신청하다는 뜻입니다.",false
+"학교·학원","수강신청·상담","Partner","확인해 볼게요. 현재 중급반은 마감되었고 대기 명단에만 올릴 수 있어요.","Let me check. The intermediate class is full right now, so you can only join the waitlist.","intermediate는 중급입니다.",false
+"학교·학원","수강신청·상담","Me","대기 번호가 몇 번 정도인가요? 자리 날 가능성이 있을까요?","What number would I be on the waitlist? Is there a good chance a spot opens up?","a spot opens up은 빈자리가 생긴다는 표현입니다.",false
+"학교·학원","수강신청·상담","Partner","지금 대기가 두 명뿐이라 첫 주에 변경 기간 지나면 충분히 들어갈 수 있어요.","There are only two people ahead of you, so you have a strong chance during add-drop week.","add-drop week는 수강 정정 기간입니다.",false
+"학교·학원","수강신청·상담","Me","다행이네요! 혹시 먼저 레벨 테스트를 받아야 하나요?","That's good to hear! Do I need to take a placement test first?","placement test는 반 배정 레벨 테스트입니다.",false
+"학교·학원","수강신청·상담","Partner","네, 온라인으로 15분짜리 간단한 테스트만 보시면 됩니다.","Yes, there's a quick fifteen-minute online test you need to complete.","complete는 완료하다는 뜻입니다.",false
+"학교·학원","수강신청·상담","Me","알겠습니다. 오늘 저녁에 바로 테스트 보고 대기 신청할게요.","Got it. I'll take the test tonight and sign up for the waitlist.","sign up for는 신청하다는 뜻입니다.",false
+"학교·학원","수강신청·상담","Partner","네, 수업은 매주 화요일과 목요일 오후 7시입니다. 일정 괜찮으시죠?","Great. Class meets Tuesdays and Thursdays at seven PM. Does that fit your schedule?","fit one's schedule은 일정에 맞는다는 표현입니다.",false
+"학교·학원","수강신청·상담","Me","네, 퇴근 후 시간이라 딱 맞아요. 친절하게 상담해 주셔서 감사합니다.","Yes, that's after work, so it fits perfectly. Thanks for your help.","상담 마무리 인사입니다.",false

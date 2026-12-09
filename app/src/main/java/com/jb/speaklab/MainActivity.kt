@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -294,6 +295,7 @@ class MainActivity : AppCompatActivity() {
     private var appThemeIndex = 0               // 0: 웜 오프화이트(기본), 1: 클린 라이트, 2: 퓨어 다크
     private var isTikiTakaMode = true
     private var isRoleSwapped = false
+    private var scoreCheckEnabled = true
     private var sttInputMode = STT_MODE_PTT
     private var tikiTakaPassThreshold = 70
     private var autoMicAfterPartner = false
@@ -1246,10 +1248,11 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(68), dp(68))
             elevation = dp(4).toFloat()
             setOnClickListener {
-                if (sttInputMode != STT_MODE_PTT) startSttSession(fromPtt = false)
+                if (!scoreCheckEnabled) advanceWithoutScoreCheck()
+                else if (sttInputMode != STT_MODE_PTT) startSttSession(fromPtt = false)
             }
             setOnTouchListener { v, event ->
-                if (sttInputMode != STT_MODE_PTT) return@setOnTouchListener false
+                if (!scoreCheckEnabled || sttInputMode != STT_MODE_PTT) return@setOnTouchListener false
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         v.parent?.requestDisallowInterceptTouchEvent(true)
@@ -2202,8 +2205,10 @@ class MainActivity : AppCompatActivity() {
         btnResultPause.background = roundedBgInt(t.accentSoft, 8)
         btnResultPause.setTextColor(t.accentText)
         btnResultClose.setColorFilter(t.textTertiary)
+        if (!scoreCheckEnabled) resultCardVisible = false
         resultSheetCard.visibility = if (resultCardVisible) View.VISIBLE else View.GONE
 
+        if (list.isNotEmpty() && currentIndex !in list.indices) currentIndex = 0
         updatePracticeDockMicUi()
 
         if (list.isEmpty()) {
@@ -2331,6 +2336,10 @@ class MainActivity : AppCompatActivity() {
         }
         val prevSavedRes = prevInScope?.takeIf { it.key != mainKey }
         when {
+            !scoreCheckEnabled -> {
+                btnCardResult.visibility = View.GONE
+                btnCardResult.setOnClickListener(null)
+            }
             dialogueFinishedFlag && (curSavedRes != null || prevInScope != null) -> {
                 val finRec = curSavedRes ?: prevInScope!!.result
                 btnCardResult.visibility = View.VISIBLE
@@ -2480,6 +2489,33 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePracticeDockMicUi() {
         val t = uiTheme
+        if (!scoreCheckEnabled) {
+            val list = getActiveList()
+            dockPttRow.visibility = View.VISIBLE
+            dockManualActiveRow.visibility = View.GONE
+            btnDockMicWrap.background = ovalBg(t.accent)
+            btnDockMicWrap.alpha = if (list.isEmpty()) 0.35f else 1f
+            ivDockMic.setImageResource(R.drawable.ic_review)
+            ivDockMic.setColorFilter(t.onAccent)
+            tvDockCaption.setTextColor(t.textTertiary)
+            val isLastTikiTurn = if (isTikiTakaVisualActive() && list.isNotEmpty()) {
+                val safeIdx = currentIndex.coerceIn(0, list.lastIndex)
+                val cur = list[safeIdx]
+                val nxt = list.getOrNull(safeIdx + 1)
+                val showingPair = isAiPartnerTurn(cur) && nxt != null && nxt.env == cur.env && nxt.category == cur.category && !isAiPartnerTurn(nxt)
+                val nextItem = list.getOrNull(safeIdx + if (showingPair) 2 else 1)
+                nextItem == null || nextItem.env != cur.env || nextItem.category != cur.category
+            } else false
+            tvDockCaption.text = when {
+                list.isEmpty() -> "연습할 문장이 없습니다"
+                dialogueFinishedFlag -> "대화 완료 · 탭하여 처음부터 다시"
+                isTikiTakaVisualActive() -> if (isLastTikiTurn) "점수 체크 꺼짐 · 말한 뒤 탭하여 대화 완료" else "점수 체크 꺼짐 · 말한 뒤 탭하여 다음 대사"
+                currentIndex >= list.lastIndex -> "점수 체크 꺼짐 · 마지막 문장입니다"
+                else -> "점수 체크 꺼짐 · 말한 뒤 탭하여 다음 문장"
+            }
+            return
+        }
+        btnDockMicWrap.alpha = 1f
         tvDockCaption.setTextColor(if (isPttHolding || isSttListening) t.success else t.textTertiary)
         if (sttInputMode == STT_MODE_PTT) {
             dockPttRow.visibility = View.VISIBLE
@@ -2529,7 +2565,8 @@ class MainActivity : AppCompatActivity() {
             STT_MODE_AUTO -> "자동 종료"
             else -> "꾹 눌러 말하기"
         }
-        options.add("말하기 방식 변경 ($sttModeLabel)")
+        options.add(if (scoreCheckEnabled) "점수 체크 끄기 (자유 말하기)" else "점수 체크 켜기 (발음 채점)")
+        if (scoreCheckEnabled) options.add("말하기 방식 변경 ($sttModeLabel)")
         options.add("음성 변경 (상대방 · 내 음성)")
         options.add(if (isShadowing) "쉐도잉 자동 반복 중지" else "쉐도잉 자동 반복 시작")
         options.add(if (isHandsFree) "핸즈프리 따라말하기 중지" else "핸즈프리 따라말하기 시작")
@@ -2554,6 +2591,22 @@ class MainActivity : AppCompatActivity() {
                     "처음부터 다시 시작 (1번 문장)" -> restartCurrentCategoryDialogue()
                     "역할 교대 (상대방 역할 말하기)", "역할 교대 해제 (기본 나 역할)" -> toggleRoleSwap()
                     "전체 문장 목록 보기" -> showScreen(AppScreen.FOCUS_LIST)
+                    "점수 체크 끄기 (자유 말하기)", "점수 체크 켜기 (발음 채점)" -> {
+                        scoreCheckEnabled = !scoreCheckEnabled
+                        if (!scoreCheckEnabled) {
+                            pauseTikiTakaAutoAdvance()
+                            autoMicRunnable?.let { handler.removeCallbacks(it) }; autoMicRunnable = null
+                            cancelStt()
+                            resultCardVisible = false
+                        }
+                        savePrefs()
+                        renderPractice()
+                        Toast.makeText(
+                            this,
+                            if (scoreCheckEnabled) "점수 체크가 켜졌습니다." else "점수 체크가 꺼졌습니다. 자유롭게 말한 뒤 다음으로 넘어가세요.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                     "말하기 방식 변경 ($sttModeLabel)" -> showQuickSttModeDialog()
                     "음성 변경 (상대방 · 내 음성)" -> showQuickVoiceDialog()
                     "쉐도잉 자동 반복 시작" -> startShadowing()
@@ -2744,7 +2797,7 @@ class MainActivity : AppCompatActivity() {
             currentIndex = target
             saveCurrentResumePosition(false)
             resetFeedbackPanels(); renderPractice()
-            lastResults[itemKey(list[currentIndex])]?.let { renderSavedResultToSheet(it, "이전 채점 결과") }
+            if (scoreCheckEnabled) lastResults[itemKey(list[currentIndex])]?.let { renderSavedResultToSheet(it, "이전 채점 결과") }
             return
         }
 
@@ -2757,7 +2810,7 @@ class MainActivity : AppCompatActivity() {
                 currentIndex = lastMe
                 saveCurrentResumePosition(false)
                 resetFeedbackPanels(); renderPractice()
-                lastResults[itemKey(list[currentIndex])]?.let { renderSavedResultToSheet(it, "이전 채점 결과") }
+                if (scoreCheckEnabled) lastResults[itemKey(list[currentIndex])]?.let { renderSavedResultToSheet(it, "이전 채점 결과") }
                 return
             }
             val curItem = list[currentIndex]
@@ -2774,7 +2827,7 @@ class MainActivity : AppCompatActivity() {
             currentIndex = prevMe
             saveCurrentResumePosition(false)
             resetFeedbackPanels(); renderPractice()
-            lastResults[itemKey(list[currentIndex])]?.let { renderSavedResultToSheet(it, "이전 채점 결과") }
+            if (scoreCheckEnabled) lastResults[itemKey(list[currentIndex])]?.let { renderSavedResultToSheet(it, "이전 채점 결과") }
             return
         }
 
@@ -2789,6 +2842,32 @@ class MainActivity : AppCompatActivity() {
         currentIndex = nextIdx
         saveCurrentResumePosition(false)
         resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner()
+    }
+
+    private fun advanceWithoutScoreCheck() {
+        val list = getActiveList()
+        if (list.isEmpty()) return
+        if (isTikiTakaActiveContext() && dialogueFinishedFlag) {
+            restartCurrentCategoryDialogue()
+            return
+        }
+        if (isTikiTakaActiveContext()) {
+            if (currentIndex !in list.indices) currentIndex = 0
+            val cur = list[currentIndex]
+            val nxt = list.getOrNull(currentIndex + 1)
+            val showingPair = isAiPartnerTurn(cur) && nxt != null && nxt.env == cur.env && nxt.category == cur.category && !isAiPartnerTurn(nxt)
+            val nextIdx = currentIndex + if (showingPair) 2 else 1
+            val nextItem = list.getOrNull(nextIdx)
+            if (nextItem == null || nextItem.env != cur.env || nextItem.category != cur.category) {
+                stopAllAudio(false)
+                dialogueFinishedFlag = true
+                saveCurrentResumePosition(true)
+                renderPractice()
+                Toast.makeText(this, "이 상황의 대화를 완료했습니다.", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        navigateTurn(1)
     }
 
     private fun restartCurrentCategoryDialogue() {
@@ -2846,7 +2925,38 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(rgTheme)
 
-        // 2. 말하기 인식 방식
+        // 2. 점수 체크 (말하기 채점) ON/OFF
+        root.addView(sectionTitle("점수 체크 (말하기 채점)"))
+        val scoreSwitchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(10), dp(10))
+            background = borderedBg(t.surfaceMuted, t.divider, 12)
+        }
+        val scoreSwitchTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        scoreSwitchTextCol.addView(TextView(this).apply {
+            text = "말하기 점수 체크 사용"
+            setTextColor(t.textPrimary); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+        })
+        scoreSwitchTextCol.addView(TextView(this).apply {
+            text = "끄면 음성 채점·점수 기록 없이 자유롭게 듣고 말하며 다음으로 넘어갑니다."
+            setTextColor(t.textSecondary); textSize = 11.5f; setPadding(0, dp(3), dp(8), 0)
+        })
+        val swScoreCheck = Switch(this).apply {
+            isChecked = scoreCheckEnabled
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = ColorStateList(states, intArrayOf(t.accent, t.cardBg))
+            trackTintList = ColorStateList(states, intArrayOf(t.accentSoft, t.divider))
+        }
+        scoreSwitchRow.addView(scoreSwitchTextCol)
+        scoreSwitchRow.addView(swScoreCheck)
+        scoreSwitchRow.setOnClickListener { swScoreCheck.toggle() }
+        root.addView(scoreSwitchRow)
+
+        // 3. 말하기 인식 방식
         root.addView(sectionTitle("말하기 인식 방식"))
         val rgStt = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         val rbPtt = RadioButton(this).apply {
@@ -2901,11 +3011,31 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(rgPass)
 
-        root.addView(CheckBox(this).apply {
+        val cbAutoMic = CheckBox(this).apply {
             text = "상대방 말 끝난 뒤 자동 마이크 켜기 (여유/자동 모드)"
             isChecked = autoMicAfterPartner; setTextColor(t.textSecondary); textSize = 12f
             setOnCheckedChangeListener { _, checked -> autoMicAfterPartner = checked; savePrefs() }
-        })
+        }
+        root.addView(cbAutoMic)
+
+        fun applyScoreCheckUiState(enabled: Boolean) {
+            val alpha = if (enabled) 1f else 0.45f
+            listOf(rbPtt, rbManual, rbAuto, rbP60, rbP70, rbP80, cbAutoMic).forEach { v ->
+                v.isEnabled = enabled
+                v.alpha = alpha
+            }
+        }
+        applyScoreCheckUiState(scoreCheckEnabled)
+        swScoreCheck.setOnCheckedChangeListener { _, isChecked ->
+            scoreCheckEnabled = isChecked
+            if (!scoreCheckEnabled) {
+                cancelStt()
+                resultCardVisible = false
+            }
+            applyScoreCheckUiState(scoreCheckEnabled)
+            savePrefs()
+            if (currentScreen == AppScreen.PRACTICE) renderPractice()
+        }
 
         // 6. 학습 진행도 & 초기화
         root.addView(sectionTitle("학습 진행도"))
@@ -3863,7 +3993,7 @@ class MainActivity : AppCompatActivity() {
                                     currentIndex += 1; revealTemp = false; saveCurrentResumePosition(false); renderPractice()
                                     if (isAiPartnerTurn(next)) {
                                         startCurrentTikiTakaTurnIfPartner()
-                                    } else if (autoMicAfterPartner && sttInputMode != STT_MODE_PTT && hasMicPermission()) {
+                                    } else if (scoreCheckEnabled && autoMicAfterPartner && sttInputMode != STT_MODE_PTT && hasMicPermission()) {
                                         val micTask = Runnable {
                                             if (currentScreen == AppScreen.PRACTICE && isTikiTakaActiveContext() && !isSttListening && !isRecording) startSttSession(false)
                                         }
@@ -4483,6 +4613,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startSttSession(fromPtt: Boolean) {
+        if (!scoreCheckEnabled) { isPttHolding = false; return }
         if (!hasMicPermission()) {
             isPttHolding = false; pendingMicAction = "STT"
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO); return
@@ -5276,18 +5407,24 @@ class MainActivity : AppCompatActivity() {
     private fun loadInitialData() {
         val bundled = try { readDefaultCsvFromAssets() } catch (_: Exception) { emptyList() }
         val defaultLocal = File(filesDir, "user_dialogues.csv")
+        val savedBookmarkedKeys = HashSet<String>()
         if (defaultLocal.exists()) {
             try {
-                defaultItems.addAll(parseDefaultCsvLines(defaultLocal.readLines(Charsets.UTF_8)))
-                val existingKeys = defaultItems.map { itemKey(it) }.toHashSet()
-                var newlyMerged = 0
-                for (bItem in bundled) {
-                    if (itemKey(bItem) !in existingKeys) { defaultItems.add(bItem); existingKeys.add(itemKey(bItem)); newlyMerged++ }
+                parseDefaultCsvLines(defaultLocal.readLines(Charsets.UTF_8)).forEach { item ->
+                    if (item.bookmarked) savedBookmarkedKeys.add(itemKey(item))
                 }
-                if (newlyMerged > 0) saveDefaultDataToLocal()
-            } catch (_: Exception) { defaultItems.clear() }
+            } catch (_: Exception) {}
         }
-        if (defaultItems.isEmpty() && bundled.isNotEmpty()) { defaultItems.addAll(bundled); saveDefaultDataToLocal() }
+        if (bundled.isNotEmpty()) {
+            defaultItems.clear()
+            bundled.forEach { bItem ->
+                if (itemKey(bItem) in savedBookmarkedKeys) bItem.bookmarked = true
+                defaultItems.add(bItem)
+            }
+            saveDefaultDataToLocal()
+        } else if (defaultLocal.exists()) {
+            try { defaultItems.addAll(parseDefaultCsvLines(defaultLocal.readLines(Charsets.UTF_8))) } catch (_: Exception) {}
+        }
         val customLocal = File(filesDir, "custom_sentences.csv")
         if (customLocal.exists()) {
             try {
@@ -5305,7 +5442,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun readDefaultCsvFromAssets(): List<DialogueItem> =
-        assets.open("starter_sentences.csv").bufferedReader(Charsets.UTF_8).use { parseDefaultCsvLines(it.readLines()) }
+        assets.open("starter_sentences.dat").bufferedReader(Charsets.UTF_8).use { parseDefaultCsvLines(it.readLines()) }
 
     private fun atomicWriteUtf8(target: File, text: String) {
         try {
@@ -5580,6 +5717,7 @@ class MainActivity : AppCompatActivity() {
         selectedIsCustom = p.getBoolean("selectedIsCustom", false)
         isTikiTakaMode = p.getBoolean("isTikiTakaMode", true)
         isRoleSwapped = p.getBoolean("isRoleSwapped", false)
+        scoreCheckEnabled = p.getBoolean("scoreCheckEnabled", true)
         sttInputMode = p.getInt("sttInputMode", STT_MODE_PTT).coerceIn(STT_MODE_PTT, STT_MODE_AUTO)
         tikiTakaPassThreshold = p.getInt("tikiTakaPassThreshold", 70).coerceIn(60, 80)
         autoMicAfterPartner = p.getBoolean("autoMicAfterPartner", false)
@@ -5654,6 +5792,7 @@ class MainActivity : AppCompatActivity() {
             .putBoolean("selectedIsCustom", selectedIsCustom)
             .putBoolean("isTikiTakaMode", isTikiTakaMode)
             .putBoolean("isRoleSwapped", isRoleSwapped)
+            .putBoolean("scoreCheckEnabled", scoreCheckEnabled)
             .putInt("sttInputMode", sttInputMode)
             .putInt("tikiTakaPassThreshold", tikiTakaPassThreshold)
             .putBoolean("autoMicAfterPartner", autoMicAfterPartner)

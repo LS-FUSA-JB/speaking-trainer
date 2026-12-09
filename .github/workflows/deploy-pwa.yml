@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main, master ]
     paths:
-      - 'app/src/main/assets/starter_sentences.csv'
+      - 'app/src/main/assets/starter_sentences.dat'
       - 'pwa/**'
       - '.github/workflows/deploy-pwa.yml'
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
           rm -rf _site
           mkdir -p _site
           cp pwa/index.html _site/index.html
-          cp app/src/main/assets/starter_sentences.csv _site/starter_sentences.csv
+          cp app/src/main/assets/starter_sentences.dat _site/starter_sentences.dat
           cp pwa/manifest.webmanifest _site/manifest.webmanifest
           cp pwa/sw.js _site/sw.js
           cp pwa/icon-192.png _site/icon-192.png

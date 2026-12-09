@@ -1,8 +1,8 @@
-const CACHE_NAME = 'speaking-trainer-pwa-v1.0.8';
+const CACHE_NAME = 'speaking-trainer-pwa-v1.0.11';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './starter_sentences.csv',
+  './starter_sentences.dat',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets & starter CSV: cache-first with background refresh
+  // Static assets & starter dataset: cache-first with background refresh
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const networkFetch = fetch(req).then((res) => {
