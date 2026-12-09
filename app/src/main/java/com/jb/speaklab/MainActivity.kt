@@ -24,9 +24,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -43,7 +41,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -70,8 +67,7 @@ data class OfflineVoiceOption(
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val ASSET_HOST = "appassets.androidplatform.net"
-        private const val START_URL = "https://$ASSET_HOST/index.html"
+        private const val BASE_URL = "https://appassets.androidplatform.net/"
 
         private const val VOICE_FEMALE = 1
         private const val VOICE_MALE = 2
@@ -234,58 +230,22 @@ class MainActivity : AppCompatActivity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
-                cacheMode = WebSettings.LOAD_NO_CACHE
-                mediaPlaybackRequiresUserGesture = false
+                blockNetworkLoads = true
+                blockNetworkImage = true
                 allowFileAccess = false
                 allowContentAccess = false
+                setGeolocationEnabled(false)
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                safeBrowsingEnabled = true
+                cacheMode = WebSettings.LOAD_NO_CACHE
                 setSupportZoom(false)
                 builtInZoomControls = false
                 displayZoomControls = false
                 textZoom = 100
             }
             addJavascriptInterface(AndroidBridge(), "Android")
-            webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                    val uri = request?.url ?: return null
-                    if (uri.scheme == "https" && uri.host == ASSET_HOST) {
-                        val rawPath = (uri.path ?: "/").removePrefix("/").ifBlank { "index.html" }
-                        if (".." in rawPath) return null
-                        return try {
-                            val stream = assets.open(rawPath)
-                            val mime = when {
-                                rawPath.endsWith(".html", true) -> "text/html"
-                                rawPath.endsWith(".csv", true) -> "text/csv"
-                                rawPath.endsWith(".js", true) -> "application/javascript"
-                                rawPath.endsWith(".css", true) -> "text/css"
-                                rawPath.endsWith(".json", true) || rawPath.endsWith(".webmanifest", true) -> "application/manifest+json"
-                                rawPath.endsWith(".png", true) -> "image/png"
-                                rawPath.endsWith(".svg", true) -> "image/svg+xml"
-                                else -> "application/octet-stream"
-                            }
-                            WebResourceResponse(mime, "UTF-8", stream).apply {
-                                responseHeaders = mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store")
-                            }
-                        } catch (_: Exception) {
-                            WebResourceResponse(
-                                "text/plain",
-                                "UTF-8",
-                                404,
-                                "Not Found",
-                                mapOf("Cache-Control" to "no-store"),
-                                ByteArrayInputStream(ByteArray(0))
-                            )
-                        }
-                    }
-                    return null
-                }
-
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val url = request?.url?.toString().orEmpty()
-                    if (url.startsWith("https://$ASSET_HOST/")) return false
-                    return true
-                }
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
@@ -309,7 +269,12 @@ class MainActivity : AppCompatActivity() {
         initTtsEngine(notifyUser = false)
         initSpeechRecognizer()
 
-        webView.loadUrl(START_URL)
+        val htmlText = try {
+            assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            "<!DOCTYPE html><html><body><p>앱 리소스를 불러올 수 없습니다.</p></body></html>"
+        }
+        webView.loadDataWithBaseURL(BASE_URL, htmlText, "text/html", "UTF-8", null)
     }
 
     private fun setupBackPressHandler() {
@@ -593,6 +558,13 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity, "파일 저장 창을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun getStarterCsv(): String {
+            return try {
+                assets.open("starter_sentences.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } catch (_: Exception) { "" }
         }
 
         @JavascriptInterface

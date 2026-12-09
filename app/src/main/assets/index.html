@@ -824,6 +824,7 @@
     }
 
     function pruneOrphanWeakKeys() {
+      if (!defaultItems.length) return;
       const valid = new Set();
       const validCats = new Set();
       defaultItems.forEach((it) => { valid.add(itemKey(it)); validCats.add(`D|${it.env}|${it.category}`); });
@@ -4459,15 +4460,25 @@
       wireStaticUi();
       applyTheme();
 
-      // Load 450 starter dialogues from ./starter_sentences.csv (served offline by Android Asset interceptor or PWA SW)
-      try {
-        const res = await fetch('./starter_sentences.csv');
-        if (res.ok) {
-          const text = await res.text();
-          defaultItems = parseDefaultCsvText(text);
-          applySavedDefaultBookmarks();
-        }
-      } catch (_) {}
+      // Load 450 starter dialogues: direct Asset read on Android Native (100% offline, no INTERNET permission), fetch on PWA/Web
+      if (IS_NATIVE && typeof window.Android.getStarterCsv === 'function') {
+        try {
+          const text = window.Android.getStarterCsv();
+          if (text) {
+            defaultItems = parseDefaultCsvText(text);
+            applySavedDefaultBookmarks();
+          }
+        } catch (_) {}
+      } else {
+        try {
+          const res = await fetch('./starter_sentences.csv');
+          if (res.ok) {
+            const text = await res.text();
+            defaultItems = parseDefaultCsvText(text);
+            applySavedDefaultBookmarks();
+          }
+        } catch (_) {}
+      }
 
       // Auto-migrate any legacy native custom_sentences.csv if upgrading from earlier Android native APK
       if (IS_NATIVE && !customItems.length && typeof window.Android.getLegacyCustomCsv === 'function') {
