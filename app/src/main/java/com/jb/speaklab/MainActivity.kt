@@ -296,6 +296,10 @@ class MainActivity : AppCompatActivity() {
     private var isTikiTakaMode = true
     private var isRoleSwapped = false
     private var scoreCheckEnabled = true
+    private var useNeuralTts = true
+    private var useNeuralStt = true
+    private var neuralVoice3Sid = -1
+    private var neuralVoice4Sid = -1
     private var sttInputMode = STT_MODE_PTT
     private var tikiTakaPassThreshold = 70
     private var autoMicAfterPartner = false
@@ -358,6 +362,17 @@ class MainActivity : AppCompatActivity() {
     private var lastSession: ResumeSession? = null
     private var lastCustomSession: ResumeSession? = null
     private var lastGradedRecord: GradedRecordRef? = null
+
+    // Neural Offline Engine (Sherpa-ONNX: Kokoro TTS + Whisper STT)
+    private lateinit var neuralEngine: NeuralSpeechEngine
+    private val neuralTtsGen = AtomicInteger(0)
+    private val neuralSttGen = AtomicInteger(0)
+    @Volatile private var isNeuralSttSession = false
+    @Volatile private var isNeuralSttRecording = false
+    @Volatile private var isNeuralSttAnalyzing = false
+    @Volatile private var neuralSttAudioRecord: AudioRecord? = null
+    private var neuralSttThread: Thread? = null
+    private var activeSettingsEngineStatusView: TextView? = null
 
     // Audio / TTS / STT
     private var tts: TextToSpeech? = null
@@ -465,6 +480,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnResultPause: TextView
     private lateinit var btnResultClose: ImageView
     private lateinit var tvResultBody: TextView
+    private lateinit var resultAudioRow: LinearLayout
+    private lateinit var btnResultPlayMine: TextView
+    private lateinit var btnResultAbCompare: TextView
 
     // Pinned Bottom Control Dock
     private lateinit var practiceDockDivider: View
@@ -587,10 +605,32 @@ class MainActivity : AppCompatActivity() {
         return if (isTikiTakaActiveContext() && isRoleSwapped) !origIsPartner else origIsPartner
     }
 
-    private fun isCustomSlotInstalled(slot: Int): Boolean = when (slot) {
-        VOICE_CUSTOM_3 -> voice3Id.isNotBlank() && offlineVoiceById.containsKey(voice3Id)
-        VOICE_CUSTOM_4 -> voice4Id.isNotBlank() && offlineVoiceById.containsKey(voice4Id)
-        else -> true
+    private fun isNeuralTtsActive(): Boolean =
+        useNeuralTts && ::neuralEngine.isInitialized && neuralEngine.isTtsReady()
+
+    private fun isNeuralSttActive(): Boolean =
+        useNeuralStt && ::neuralEngine.isInitialized && neuralEngine.isSttReady()
+
+    private fun neuralSidForSlot(slot: Int): Int = when (slot) {
+        VOICE_MALE -> NeuralSpeechEngine.DEFAULT_MALE_SID
+        VOICE_CUSTOM_3 -> if (neuralVoice3Sid >= 0) neuralVoice3Sid else NeuralSpeechEngine.DEFAULT_FEMALE_SID
+        VOICE_CUSTOM_4 -> if (neuralVoice4Sid >= 0) neuralVoice4Sid else NeuralSpeechEngine.DEFAULT_FEMALE_SID
+        else -> NeuralSpeechEngine.DEFAULT_FEMALE_SID
+    }
+
+    private fun isCustomSlotInstalled(slot: Int): Boolean {
+        if (isNeuralTtsActive()) {
+            return when (slot) {
+                VOICE_CUSTOM_3 -> neuralVoice3Sid >= 0 && NeuralSpeechEngine.voiceBySid(neuralVoice3Sid) != null
+                VOICE_CUSTOM_4 -> neuralVoice4Sid >= 0 && NeuralSpeechEngine.voiceBySid(neuralVoice4Sid) != null
+                else -> true
+            }
+        }
+        return when (slot) {
+            VOICE_CUSTOM_3 -> voice3Id.isNotBlank() && offlineVoiceById.containsKey(voice3Id)
+            VOICE_CUSTOM_4 -> voice4Id.isNotBlank() && offlineVoiceById.containsKey(voice4Id)
+            else -> true
+        }
     }
 
     private fun effectivePartnerVoiceSlot(): Int = when (partnerVoiceSlot) {
@@ -600,14 +640,28 @@ class MainActivity : AppCompatActivity() {
         else -> VOICE_FEMALE
     }
 
-    private fun voiceSlotDisplayLabel(slot: Int): String = when (slot) {
-        VOICE_MALE -> "미국 남성"
-        VOICE_CUSTOM_3 -> if (isCustomSlotInstalled(VOICE_CUSTOM_3)) "음성 3 · ${voice3Label.ifBlank { "추가" }}" else "미국 여성"
-        VOICE_CUSTOM_4 -> if (isCustomSlotInstalled(VOICE_CUSTOM_4)) "음성 4 · ${voice4Label.ifBlank { "추가" }}" else "미국 여성"
-        else -> "미국 여성"
+    private fun voiceSlotDisplayLabel(slot: Int): String {
+        if (isNeuralTtsActive()) {
+            return when (slot) {
+                VOICE_MALE -> "미국 남성 · Michael (AI)"
+                VOICE_CUSTOM_3 -> NeuralSpeechEngine.voiceBySid(neuralVoice3Sid)?.label ?: "미국 여성 · Bella (AI)"
+                VOICE_CUSTOM_4 -> NeuralSpeechEngine.voiceBySid(neuralVoice4Sid)?.label ?: "미국 여성 · Bella (AI)"
+                else -> "미국 여성 · Bella (AI)"
+            }
+        }
+        return when (slot) {
+            VOICE_MALE -> "미국 남성"
+            VOICE_CUSTOM_3 -> if (isCustomSlotInstalled(VOICE_CUSTOM_3)) "음성 3 · ${voice3Label.ifBlank { "추가" }}" else "미국 여성"
+            VOICE_CUSTOM_4 -> if (isCustomSlotInstalled(VOICE_CUSTOM_4)) "음성 4 · ${voice4Label.ifBlank { "추가" }}" else "미국 여성"
+            else -> "미국 여성"
+        }
     }
 
     private fun isEffectivePartnerVoiceFemale(): Boolean {
+        if (isNeuralTtsActive()) {
+            val sid = neuralSidForSlot(effectivePartnerVoiceSlot())
+            return NeuralSpeechEngine.voiceBySid(sid)?.gender != "남성"
+        }
         return when (effectivePartnerVoiceSlot()) {
             VOICE_FEMALE -> true
             VOICE_MALE -> false
@@ -639,10 +693,30 @@ class MainActivity : AppCompatActivity() {
         loadInitialData()
         pruneOrphanWeakKeys()
         validateRestoredSelection()
+        neuralEngine = NeuralSpeechEngine(applicationContext)
         setupUi()
         setupBackPressHandler()
         initTtsEngine(notifyUser = false)
         initSpeechRecognizer()
+        neuralEngine.initAsync {
+            handler.post {
+                if (isDestroyed || isFinishing) return@post
+                activeSettingsEngineStatusView?.text = neuralEngine.statusSummaryText()
+                activeSettingsVoiceRefresh?.invoke()
+                activeVoicePickerRefresh?.invoke()
+                if (isNeuralTtsActive()) {
+                    try { activeMissingTtsDialog?.dismiss() } catch (_: Exception) {}
+                    activeMissingTtsDialog = null
+                }
+                if (currentScreen == AppScreen.PRACTICE) {
+                    renderPractice()
+                    if (pendingPartnerSpeak && isNeuralTtsActive()) {
+                        pendingPartnerSpeak = false
+                        startCurrentTikiTakaTurnIfPartner()
+                    }
+                }
+            }
+        }
         showScreen(AppScreen.HOME)
     }
 
@@ -1191,6 +1265,37 @@ class MainActivity : AppCompatActivity() {
             highlightColor = Color.TRANSPARENT
         }
         resultSheetCard.addView(tvResultBody)
+
+        resultAudioRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(8), 0, 0)
+        }
+        btnResultPlayMine = TextView(this).apply {
+            text = "내 발음 듣기"
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setOnClickListener {
+                pauseTikiTakaAutoAdvance()
+                playMyRecording()
+            }
+        }
+        btnResultAbCompare = TextView(this).apply {
+            text = "원어민 A/B 비교"
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setOnClickListener {
+                pauseTikiTakaAutoAdvance()
+                startABCompare()
+            }
+        }
+        resultAudioRow.addView(btnResultPlayMine)
+        resultAudioRow.addView(space(8))
+        resultAudioRow.addView(btnResultAbCompare)
+        resultSheetCard.addView(resultAudioRow)
         practiceRoot.addView(resultSheetCard)
 
         // 4. Pinned Bottom Control Dock (Speak / ELSA clean circular icon dock!)
@@ -2141,9 +2246,8 @@ class MainActivity : AppCompatActivity() {
 
             val btnListen = makeIconBtn(R.drawable.ic_speaker, 38, t.accent) {
                 stopAllAudio(keepRecording = false)
-                if (!ensureEnglishTtsReadyOrPrompt()) return@makeIconBtn
-                configureVoiceForItem(item)
-                tts?.speak(item.en, TextToSpeech.QUEUE_FLUSH, null, "SINGLE_ITEM")
+                val slot = if (isAiPartnerTurn(item)) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot()
+                speakTextUnified(item.en, slot, speechRate, "SINGLE_ITEM")
             }
 
             row.addView(col)
@@ -2204,6 +2308,10 @@ class MainActivity : AppCompatActivity() {
         resultSheetCard.background = borderedBg(t.cardBg, t.divider, 14)
         btnResultPause.background = roundedBgInt(t.accentSoft, 8)
         btnResultPause.setTextColor(t.accentText)
+        btnResultPlayMine.background = roundedBgInt(t.surfaceMuted, 16)
+        btnResultPlayMine.setTextColor(t.textPrimary)
+        btnResultAbCompare.background = roundedBgInt(t.accentSoft, 16)
+        btnResultAbCompare.setTextColor(t.accentText)
         btnResultClose.setColorFilter(t.textTertiary)
         if (!scoreCheckEnabled) resultCardVisible = false
         resultSheetCard.visibility = if (resultCardVisible) View.VISIBLE else View.GONE
@@ -2520,7 +2628,13 @@ class MainActivity : AppCompatActivity() {
         if (sttInputMode == STT_MODE_PTT) {
             dockPttRow.visibility = View.VISIBLE
             dockManualActiveRow.visibility = View.GONE
-            if (isPttHolding || isSttListening) {
+            if (isNeuralSttAnalyzing) {
+                btnDockMicWrap.background = ovalBg(t.accent)
+                ivDockMic.setImageResource(R.drawable.ic_mic)
+                ivDockMic.setColorFilter(t.onAccent)
+                tvDockCaption.setTextColor(t.accentText)
+                tvDockCaption.text = "Whisper AI 분석 중..."
+            } else if (isPttHolding || isSttListening) {
                 btnDockMicWrap.background = ovalBg(t.success)
                 ivDockMic.setImageResource(R.drawable.ic_mic)
                 ivDockMic.setColorFilter(Color.WHITE)
@@ -2535,8 +2649,18 @@ class MainActivity : AppCompatActivity() {
             if (isSttListening) {
                 dockPttRow.visibility = View.GONE
                 dockManualActiveRow.visibility = View.VISIBLE
-                btnManualFinish.text = if (sttInputMode == STT_MODE_MANUAL) "말하기 완료 · 채점" else "지금 채점하기"
-                tvDockCaption.text = if (sttInputMode == STT_MODE_MANUAL) "잠시 생각해도 끊기지 않습니다" else "말이 끝나면 자동 채점됩니다"
+                if (isNeuralSttAnalyzing) {
+                    btnManualFinish.isEnabled = false
+                    btnManualFinish.alpha = 0.65f
+                    btnManualFinish.text = "Whisper AI 분석 중..."
+                    tvDockCaption.setTextColor(t.accentText)
+                    tvDockCaption.text = "Whisper AI 분석 중..."
+                } else {
+                    btnManualFinish.isEnabled = true
+                    btnManualFinish.alpha = 1f
+                    btnManualFinish.text = if (sttInputMode == STT_MODE_MANUAL) "말하기 완료 · 채점" else "지금 채점하기"
+                    tvDockCaption.text = if (sttInputMode == STT_MODE_MANUAL) "잠시 생각해도 끊기지 않습니다" else "말이 끝나면 자동 채점됩니다"
+                }
             } else {
                 dockPttRow.visibility = View.VISIBLE
                 dockManualActiveRow.visibility = View.GONE
@@ -2748,7 +2872,9 @@ class MainActivity : AppCompatActivity() {
         if (!isTikiTakaActiveContext()) return
         val item = getActiveList().getOrNull(currentIndex) ?: return
         if (isAiPartnerTurn(item)) {
-            if (ttsInitializing) { pendingPartnerSpeak = true; renderPractice(); return }
+            if ((useNeuralTts && neuralEngine.isInitializing) || (!isNeuralTtsActive() && ttsInitializing)) {
+                pendingPartnerSpeak = true; renderPractice(); return
+            }
             if (!ensureEnglishTtsReadyOrPrompt()) {
                 isPartnerSpeaking = false; renderPractice(); return
             }
@@ -2767,20 +2893,16 @@ class MainActivity : AppCompatActivity() {
         val list = getActiveList()
         val partnerItem = findPartnerForCurrentBubble(list, currentIndex) ?: return
         if (!ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false); applyVoiceSlot(effectivePartnerVoiceSlot(), speechRate)
+        stopAllAudio(false)
         val cur = list.getOrNull(currentIndex)
+        val slot = effectivePartnerVoiceSlot()
         if (isTikiTakaActiveContext() && !dialogueFinishedFlag && cur != null && isAiPartnerTurn(cur)) {
             isPartnerSpeaking = true; renderPractice()
-            val res = tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "TIKITAKA_PARTNER") ?: TextToSpeech.ERROR
-            if (res != TextToSpeech.SUCCESS) {
+            if (!speakTextUnified(partnerItem.en, slot, speechRate, "TIKITAKA_PARTNER")) {
                 isPartnerSpeaking = false; renderPractice()
-                Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
             }
         } else {
-            val res = tts?.speak(partnerItem.en, TextToSpeech.QUEUE_FLUSH, null, "PARTNER_REPLAY") ?: TextToSpeech.ERROR
-            if (res != TextToSpeech.SUCCESS) {
-                Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
-            }
+            speakTextUnified(partnerItem.en, slot, speechRate, "PARTNER_REPLAY")
         }
     }
 
@@ -2924,6 +3046,70 @@ class MainActivity : AppCompatActivity() {
             }
         }
         root.addView(rgTheme)
+
+        // 1.5. AI 오프라인 엔진 (Kokoro TTS · Whisper STT)
+        root.addView(sectionTitle("AI 오프라인 엔진 (고음질 · 고정밀)"))
+        fun makeStyledSwitch(initChecked: Boolean): Switch = Switch(this).apply {
+            isChecked = initChecked
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = ColorStateList(states, intArrayOf(t.accent, t.cardBg))
+            trackTintList = ColorStateList(states, intArrayOf(t.accentSoft, t.divider))
+        }
+        fun makeToggleCard(titleTxt: String, descTxt: String, sw: Switch): LinearLayout {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(10), dp(10))
+                background = borderedBg(t.surfaceMuted, t.divider, 12)
+            }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this).apply {
+                text = titleTxt; setTextColor(t.textPrimary); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            })
+            col.addView(TextView(this).apply {
+                text = descTxt; setTextColor(t.textSecondary); textSize = 11.5f; setPadding(0, dp(3), dp(8), 0)
+            })
+            row.addView(col); row.addView(sw)
+            row.setOnClickListener { sw.toggle() }
+            return row
+        }
+
+        val swNeuralTts = makeStyledSwitch(useNeuralTts)
+        val swNeuralStt = makeStyledSwitch(useNeuralStt)
+        root.addView(makeToggleCard(
+            "Kokoro AI 원어민 음성 사용",
+            "기기 기본 TTS 대신 100% 오프라인 신경망 원어민 음성(11명)을 사용합니다.",
+            swNeuralTts
+        ))
+        root.addView(spaceV(8))
+        root.addView(makeToggleCard(
+            "Whisper AI 말하기 인식 사용",
+            "침묵 끊김·효과음 없이 로컬 Whisper로 인식하고 내 발음을 즉시 비교합니다.",
+            swNeuralStt
+        ))
+        val tvEngineStatus = TextView(this).apply {
+            text = neuralEngine.statusSummaryText()
+            setTextColor(t.accentText); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
+            setPadding(dp(4), dp(6), dp(4), 0)
+        }
+        activeSettingsEngineStatusView = tvEngineStatus
+        root.addView(tvEngineStatus)
+
+        swNeuralTts.setOnCheckedChangeListener { _, isChecked ->
+            useNeuralTts = isChecked
+            savePrefs()
+            activeSettingsVoiceRefresh?.invoke()
+            if (currentScreen == AppScreen.PRACTICE) renderPractice()
+        }
+        swNeuralStt.setOnCheckedChangeListener { _, isChecked ->
+            useNeuralStt = isChecked
+            cancelStt()
+            savePrefs()
+            if (currentScreen == AppScreen.PRACTICE) updatePracticeDockMicUi()
+        }
 
         // 2. 점수 체크 (말하기 채점) ON/OFF
         root.addView(sectionTitle("점수 체크 (말하기 채점)"))
@@ -3081,8 +3267,10 @@ class MainActivity : AppCompatActivity() {
 
         // 7. 앱 정보
         root.addView(sectionTitle("앱 정보"))
+        val activeTtsName = if (isNeuralTtsActive()) "Kokoro-82M AI (오프라인)" else "Android 기본 TTS"
+        val activeSttName = if (isNeuralSttActive()) "Whisper base.en AI (오프라인)" else "Android 기본 음성인식"
         root.addView(TextView(this).apply {
-            text = "Speaking Trainer ${getAppVersionDisplay()}\n제작: Made by JB\n기본 ${defaultItems.size}문장 (9개 환경 · 45개 주제) · 내 자료 ${customItems.size}문장"
+            text = "Speaking Trainer ${getAppVersionDisplay()}\n제작: Made by JB\n음성: $activeTtsName · 인식: $activeSttName\n기본 ${defaultItems.size}문장 (9개 환경 · 45개 주제) · 내 자료 ${customItems.size}문장"
             setTextColor(t.textSecondary); textSize = 12f; setLineSpacing(0f, 1.3f)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = roundedBgInt(t.surfaceMuted, 10)
@@ -3092,7 +3280,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("설정")
             .setView(scroll)
             .setPositiveButton("닫기", null)
-            .setOnDismissListener { activeSettingsVoiceRefresh = null; activeSettingsDialog = null }
+            .setOnDismissListener { activeSettingsEngineStatusView = null; activeSettingsVoiceRefresh = null; activeSettingsDialog = null }
             .show()
     }
 
@@ -3158,17 +3346,33 @@ class MainActivity : AppCompatActivity() {
         var suppress = false
         val refreshFn = {
             suppress = true
+            val neuralActive = isNeuralTtsActive()
+            rbP1.text = if (neuralActive) "미국 여성 · Bella (AI 기본)" else "미국 여성 (기본)"
+            rbP2.text = if (neuralActive) "미국 남성 · Michael (AI 기본)" else "미국 남성 (기본)"
+            rbM1.text = if (neuralActive) "미국 여성 · Bella (AI 기본)" else "미국 여성 (기본)"
+            rbM2.text = if (neuralActive) "미국 남성 · Michael (AI 기본)" else "미국 남성 (기본)"
+
             val v3Ok = isCustomSlotInstalled(VOICE_CUSTOM_3)
             val v4Ok = isCustomSlotInstalled(VOICE_CUSTOM_4)
-            val v3Txt = when {
-                voice3Id.isBlank() -> "음성 3 (탭하여 내장 음성 지정)"
-                v3Ok -> "음성 3 (${voice3Label.ifBlank { "사용자 지정" }})"
-                else -> "음성 3 (${voice3Label.ifBlank { "미설치" }} · 탭하여 다시 지정)"
+            val v3Txt = if (neuralActive) {
+                val opt = NeuralSpeechEngine.voiceBySid(neuralVoice3Sid)
+                if (opt != null) "음성 3 (${opt.label})" else "음성 3 (탭하여 AI 화자 선택)"
+            } else {
+                when {
+                    voice3Id.isBlank() -> "음성 3 (탭하여 내장 음성 지정)"
+                    v3Ok -> "음성 3 (${voice3Label.ifBlank { "사용자 지정" }})"
+                    else -> "음성 3 (${voice3Label.ifBlank { "미설치" }} · 탭하여 다시 지정)"
+                }
             }
-            val v4Txt = when {
-                voice4Id.isBlank() -> "음성 4 (탭하여 내장 음성 지정)"
-                v4Ok -> "음성 4 (${voice4Label.ifBlank { "사용자 지정" }})"
-                else -> "음성 4 (${voice4Label.ifBlank { "미설치" }} · 탭하여 다시 지정)"
+            val v4Txt = if (neuralActive) {
+                val opt = NeuralSpeechEngine.voiceBySid(neuralVoice4Sid)
+                if (opt != null) "음성 4 (${opt.label})" else "음성 4 (탭하여 AI 화자 선택)"
+            } else {
+                when {
+                    voice4Id.isBlank() -> "음성 4 (탭하여 내장 음성 지정)"
+                    v4Ok -> "음성 4 (${voice4Label.ifBlank { "사용자 지정" }})"
+                    else -> "음성 4 (${voice4Label.ifBlank { "미설치" }} · 탭하여 다시 지정)"
+                }
             }
             rbP3.text = v3Txt; rbP4.text = v4Txt
             rbM3.text = v3Txt; rbM4.text = v4Txt
@@ -3185,7 +3389,9 @@ class MainActivity : AppCompatActivity() {
             }
             rgMy.check(checkedMyId)
             val usCount = offlineEnglishVoices.count { it.localeTag.equals("en-US", true) }
-            tvVoiceNote.text = if (usCount > 0 || offlineEnglishVoices.isEmpty()) {
+            tvVoiceNote.text = if (neuralActive) {
+                "Kokoro AI 오프라인 음성 활성화됨 (미국·영국 화자 ${NeuralSpeechEngine.KOKORO_VOICES.size}명) · 음성 3·4에 원하는 AI 화자를 지정할 수 있습니다."
+            } else if (usCount > 0 || offlineEnglishVoices.isEmpty()) {
                 "설치된 오프라인 영어 음성 ${offlineEnglishVoices.size}개 (미국 ${usCount}개) · 음성 3·4를 상대방과 내 음성에 각각 배정할 수 있습니다."
             } else {
                 "미국 영어 음성이 없어 설치된 영어 음성(${offlineEnglishVoices.size}개)으로 재생 중입니다 · [지정하기 → 음성 더 받기]에서 미국 영어를 받을 수 있습니다."
@@ -3244,6 +3450,10 @@ class MainActivity : AppCompatActivity() {
 
     // assignRole: 0 = 상대방 음성에 즉시 적용, 1 = 내 음성에 즉시 적용, 2 = 슬롯만 지정(현재 상대방/내 선택 유지)
     private fun showCustomVoicePickerDialog(initialSlot: Int = VOICE_CUSTOM_3, assignRole: Int = 2) {
+        if (isNeuralTtsActive()) {
+            showKokoroVoicePickerDialog(initialSlot, assignRole)
+            return
+        }
         if (activeVoicePickerDialog?.isShowing == true) return
         stopAllAudio(false)
         if (ttsReady) resolveGenderVoices()
@@ -3482,6 +3692,169 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showKokoroVoicePickerDialog(initialSlot: Int = VOICE_CUSTOM_3, assignRole: Int = 2) {
+        if (activeVoicePickerDialog?.isShowing == true) return
+        stopAllAudio(false)
+        val t = uiTheme
+        var editingSlot = if (initialSlot == VOICE_CUSTOM_4) VOICE_CUSTOM_4 else VOICE_CUSTOM_3
+
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+        }
+        outer.addView(TextView(this).apply {
+            text = "지정할 슬롯 선택"
+            setTextColor(t.textSecondary); textSize = 12.5f; setPadding(dp(2), 0, 0, dp(8))
+        })
+
+        val slotRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val btnSlot3 = Button(this).apply {
+            text = "음성 3에 지정"; textSize = 13.5f; isAllCaps = false; minHeight = 0; minimumHeight = 0
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+        }
+        val btnSlot4 = Button(this).apply {
+            text = "음성 4에 지정"; textSize = 13.5f; isAllCaps = false; minHeight = 0; minimumHeight = 0
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+        }
+        slotRow.addView(btnSlot3); slotRow.addView(space(8)); slotRow.addView(btnSlot4)
+        outer.addView(slotRow)
+        outer.addView(spaceV(10))
+
+        val statusBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = borderedBg(t.surfaceMuted, t.divider, 11)
+        }
+        val tvSlotStatus = TextView(this).apply {
+            textSize = 12.5f; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvSlotClear = TextView(this).apply {
+            text = "해제"; setTextColor(t.danger); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+            setPadding(dp(8), dp(2), dp(2), dp(2))
+        }
+        statusBox.addView(tvSlotStatus); statusBox.addView(tvSlotClear)
+        outer.addView(statusBox)
+        outer.addView(spaceV(12))
+
+        outer.addView(TextView(this).apply {
+            text = "Kokoro AI 원어민 화자 (${NeuralSpeechEngine.KOKORO_VOICES.size}명) · 눌러서 지정"
+            setTextColor(t.textSecondary); textSize = 12f; setPadding(dp(2), 0, 0, dp(8))
+        })
+
+        val listH = (resources.displayMetrics.heightPixels * 0.42f).toInt().coerceIn(dp(180), dp(340))
+        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, listH) }
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(container)
+        outer.addView(scroll)
+        outer.addView(spaceV(12))
+
+        val btnClose = Button(this).apply {
+            text = "닫기"; setTextColor(t.textPrimary); textSize = 14f; setTypeface(null, Typeface.BOLD); isAllCaps = false
+            background = borderedBg(t.surfaceMuted, t.divider, 12)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+            setOnClickListener { activeVoicePickerDialog?.dismiss() }
+        }
+        outer.addView(btnClose)
+
+        lateinit var refresh: () -> Unit
+        refresh = {
+            val sel3 = (editingSlot == VOICE_CUSTOM_3)
+            btnSlot3.background = if (sel3) borderedBg(t.accentSoft, t.accent, 11) else borderedBg(t.surfaceMuted, t.divider, 11)
+            btnSlot3.setTextColor(if (sel3) t.accentText else t.textSecondary)
+            btnSlot3.setTypeface(null, if (sel3) Typeface.BOLD else Typeface.NORMAL)
+
+            btnSlot4.background = if (!sel3) borderedBg(t.accentSoft, t.accent, 11) else borderedBg(t.surfaceMuted, t.divider, 11)
+            btnSlot4.setTextColor(if (!sel3) t.accentText else t.textSecondary)
+            btnSlot4.setTypeface(null, if (!sel3) Typeface.BOLD else Typeface.NORMAL)
+
+            val curSid = if (sel3) neuralVoice3Sid else neuralVoice4Sid
+            val curOpt = NeuralSpeechEngine.voiceBySid(curSid)
+            tvSlotStatus.text = if (curOpt != null) "음성 $editingSlot: ${curOpt.label}" else "음성 $editingSlot: 아직 지정되지 않음"
+            tvSlotStatus.setTextColor(if (curOpt != null) t.accentText else t.textSecondary)
+            tvSlotClear.visibility = if (curOpt != null) View.VISIBLE else View.GONE
+            tvSlotClear.setOnClickListener {
+                if (sel3) neuralVoice3Sid = -1 else neuralVoice4Sid = -1
+                if (partnerVoiceSlot == editingSlot) partnerVoiceSlot = VOICE_FEMALE
+                if (exampleVoiceMode == editingSlot) exampleVoiceMode = EXAMPLE_VOICE_AUTO
+                savePrefs()
+                if (currentScreen == AppScreen.PRACTICE) renderPractice()
+                activeSettingsVoiceRefresh?.invoke()
+                refresh()
+            }
+
+            container.removeAllViews()
+            NeuralSpeechEngine.KOKORO_VOICES.forEachIndexed { idx, opt ->
+                if (idx > 0) container.addView(spaceV(8))
+                val is3 = (neuralVoice3Sid == opt.sid)
+                val is4 = (neuralVoice4Sid == opt.sid)
+                val isSelected = (sel3 && is3) || (!sel3 && is4)
+
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(12), dp(10), dp(12))
+                    background = if (isSelected) borderedBg(t.accentSoft, t.accent, 12) else borderedBg(t.cardBg, t.divider, 12)
+                    setOnClickListener {
+                        if (editingSlot == VOICE_CUSTOM_3) {
+                            if (neuralVoice4Sid == opt.sid) neuralVoice4Sid = -1
+                            neuralVoice3Sid = opt.sid
+                        } else {
+                            if (neuralVoice3Sid == opt.sid) neuralVoice3Sid = -1
+                            neuralVoice4Sid = opt.sid
+                        }
+                        when (assignRole) {
+                            0 -> partnerVoiceSlot = editingSlot
+                            1 -> exampleVoiceMode = editingSlot
+                        }
+                        savePrefs()
+                        if (currentScreen == AppScreen.PRACTICE) renderPractice()
+                        activeSettingsVoiceRefresh?.invoke()
+                        refresh()
+                        Toast.makeText(this@MainActivity, "음성 $editingSlot 지정: ${opt.label}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val textCol = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val badge = when { is3 -> "  ·  음성 3"; is4 -> "  ·  음성 4"; else -> "" }
+                textCol.addView(TextView(this).apply {
+                    text = "${opt.label}$badge"
+                    setTextColor(if (isSelected) t.accentText else t.textPrimary)
+                    textSize = 14.5f; setTypeface(null, Typeface.BOLD)
+                })
+                textCol.addView(TextView(this).apply {
+                    text = "${opt.accent} · ${opt.gender} · Kokoro AI 오프라인"
+                    setTextColor(t.textSecondary); textSize = 12f; setPadding(0, dp(3), 0, 0)
+                })
+                val spkWrap = FrameLayout(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+                    background = roundedBgInt(t.surfaceMuted, 11)
+                    setOnClickListener {
+                        stopAllAudio(false)
+                        speakKokoroDirect("Hello, nice to meet you. How can I help you today?", opt.sid, speechRate, "VOICE_PREVIEW")
+                    }
+                }
+                spkWrap.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_speaker); setColorFilter(t.accent)
+                    layoutParams = FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER)
+                })
+                card.addView(textCol); card.addView(space(10)); card.addView(spkWrap)
+                container.addView(card)
+            }
+        }
+
+        btnSlot3.setOnClickListener { editingSlot = VOICE_CUSTOM_3; refresh() }
+        btnSlot4.setOnClickListener { editingSlot = VOICE_CUSTOM_4; refresh() }
+
+        refresh()
+        activeVoicePickerRefresh = refresh
+        activeVoicePickerDialog = dialogBuilder()
+            .setTitle("Kokoro AI 원어민 음성 선택")
+            .setView(outer)
+            .setOnDismissListener { activeVoicePickerRefresh = null; activeVoicePickerDialog = null }
+            .show()
+    }
+
     private fun assignCustomVoiceSlot(slot: Int, option: OfflineVoiceOption, assignRole: Int = 2) {
         val cleanLabel = sanitizeTextField(option.label, 40)
         when (slot) {
@@ -3577,11 +3950,11 @@ class MainActivity : AppCompatActivity() {
     private fun speakSingleWordAt1x(rawToken: String, usePartnerVoice: Boolean = false) {
         val cleanWord = rawToken.trim().trim { ch -> !ch.isLetterOrDigit() && ch != '\'' && ch != '-' }
         if (cleanWord.isBlank()) return
-        if (!ensureEnglishTtsReadyOrPrompt()) return
         stopAllAudio(false)
-        applyVoiceSlot(if (usePartnerVoice) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot(), 1.0f)
-        tts?.speak(cleanWord, TextToSpeech.QUEUE_FLUSH, null, "SINGLE_WORD_1X")
-        Toast.makeText(this, "\"$cleanWord\" (1.0x)", Toast.LENGTH_SHORT).show()
+        val slot = if (usePartnerVoice) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot()
+        if (speakTextUnified(cleanWord, slot, 1.0f, "SINGLE_WORD_1X")) {
+            Toast.makeText(this, "\"$cleanWord\" (1.0x)", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun buildClickableSentence(sentence: String, textColor: Int, usePartnerVoice: Boolean = false): SpannableStringBuilder {
@@ -3758,6 +4131,10 @@ class MainActivity : AppCompatActivity() {
         tvResultBody.text = body
         tvResultBody.setTextColor(uiTheme.textSecondary)
         tvResultBody.movementMethod = LinkMovementMethod.getInstance()
+        val curTarget = getActivePracticeTargetItem()
+        val hasCurrentRec = !isTransient && curTarget != null &&
+            recordedItemKey == itemKey(curTarget) && userWavFile.exists() && userWavFile.length() > 44L
+        resultAudioRow.visibility = if (hasCurrentRec) View.VISIBLE else View.GONE
         resultSheetCard.visibility = View.VISIBLE
     }
 
@@ -3798,6 +4175,7 @@ class MainActivity : AppCompatActivity() {
 
     // ==================== UNIFIED AUDIO CLEANUP ====================
     private fun stopPlayback() {
+        neuralTtsGen.incrementAndGet()
         abCompareRunnable?.let { handler.removeCallbacks(it) }; abCompareRunnable = null
         tikiTakaAdvanceRunnable?.let { handler.removeCallbacks(it) }; tikiTakaAdvanceRunnable = null
         btnResultPause.visibility = View.GONE
@@ -3810,11 +4188,26 @@ class MainActivity : AppCompatActivity() {
         mediaPlayer = null
     }
 
+    private fun stopNeuralSttRecorderSilently() {
+        isNeuralSttRecording = false
+        isNeuralSttAnalyzing = false
+        isNeuralSttSession = false
+        // Stop unblocks recorder.read(); worker thread exclusively calls recorder.release() in finally
+        try { neuralSttAudioRecord?.stop() } catch (_: Exception) {}
+        val th = neuralSttThread
+        neuralSttThread = null
+        if (th != null && th !== Thread.currentThread()) {
+            try { th.join(600) } catch (_: Exception) {}
+        }
+    }
+
     private fun cancelStt() {
+        neuralSttGen.incrementAndGet()
         sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
         sttFinishFallbackRunnable?.let { handler.removeCallbacks(it) }; sttFinishFallbackRunnable = null
         sttFinishRequested = false; isPttHolding = false
         accumulatedTopChunks.clear(); accumulatedAllCandidates.clear(); lastPartialText = ""
+        stopNeuralSttRecorderSilently()
         if (isSttListening) {
             try { speechRecognizer?.cancel() } catch (_: Exception) {}
             isSttListening = false
@@ -3833,13 +4226,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ==================== TTS ENGINE ====================
-    private fun hasInstalledEnglishTts(): Boolean {
+    private fun hasSystemEnglishTts(): Boolean {
         if (!ttsReady) return false
         if (offlineEnglishVoices.isNotEmpty()) return true
         val totalVoices = try { tts?.voices?.size ?: 0 } catch (_: Exception) { 0 }
         if (totalVoices > 0) return false
         val usAvail = try { tts?.isLanguageAvailable(Locale.US) ?: TextToSpeech.LANG_NOT_SUPPORTED } catch (_: Exception) { TextToSpeech.LANG_NOT_SUPPORTED }
         return usAvail >= TextToSpeech.LANG_AVAILABLE
+    }
+
+    private fun hasInstalledEnglishTts(): Boolean {
+        if (isNeuralTtsActive()) return true
+        return hasSystemEnglishTts()
     }
 
     private fun showMissingEnglishTtsDialog(reasonMsg: String? = null) {
@@ -3881,7 +4279,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun ensureEnglishTtsReadyOrPrompt(): Boolean {
         if (hasInstalledEnglishTts()) return true
-        if (ttsInitializing) {
+        if ((useNeuralTts && neuralEngine.isInitializing) || ttsInitializing) {
             Toast.makeText(this, "음성 엔진 준비 중입니다. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show()
             return false
         }
@@ -3892,14 +4290,17 @@ class MainActivity : AppCompatActivity() {
     private fun handleTtsInitialized(status: Int, gen: Int) {
         ttsInitializing = false
         if (status != TextToSpeech.SUCCESS) {
-            ttsReady = false; pendingPartnerSpeak = false
+            ttsReady = false
+            if (!useNeuralTts || !neuralEngine.isInitializing) pendingPartnerSpeak = false
             offlineEnglishVoices = emptyList(); offlineVoiceById = emptyMap()
             if (currentScreen == AppScreen.PRACTICE) renderPractice()
             activeVoicePickerRefresh?.invoke(); activeSettingsVoiceRefresh?.invoke()
             notifyTtsReloadResult = false
-            showMissingEnglishTtsDialog(
-                "기기에서 TTS 음성 엔진을 시작할 수 없습니다.\n[TTS 엔진 설정]에서 Google 또는 Samsung TTS를 선택한 뒤 영어(미국) 음성을 설치해 주세요."
-            )
+            if (!useNeuralTts || (!neuralEngine.isInitializing && !neuralEngine.isTtsReady())) {
+                showMissingEnglishTtsDialog(
+                    "기기에서 TTS 음성 엔진을 시작할 수 없습니다.\n[TTS 엔진 설정]에서 Google 또는 Samsung TTS를 선택한 뒤 영어(미국) 음성을 설치해 주세요."
+                )
+            }
             return
         }
 
@@ -3946,8 +4347,10 @@ class MainActivity : AppCompatActivity() {
             handler.postDelayed(retryTask, 1500L)
         } else {
             ttsReloadRetryPending = false
-            // 영어 오프라인 음성이 없으면 설치 화면으로 안내 후 복귀 시 자동 적용
-            showMissingEnglishTtsDialog()
+            // Kokoro AI 음성이 초기화 중이거나 활성화되어 있으면 시스템 TTS 설치 팝업을 띄우지 않음
+            if (!useNeuralTts || (!neuralEngine.isInitializing && !neuralEngine.isTtsReady())) {
+                showMissingEnglishTtsDialog()
+            }
         }
 
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -3955,78 +4358,13 @@ class MainActivity : AppCompatActivity() {
             override fun onDone(utteranceId: String?) {
                 handler.post {
                     if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
-                    when (utteranceId) {
-                        "SHADOW_ITEM" -> {
-                            if (isShadowing) {
-                                val list = getActiveList()
-                                if (list.isNotEmpty()) {
-                                    currentIndex = (currentIndex + 1) % list.size
-                                    resetFeedbackPanels(); renderPractice(); savePrefs(); speakCurrent("SHADOW_ITEM")
-                                }
-                            }
-                        }
-                        "HANDSFREE_ITEM" -> {
-                            if (isHandsFree) {
-                                val item = getActiveList().getOrNull(currentIndex)
-                                val pauseMs = ((item?.en?.split(Regex("\\s+"))?.size ?: 6) * 430L + 1400L).coerceIn(2200L, 6500L)
-                                tvDockCaption.text = "따라 말해 보세요..."
-                                val nextTask = Runnable {
-                                    if (isHandsFree) {
-                                        val list = getActiveList()
-                                        if (list.isNotEmpty()) {
-                                            currentIndex = (currentIndex + 1) % list.size
-                                            resetFeedbackPanels(); renderPractice(); savePrefs(); speakCurrent("HANDSFREE_ITEM")
-                                        }
-                                    }
-                                }
-                                handsFreeRunnable = nextTask
-                                handler.postDelayed(nextTask, pauseMs)
-                            }
-                        }
-                        "TIKITAKA_PARTNER" -> {
-                            isPartnerSpeaking = false
-                            if (isTikiTakaActiveContext()) {
-                                val list = getActiveList()
-                                val cur = list.getOrNull(currentIndex)
-                                val next = list.getOrNull(currentIndex + 1)
-                                if (cur != null && next != null && next.env == cur.env && next.category == cur.category) {
-                                    currentIndex += 1; revealTemp = false; saveCurrentResumePosition(false); renderPractice()
-                                    if (isAiPartnerTurn(next)) {
-                                        startCurrentTikiTakaTurnIfPartner()
-                                    } else if (scoreCheckEnabled && autoMicAfterPartner && sttInputMode != STT_MODE_PTT && hasMicPermission()) {
-                                        val micTask = Runnable {
-                                            if (currentScreen == AppScreen.PRACTICE && isTikiTakaActiveContext() && !isSttListening && !isRecording) startSttSession(false)
-                                        }
-                                        autoMicRunnable = micTask
-                                        handler.postDelayed(micTask, 450L)
-                                    }
-                                } else {
-                                    dialogueFinishedFlag = true; saveCurrentResumePosition(true); renderPractice()
-                                }
-                            } else renderPractice()
-                        }
-                        "AB_COMPARE" -> {
-                            val delayedPlay = Runnable { playMyRecording() }
-                            abCompareRunnable = delayedPlay; handler.postDelayed(delayedPlay, 350L)
-                        }
-                        "SYNTH_REF" -> {
-                            synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
-                            runPitchAnalysisInBackground()
-                        }
-                    }
+                    onUnifiedTtsDone(utteranceId)
                 }
             }
             private fun handleUtteranceError(utteranceId: String?) {
                 handler.post {
                     if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
-                    when (utteranceId) {
-                        "TIKITAKA_PARTNER" -> { isPartnerSpeaking = false; renderPractice() }
-                        "SHADOW_ITEM", "HANDSFREE_ITEM" -> {
-                            stopAutoLoops()
-                            Toast.makeText(this@MainActivity, "음성 재생 오류로 자동 반복을 중지했습니다.", Toast.LENGTH_SHORT).show()
-                        }
-                        "SYNTH_REF" -> { synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
-                    }
+                    onUnifiedTtsError(utteranceId)
                 }
             }
             @Deprecated("Deprecated in Java")
@@ -4152,10 +4490,145 @@ class MainActivity : AppCompatActivity() {
         tts?.setPitch(pitch); tts?.setSpeechRate(rate)
     }
 
+    private fun onUnifiedTtsDone(utteranceId: String?) {
+        when (utteranceId) {
+            "SHADOW_ITEM" -> {
+                if (isShadowing) {
+                    val list = getActiveList()
+                    if (list.isNotEmpty()) {
+                        currentIndex = (currentIndex + 1) % list.size
+                        resetFeedbackPanels(); renderPractice(); savePrefs(); speakCurrent("SHADOW_ITEM")
+                    }
+                }
+            }
+            "HANDSFREE_ITEM" -> {
+                if (isHandsFree) {
+                    val item = getActiveList().getOrNull(currentIndex)
+                    val pauseMs = ((item?.en?.split(Regex("\\s+"))?.size ?: 6) * 430L + 1400L).coerceIn(2200L, 6500L)
+                    tvDockCaption.text = "따라 말해 보세요..."
+                    val nextTask = Runnable {
+                        if (isHandsFree) {
+                            val list = getActiveList()
+                            if (list.isNotEmpty()) {
+                                currentIndex = (currentIndex + 1) % list.size
+                                resetFeedbackPanels(); renderPractice(); savePrefs(); speakCurrent("HANDSFREE_ITEM")
+                            }
+                        }
+                    }
+                    handsFreeRunnable = nextTask
+                    handler.postDelayed(nextTask, pauseMs)
+                }
+            }
+            "TIKITAKA_PARTNER" -> {
+                isPartnerSpeaking = false
+                if (isTikiTakaActiveContext()) {
+                    val list = getActiveList()
+                    val cur = list.getOrNull(currentIndex)
+                    val next = list.getOrNull(currentIndex + 1)
+                    if (cur != null && next != null && next.env == cur.env && next.category == cur.category) {
+                        currentIndex += 1; revealTemp = false; saveCurrentResumePosition(false); renderPractice()
+                        if (isAiPartnerTurn(next)) {
+                            startCurrentTikiTakaTurnIfPartner()
+                        } else if (scoreCheckEnabled && autoMicAfterPartner && sttInputMode != STT_MODE_PTT && hasMicPermission()) {
+                            val micTask = Runnable {
+                                if (currentScreen == AppScreen.PRACTICE && isTikiTakaActiveContext() && !isSttListening && !isRecording) startSttSession(false)
+                            }
+                            autoMicRunnable = micTask
+                            handler.postDelayed(micTask, 450L)
+                        }
+                    } else {
+                        dialogueFinishedFlag = true; saveCurrentResumePosition(true); renderPractice()
+                    }
+                } else renderPractice()
+            }
+            "AB_COMPARE" -> {
+                val delayedPlay = Runnable { playMyRecording() }
+                abCompareRunnable = delayedPlay; handler.postDelayed(delayedPlay, 350L)
+            }
+            "SYNTH_REF" -> {
+                synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
+                runPitchAnalysisInBackground()
+            }
+        }
+    }
+
+    private fun onUnifiedTtsError(utteranceId: String?) {
+        when (utteranceId) {
+            "TIKITAKA_PARTNER" -> { isPartnerSpeaking = false; renderPractice() }
+            "SHADOW_ITEM", "HANDSFREE_ITEM" -> {
+                stopAutoLoops()
+                Toast.makeText(this@MainActivity, "음성 재생 오류로 자동 반복을 중지했습니다.", Toast.LENGTH_SHORT).show()
+            }
+            "SYNTH_REF" -> { synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
+        }
+    }
+
+    private fun speakKokoroDirect(text: String, sid: Int, rate: Float, utteranceId: String): Boolean {
+        if (!isNeuralTtsActive() || text.isBlank()) return false
+        val gen = neuralTtsGen.incrementAndGet()
+        neuralEngine.synthesizeAsync(text, sid, rate) { wavFile ->
+            handler.post {
+                if (isDestroyed || isFinishing || gen != neuralTtsGen.get()) return@post
+                if (wavFile == null || !wavFile.exists()) {
+                    if (hasSystemEnglishTts()) {
+                        val fallbackSlot = if (sid == NeuralSpeechEngine.DEFAULT_MALE_SID || NeuralSpeechEngine.voiceBySid(sid)?.gender == "남성") VOICE_MALE else VOICE_FEMALE
+                        applyVoiceSlot(fallbackSlot, rate)
+                        val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) ?: TextToSpeech.ERROR
+                        if (res == TextToSpeech.SUCCESS) return@post
+                    }
+                    onUnifiedTtsError(utteranceId)
+                    return@post
+                }
+                try {
+                    try { mediaPlayer?.stop() } catch (_: Exception) {}
+                    try { mediaPlayer?.release() } catch (_: Exception) {}
+                    mediaPlayer = MediaPlayer().apply {
+                        setDataSource(wavFile.absolutePath)
+                        setOnCompletionListener { mp ->
+                            try { mp.release() } catch (_: Exception) {}
+                            if (mediaPlayer === mp) mediaPlayer = null
+                            if (!isDestroyed && !isFinishing && gen == neuralTtsGen.get()) {
+                                onUnifiedTtsDone(utteranceId)
+                            }
+                        }
+                        setOnErrorListener { mp, _, _ ->
+                            try { mp.release() } catch (_: Exception) {}
+                            if (mediaPlayer === mp) mediaPlayer = null
+                            if (!isDestroyed && !isFinishing && gen == neuralTtsGen.get()) {
+                                onUnifiedTtsError(utteranceId)
+                            }
+                            true
+                        }
+                        prepare()
+                        start()
+                    }
+                } catch (_: Exception) {
+                    onUnifiedTtsError(utteranceId)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun speakTextUnified(text: String, slot: Int, rate: Float, utteranceId: String): Boolean {
+        if (text.isBlank()) return false
+        if (isNeuralTtsActive()) {
+            return speakKokoroDirect(text, neuralSidForSlot(slot), rate, utteranceId)
+        }
+        if (!ensureEnglishTtsReadyOrPrompt()) return false
+        applyVoiceSlot(slot, rate)
+        val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) ?: TextToSpeech.ERROR
+        if (res != TextToSpeech.SUCCESS) {
+            onUnifiedTtsError(utteranceId)
+            Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return true
+    }
+
     private fun speakPreview(slot: Int, sampleText: String) {
-        if (!ensureEnglishTtsReadyOrPrompt()) return
-        stopAllAudio(false); applyVoiceSlot(slot, speechRate)
-        tts?.speak(sampleText, TextToSpeech.QUEUE_FLUSH, null, "VOICE_PREVIEW")
+        stopAllAudio(false)
+        speakTextUnified(sampleText, slot, speechRate, "VOICE_PREVIEW")
     }
 
     private fun configureVoiceForItem(item: DialogueItem, overrideRate: Float? = null) {
@@ -4183,12 +4656,10 @@ class MainActivity : AppCompatActivity() {
         if (dialogueFinishedFlag && utteranceId == "SINGLE_ITEM") { Toast.makeText(this, "이 상황 대화가 완료되었습니다.", Toast.LENGTH_SHORT).show(); return }
         val useDirectIndex = utteranceId == "TIKITAKA_PARTNER" || utteranceId == "SHADOW_ITEM" || utteranceId == "HANDSFREE_ITEM"
         val item = (if (useDirectIndex) getActiveList().getOrNull(currentIndex) else getActivePracticeTargetItem()) ?: return
-        configureVoiceForItem(item)
-        val res = tts?.speak(item.en, TextToSpeech.QUEUE_FLUSH, null, utteranceId) ?: TextToSpeech.ERROR
-        if (res != TextToSpeech.SUCCESS) {
+        val slot = if (isAiPartnerTurn(item)) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot()
+        if (!speakTextUnified(item.en, slot, speechRate, utteranceId)) {
             isPartnerSpeaking = false; isShadowing = false; isHandsFree = false
             if (currentScreen == AppScreen.PRACTICE) renderPractice()
-            Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -4209,6 +4680,7 @@ class MainActivity : AppCompatActivity() {
         val wasRunning = isShadowing || isHandsFree
         isShadowing = false; isHandsFree = false
         handsFreeRunnable?.let { handler.removeCallbacks(it) }; handsFreeRunnable = null
+        neuralTtsGen.incrementAndGet()
         tts?.stop()
         if (wasRunning && !isDestroyed && !isFinishing && currentScreen == AppScreen.PRACTICE) renderPractice()
     }
@@ -4301,7 +4773,25 @@ class MainActivity : AppCompatActivity() {
         stopPcmRecordingSilently()
         val item = getActivePracticeTargetItem() ?: return
         activePitchSummaryView?.text = "원어민 억양과 비교 분석 중..."
-        if (tts != null && hasInstalledEnglishTts()) {
+        if (isNeuralTtsActive()) {
+            if (refWavFile.exists()) refWavFile.delete()
+            val slot = if (isAiPartnerTurn(item)) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot()
+            val sid = neuralSidForSlot(slot)
+            val cached = neuralEngine.getCachedWavIfPresent(item.en, sid, 1.0f)
+            if (cached != null) {
+                try { cached.copyTo(refWavFile, overwrite = true) } catch (_: Exception) {}
+                runPitchAnalysisInBackground()
+            } else {
+                val gen = neuralTtsGen.incrementAndGet()
+                neuralEngine.synthesizeAsync(item.en, sid, 1.0f, targetFile = refWavFile) {
+                    handler.post {
+                        if (!isDestroyed && !isFinishing && gen == neuralTtsGen.get()) {
+                            runPitchAnalysisInBackground()
+                        }
+                    }
+                }
+            }
+        } else if (tts != null && hasInstalledEnglishTts()) {
             if (refWavFile.exists()) refWavFile.delete()
             configureVoiceForItem(item, overrideRate = 1.0f)
             val res = tts?.synthesizeToFile(item.en, Bundle(), refWavFile, "SYNTH_REF")
@@ -4505,9 +4995,9 @@ class MainActivity : AppCompatActivity() {
     private fun handlePttRelease() {
         if (!isPttHolding) return
         isPttHolding = false
-        if (!isSttListening) { updatePracticeDockMicUi(); return }
+        if (!isSttListening || isNeuralSttAnalyzing) { updatePracticeDockMicUi(); return }
         val heldMs = System.currentTimeMillis() - pttPressStartMs
-        if (heldMs < 350L && accumulatedTopChunks.isEmpty() && lastPartialText.isBlank()) {
+        if (heldMs < 350L && (isNeuralSttRecording || (accumulatedTopChunks.isEmpty() && lastPartialText.isBlank()))) {
             cancelStt()
             showResultSheet("안내", "마이크 버튼을 꾹 누른 채로 말씀하고, 다 말하면 손을 떼세요.", uiTheme.accentText)
             return
@@ -4620,7 +5110,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (getActiveList().isEmpty()) { isPttHolding = false; return }
         if (isTikiTakaActiveContext() && dialogueFinishedFlag) { isPttHolding = false; return }
-        if (speechRecognizer == null) {
+
+        val useWhisperNow = isNeuralSttActive()
+        if (!useWhisperNow && speechRecognizer == null) {
             initSpeechRecognizer()
             if (speechRecognizer == null) { isPttHolding = false; Toast.makeText(this, "음성인식 서비스를 사용할 수 없습니다.", Toast.LENGTH_LONG).show(); return }
         }
@@ -4647,7 +5139,163 @@ class MainActivity : AppCompatActivity() {
         sttSessionStartMs = System.currentTimeMillis(); sttSegmentCount = 0; sttFinishRequested = false; isSttListening = true
         updatePracticeDockMicUi()
         updateLiveListeningBanner()
-        launchSttSegment()
+        if (useWhisperNow) {
+            startLocalWhisperRecording()
+        } else {
+            launchSttSegment()
+        }
+    }
+
+    private fun startLocalWhisperRecording() {
+        val sampleRate = 16000
+        val minBuf = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
+        val recorder = createAudioRecorder(sampleRate, minBuf * 2)
+        if (recorder == null) {
+            isSttListening = false; isPttHolding = false; updatePracticeDockMicUi()
+            showResultSheet("오디오 오류", "마이크 초기화에 실패했습니다. 잠시 후 다시 시도해 주세요.", uiTheme.danger)
+            return
+        }
+        val gen = neuralSttGen.incrementAndGet()
+        val autoVad = (sttInputMode == STT_MODE_AUTO)
+        val targetItemKey = getActivePracticeTargetItem()?.let { itemKey(it) }
+        neuralSttAudioRecord = recorder
+        isNeuralSttSession = true
+        isNeuralSttRecording = true
+        isNeuralSttAnalyzing = false
+
+        try {
+            recorder.startRecording()
+        } catch (_: Exception) {
+            try { recorder.release() } catch (_: Exception) {}
+            neuralSttAudioRecord = null
+            isNeuralSttSession = false; isNeuralSttRecording = false; isNeuralSttAnalyzing = false
+            isSttListening = false; isPttHolding = false; updatePracticeDockMicUi()
+            showResultSheet("마이크 오류", "마이크 녹음을 시작할 수 없습니다.", uiTheme.danger)
+            return
+        }
+
+        neuralSttThread = Thread {
+            val shortBuf = ShortArray(minBuf / 2)
+            val maxSamples = sampleRate * 45
+            var pcmBuf = ShortArray(sampleRate * 8)
+            var totalSamples = 0
+            var peakRms = 0f
+            var speechDetected = false
+            var firstSpeechSample = -1
+            var lastSpeechSample = -1
+            var lastVoiceMs = System.currentTimeMillis()
+            val startMs = lastVoiceMs
+            var lastUiMeterMs = 0L
+
+            try {
+                while (isNeuralSttRecording && totalSamples < maxSamples) {
+                    val read = try { recorder.read(shortBuf, 0, shortBuf.size) } catch (_: Exception) { -1 }
+                    if (read <= 0) break
+                    val toCopy = min(read, maxSamples - totalSamples)
+                    if (totalSamples + toCopy > pcmBuf.size) {
+                        val newCap = min(maxSamples, max(pcmBuf.size * 2, totalSamples + toCopy))
+                        pcmBuf = pcmBuf.copyOf(newCap)
+                    }
+                    System.arraycopy(shortBuf, 0, pcmBuf, totalSamples, toCopy)
+
+                    var sumSq = 0.0
+                    for (i in 0 until toCopy) {
+                        val f = shortBuf[i] / 32768.0
+                        sumSq += f * f
+                    }
+                    val chunkStart = totalSamples
+                    totalSamples += toCopy
+
+                    val rms = sqrt(sumSq / toCopy).toFloat()
+                    if (rms > peakRms) peakRms = rms
+                    val now = System.currentTimeMillis()
+                    if (rms > 0.020f) {
+                        if (!speechDetected) {
+                            speechDetected = true
+                            firstSpeechSample = chunkStart
+                        }
+                        lastSpeechSample = totalSamples
+                        lastVoiceMs = now
+                    }
+                    if (now - lastUiMeterMs >= 110L) {
+                        lastUiMeterMs = now
+                        val bars = ((rms * 28f).toInt()).coerceIn(0, 5)
+                        val meter = "▁▂▄▆█".take(bars.coerceAtLeast(1))
+                        handler.post {
+                            if (isSttListening && isNeuralSttRecording && gen == neuralSttGen.get()) {
+                                tvDockCaption.setTextColor(uiTheme.success)
+                                tvDockCaption.text = when (sttInputMode) {
+                                    STT_MODE_PTT -> "AI 듣는 중 $meter · 손을 떼면 채점"
+                                    STT_MODE_MANUAL -> "AI 듣는 중 $meter · 다 말하면 [완료]"
+                                    else -> if (speechDetected) "AI 듣는 중 $meter · 말 끝나면 자동 채점" else "AI 대기 중 · 영어로 말씀해 주세요..."
+                                }
+                            }
+                        }
+                    }
+                    if (autoVad) {
+                        if (speechDetected && (now - lastVoiceMs) >= 1650L) {
+                            isNeuralSttRecording = false
+                            break
+                        }
+                        if (!speechDetected && (now - startMs) >= 6500L) {
+                            isNeuralSttRecording = false
+                            break
+                        }
+                    }
+                }
+            } finally {
+                isNeuralSttRecording = false
+                try { recorder.stop() } catch (_: Exception) {}
+                try { recorder.release() } catch (_: Exception) {}
+                if (neuralSttAudioRecord === recorder) neuralSttAudioRecord = null
+            }
+
+            if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@Thread
+
+            if (totalSamples < sampleRate / 4 || peakRms < 0.012f) {
+                handler.post {
+                    if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@post
+                    isNeuralSttSession = false; isNeuralSttAnalyzing = false
+                    isSttListening = false; isPttHolding = false; sttFinishRequested = false
+                    updatePracticeDockMicUi()
+                    showResultSheet("음성 없음", "인식된 음성이 없습니다. 마이크에 가까이 대고 다시 말씀해 보세요.", uiTheme.warning)
+                }
+                return@Thread
+            }
+
+            // Trim long leading/trailing silence (keep 200ms padding) for faster, cleaner Whisper decoding
+            val pad = (sampleRate * 0.20f).toInt()
+            val trimStart = if (firstSpeechSample >= 0) (firstSpeechSample - pad).coerceAtLeast(0) else 0
+            val trimEnd = if (lastSpeechSample > trimStart) (lastSpeechSample + pad).coerceAtMost(totalSamples) else totalSamples
+            val outLen = (trimEnd - trimStart).coerceAtLeast(1)
+            val floats = FloatArray(outLen) { idx -> pcmBuf[trimStart + idx] / 32768f }
+
+            try {
+                NeuralSpeechEngine.writeFloatSamplesToWav(floats, sampleRate, userWavFile)
+                recordedItemKey = targetItemKey
+            } catch (_: Exception) {}
+
+            isNeuralSttAnalyzing = true
+            handler.post {
+                if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@post
+                isPttHolding = false
+                updatePracticeDockMicUi()
+            }
+
+            neuralEngine.transcribeAsync(floats, sampleRate) { transcript ->
+                handler.post {
+                    if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@post
+                    isNeuralSttSession = false; isNeuralSttAnalyzing = false
+                    isSttListening = false; isPttHolding = false; sttFinishRequested = false
+                    updatePracticeDockMicUi()
+                    if (transcript.isBlank()) {
+                        showResultSheet("음성 없음", "음성이 뚜렷하게 인식되지 않았습니다. 다시 말씀해 보세요.", uiTheme.warning)
+                    } else {
+                        evaluatePronunciation(listOf(transcript))
+                    }
+                }
+            }
+        }.apply { start() }
     }
 
     private fun launchSttSegment() {
@@ -4677,6 +5325,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestSttFinishAndGrade() {
         if (!isSttListening) return
+        if (isNeuralSttSession) {
+            if (!isNeuralSttRecording) return // Already analyzing with Whisper
+            sttFinishRequested = true; isPttHolding = false
+            isNeuralSttRecording = false
+            isNeuralSttAnalyzing = true
+            updatePracticeDockMicUi()
+            return
+        }
         sttFinishRequested = true; isPttHolding = false
         sttRestartRunnable?.let { handler.removeCallbacks(it) }; sttRestartRunnable = null
         updatePracticeDockMicUi()
@@ -5718,6 +6374,10 @@ class MainActivity : AppCompatActivity() {
         isTikiTakaMode = p.getBoolean("isTikiTakaMode", true)
         isRoleSwapped = p.getBoolean("isRoleSwapped", false)
         scoreCheckEnabled = p.getBoolean("scoreCheckEnabled", true)
+        useNeuralTts = p.getBoolean("useNeuralTts", true)
+        useNeuralStt = p.getBoolean("useNeuralStt", true)
+        neuralVoice3Sid = p.getInt("neuralVoice3Sid", -1)
+        neuralVoice4Sid = p.getInt("neuralVoice4Sid", -1)
         sttInputMode = p.getInt("sttInputMode", STT_MODE_PTT).coerceIn(STT_MODE_PTT, STT_MODE_AUTO)
         tikiTakaPassThreshold = p.getInt("tikiTakaPassThreshold", 70).coerceIn(60, 80)
         autoMicAfterPartner = p.getBoolean("autoMicAfterPartner", false)
@@ -5793,6 +6453,10 @@ class MainActivity : AppCompatActivity() {
             .putBoolean("isTikiTakaMode", isTikiTakaMode)
             .putBoolean("isRoleSwapped", isRoleSwapped)
             .putBoolean("scoreCheckEnabled", scoreCheckEnabled)
+            .putBoolean("useNeuralTts", useNeuralTts)
+            .putBoolean("useNeuralStt", useNeuralStt)
+            .putInt("neuralVoice3Sid", neuralVoice3Sid)
+            .putInt("neuralVoice4Sid", neuralVoice4Sid)
             .putInt("sttInputMode", sttInputMode)
             .putInt("tikiTakaPassThreshold", tikiTakaPassThreshold)
             .putBoolean("autoMicAfterPartner", autoMicAfterPartner)
@@ -5947,8 +6611,12 @@ class MainActivity : AppCompatActivity() {
         try { activeSettingsDialog?.dismiss() } catch (_: Exception) {}
         activePitchDialog = null; activePitchGraphView = null; activePitchSummaryView = null; activePitchRecBtn = null
         activeVoicePickerDialog = null; activeDirectAddDialog = null; activeEditSentenceDialog = null; activeQuickVoiceDialog = null; activeSettingsDialog = null; activeMissingTtsDialog = null
+        activeSettingsEngineStatusView = null
         activeVoicePickerRefresh = null; activeSettingsVoiceRefresh = null
         stopAllAudio(false); handler.removeCallbacksAndMessages(null); cleanupTempAudioFiles()
+        if (::neuralEngine.isInitialized) {
+            try { neuralEngine.release() } catch (_: Exception) {}
+        }
         try { tts?.shutdown() } catch (_: Exception) {}
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         super.onDestroy()
