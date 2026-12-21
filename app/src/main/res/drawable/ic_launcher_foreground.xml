@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left & Right subtle sound waves inside 66dp safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#93C5FD"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M31,42 Q26,50 31,58" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#93C5FD"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M77,42 Q82,50 77,58" />
+    <!-- Microphone capsule -->
+    <path
+        android:fillColor="#60A5FA"
+        android:pathData="M54,28c-5.52,0 -10,4.48 -10,10v14c0,5.52 4.48,10 10,10s10,-4.48 10,-10V38c0,-5.52 -4.48,-10 -10,-10z" />
+    <!-- Microphone cradle & stand -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,52h-4c0,6.63 -5.37,12 -12,12s-12,-5.37 -12,-12h-4c0,8.14 6.08,14.85 14,15.86V75h-7v4h18v-4h-7v-7.14C63.92,66.85 70,60.14 70,52z" />
+</vector>
