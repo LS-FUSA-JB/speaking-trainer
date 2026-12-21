@@ -191,6 +191,8 @@ class NeuralSpeechEngine(private val appContext: Context) {
             .replace(Regex("\\[[^\\]]*\\]"), " ")
             .replace(Regex("\\([^\\)]*\\)"), " ")
             .replace(Regex("\\*[^*]*\\*"), " ")
+            .replace("♪", " ")
+            .replace("♫", " ")
             .replace(Regex("\\s+"), " ")
             .trim()
         val low = s.lowercase(java.util.Locale.US).replace(Regex("[^a-z]"), "")

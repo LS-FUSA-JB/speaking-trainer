@@ -261,6 +261,11 @@ class MainActivity : AppCompatActivity() {
         private const val STT_MODE_MANUAL = 1  // 여유 모드 (시작/완료)
         private const val STT_MODE_AUTO = 2    // 자동 종료
 
+        private const val PASS_ACTION_NONE = 0
+        private const val PASS_ACTION_NEXT_TURN = 1
+        private const val PASS_ACTION_FINISH_DIALOGUE = 2
+        private const val PASS_ACTION_NEXT_FOCUS = 3
+
         private const val TAB_LEARN = 0
         private const val TAB_REVIEW = 1
         private const val TAB_MY_DATA = 2
@@ -300,6 +305,7 @@ class MainActivity : AppCompatActivity() {
     private var sttInputMode = STT_MODE_PTT
     private var tikiTakaPassThreshold = 70
     private var partnerSpeakDelayMs = 1000L
+    private var tikiTakaAutoAdvance = false
     private var autoMicAfterPartner = false
     private var isLargeFont = false
     private var speechRate = 1.0f
@@ -327,6 +333,8 @@ class MainActivity : AppCompatActivity() {
     private var revealTemp = false
     private var resultCardVisible = false
     private var isSttTransientBanner = false
+    private var pendingPassAction = PASS_ACTION_NONE
+    private var resultSheetPassedStyle = false
     private var recordedItemKey: String? = null
     private var pendingMicAction: String? = null
     private var pendingPartnerSpeak = false
@@ -353,7 +361,7 @@ class MainActivity : AppCompatActivity() {
     private var todayPracticeCount = 0
     private var todayScoreSum = 0
 
-    // Progress (80%+ completion), saved results & per-category resume state
+    // Progress (pass-threshold completion), saved results & per-category resume state
     private val completedSet = mutableSetOf<String>()
     private val bestScores = mutableMapOf<String, Int>()
     private val lastResults = LinkedHashMap<String, SavedGradeResult>()
@@ -368,6 +376,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var isNeuralSttSession = false
     @Volatile private var isNeuralSttRecording = false
     @Volatile private var isNeuralSttAnalyzing = false
+    @Volatile private var neuralSttStopAtMs = 0L
     @Volatile private var neuralSttAudioRecord: AudioRecord? = null
     private var neuralSttThread: Thread? = null
     private var activeSettingsEngineStatusView: TextView? = null
@@ -405,10 +414,13 @@ class MainActivity : AppCompatActivity() {
     private var partnerSpeakDelayRunnable: Runnable? = null
     private var autoMicRunnable: Runnable? = null
     private var synthTimeoutRunnable: Runnable? = null
+    private var wordBadgeHideRunnable: Runnable? = null
+    private val wordBadgeGen = AtomicInteger(0)
     private var lastBackPressMs = 0L
 
     // ==================== ROOT SCREEN CONTAINERS ====================
     private lateinit var rootFrame: FrameLayout
+    private lateinit var tvWordBadge: TextView
 
     // Screen 1: Home Shell (Top Bar + Scroll Body + Bottom 3-Tab Bar)
     private lateinit var homeRoot: LinearLayout
@@ -475,6 +487,7 @@ class MainActivity : AppCompatActivity() {
 
     // On-demand Bottom Result Sheet (hidden while speaking so sentence is NEVER covered!)
     private lateinit var resultSheetCard: LinearLayout
+    private lateinit var resHeadRow: LinearLayout
     private lateinit var tvResultHeader: TextView
     private lateinit var btnResultPause: TextView
     private lateinit var btnResultClose: ImageView
@@ -482,6 +495,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var resultAudioRow: LinearLayout
     private lateinit var btnResultPlayMine: TextView
     private lateinit var btnResultAbCompare: TextView
+    private lateinit var btnResultNext: TextView
 
     // Pinned Bottom Control Dock
     private lateinit var practiceDockDivider: View
@@ -658,6 +672,7 @@ class MainActivity : AppCompatActivity() {
         loadPrefs()
         loadInitialData()
         pruneOrphanWeakKeys()
+        syncProgressSetsWithThreshold(persist = true)
         validateRestoredSelection()
         neuralEngine = NeuralSpeechEngine(applicationContext)
         setupUi()
@@ -741,6 +756,30 @@ class MainActivity : AppCompatActivity() {
         rootFrame.addView(focusListRoot)
         rootFrame.addView(practiceRoot)
 
+        // Instant in-app floating pill for tapped single-word pronunciation (replaces queued OS Toast)
+        tvWordBadge = TextView(this).apply {
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            elevation = dp(6).toFloat()
+            isClickable = false
+            isFocusable = false
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                leftMargin = dp(24)
+                rightMargin = dp(24)
+                topMargin = dp(62)
+            }
+        }
+        rootFrame.addView(tvWordBadge)
+
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame) { _, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -749,6 +788,9 @@ class MainActivity : AppCompatActivity() {
             subcatRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
             focusListRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
             practiceRoot.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad)
+            val badgeLp = tvWordBadge.layoutParams as FrameLayout.LayoutParams
+            badgeLp.topMargin = sysBars.top + dp(62)
+            tvWordBadge.layoutParams = badgeLp
             insets
         }
 
@@ -1175,10 +1217,16 @@ class MainActivity : AppCompatActivity() {
             ).apply {
                 setMargins(dp(16), 0, dp(16), dp(10))
             }
+            setOnClickListener {
+                if (pendingPassAction != PASS_ACTION_NONE) executePendingPassAction()
+            }
         }
-        val resHead = LinearLayout(this).apply {
+        resHeadRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setOnClickListener {
+                if (pendingPassAction != PASS_ACTION_NONE) executePendingPassAction()
+            }
         }
         tvResultHeader = TextView(this).apply {
             textSize = 12.5f
@@ -1197,19 +1245,20 @@ class MainActivity : AppCompatActivity() {
             ).apply { rightMargin = dp(6) }
             setOnClickListener {
                 if (pauseTikiTakaAutoAdvance()) {
-                    Toast.makeText(this@MainActivity, "자동 넘김을 멈췄습니다. 확인 후 [다음]을 눌러 주세요.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "자동 넘김을 멈췄습니다. 확인 후 [다음 대사]를 눌러 주세요.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
         btnResultClose = makeIconBtn(R.drawable.ic_close, 28) {
             pauseTikiTakaAutoAdvance()
+            pendingPassAction = PASS_ACTION_NONE
             resultCardVisible = false
             resultSheetCard.visibility = View.GONE
         }
-        resHead.addView(tvResultHeader)
-        resHead.addView(btnResultPause)
-        resHead.addView(btnResultClose)
-        resultSheetCard.addView(resHead)
+        resHeadRow.addView(tvResultHeader)
+        resHeadRow.addView(btnResultPause)
+        resHeadRow.addView(btnResultClose)
+        resultSheetCard.addView(resHeadRow)
         resultSheetCard.addView(spaceV(4))
 
         tvResultBody = TextView(this).apply {
@@ -1223,31 +1272,44 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(9), 0, 0)
         }
         btnResultPlayMine = TextView(this).apply {
-            text = "내 발음 듣기"
+            text = "내 발음"
             textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnClickListener {
                 pauseTikiTakaAutoAdvance()
                 playMyRecording()
             }
         }
         btnResultAbCompare = TextView(this).apply {
-            text = "원어민 A/B 비교"
+            text = "A/B 비교"
             textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(11), dp(6), dp(11), dp(6))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnClickListener {
                 pauseTikiTakaAutoAdvance()
                 startABCompare()
             }
         }
+        val resultRowSpacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        }
+        btnResultNext = TextView(this).apply {
+            text = "다음 대사 →"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(13), dp(6), dp(13), dp(6))
+            visibility = View.GONE
+            setOnClickListener { executePendingPassAction() }
+        }
         resultAudioRow.addView(btnResultPlayMine)
-        resultAudioRow.addView(space(8))
+        resultAudioRow.addView(space(6))
         resultAudioRow.addView(btnResultAbCompare)
+        resultAudioRow.addView(resultRowSpacer)
+        resultAudioRow.addView(btnResultNext)
         resultSheetCard.addView(resultAudioRow)
         practiceRoot.addView(resultSheetCard)
 
@@ -1307,7 +1369,7 @@ class MainActivity : AppCompatActivity() {
             elevation = dp(4).toFloat()
             setOnClickListener {
                 if (!scoreCheckEnabled) advanceWithoutScoreCheck()
-                else if (sttInputMode != STT_MODE_PTT) startSttSession(fromPtt = false)
+                else if (sttInputMode != STT_MODE_PTT && !isNeuralSttAnalyzing) startSttSession(fromPtt = false)
             }
             setOnTouchListener { v, event ->
                 if (!scoreCheckEnabled || sttInputMode != STT_MODE_PTT) return@setOnTouchListener false
@@ -1446,15 +1508,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateBackFromPractice() {
-        if (tikiTakaAdvanceRunnable != null && isTikiTakaActiveContext()) {
-            val list = getActiveList()
-            val cur = list.getOrNull(currentIndex)
-            val next = list.getOrNull(currentIndex + 1)
-            if (cur != null && next != null && next.env == cur.env && next.category == cur.category) {
-                currentIndex += 1
+        if (pendingPassAction == PASS_ACTION_FINISH_DIALOGUE && isTikiTakaActiveContext()) {
+            dialogueFinishedFlag = true
+            saveCurrentResumePosition(true)
+        } else {
+            if ((tikiTakaAdvanceRunnable != null || pendingPassAction == PASS_ACTION_NEXT_TURN) && isTikiTakaActiveContext()) {
+                val list = getActiveList()
+                val cur = list.getOrNull(currentIndex)
+                val next = list.getOrNull(currentIndex + 1)
+                if (cur != null && next != null && next.env == cur.env && next.category == cur.category) {
+                    currentIndex += 1
+                }
             }
+            if (!dialogueFinishedFlag) saveCurrentResumePosition(false)
         }
-        if (!dialogueFinishedFlag) saveCurrentResumePosition(false)
+        pendingPassAction = PASS_ACTION_NONE
         stopAllAudio(keepRecording = false)
         dialogueFinishedFlag = false
         if (!isTikiTakaActiveContext()) {
@@ -1533,6 +1601,10 @@ class MainActivity : AppCompatActivity() {
         subcatRoot.setBackgroundColor(t.bg)
         focusListRoot.setBackgroundColor(t.bg)
         practiceRoot.setBackgroundColor(t.bg)
+        if (::tvWordBadge.isInitialized) {
+            tvWordBadge.background = roundedBgInt(t.accent, 20)
+            tvWordBadge.setTextColor(t.onAccent)
+        }
 
         try {
             @Suppress("DEPRECATION") window.statusBarColor = t.bg
@@ -2258,13 +2330,20 @@ class MainActivity : AppCompatActivity() {
         tvDockCaption.setTextColor(t.textTertiary)
 
         // Result sheet styling
-        resultSheetCard.background = borderedBg(t.cardBg, t.divider, 14)
+        val sheetBorder = when {
+            pendingPassAction == PASS_ACTION_NONE -> t.divider
+            resultSheetPassedStyle -> t.success
+            else -> t.accent
+        }
+        resultSheetCard.background = borderedBg(t.cardBg, sheetBorder, 14, if (pendingPassAction != PASS_ACTION_NONE) 2 else 1)
         btnResultPause.background = roundedBgInt(t.accentSoft, 8)
         btnResultPause.setTextColor(t.accentText)
         btnResultPlayMine.background = roundedBgInt(t.surfaceMuted, 16)
         btnResultPlayMine.setTextColor(t.textPrimary)
         btnResultAbCompare.background = roundedBgInt(t.accentSoft, 16)
         btnResultAbCompare.setTextColor(t.accentText)
+        btnResultNext.background = roundedBgInt(t.accent, 16)
+        btnResultNext.setTextColor(t.onAccent)
         btnResultClose.setColorFilter(t.textTertiary)
         if (!scoreCheckEnabled) resultCardVisible = false
         resultSheetCard.visibility = if (resultCardVisible) View.VISIBLE else View.GONE
@@ -2385,7 +2464,7 @@ class MainActivity : AppCompatActivity() {
                 if (!isAiPartnerTurn(list[pIdx])) { canGoPrev = true; break }
             }
             val step = if (isAiTurn && nextItemSameCat != null) 2 else 1
-            canGoNext = currentIndex + step < list.size
+            canGoNext = (currentIndex + step < list.size) || (pendingPassAction == PASS_ACTION_FINISH_DIALOGUE)
         }
         btnDockPrevWrap.alpha = if (canGoPrev) 1f else 0.35f
         btnDockNextWrap.alpha = if (canGoNext) 1f else 0.35f
@@ -2406,8 +2485,8 @@ class MainActivity : AppCompatActivity() {
                 val finRec = curSavedRes ?: prevInScope!!.result
                 btnCardResult.visibility = View.VISIBLE
                 btnCardResult.text = "마지막 결과 ${finRec.score}%"
-                btnCardResult.background = roundedBgInt(if (finRec.score >= 80) t.doneBg else t.accentSoft, 9)
-                btnCardResult.setTextColor(if (finRec.score >= 80) t.success else t.accentText)
+                btnCardResult.background = roundedBgInt(if (finRec.score >= tikiTakaPassThreshold) t.doneBg else t.accentSoft, 9)
+                btnCardResult.setTextColor(if (finRec.score >= tikiTakaPassThreshold) t.success else t.accentText)
                 btnCardResult.setOnClickListener {
                     if (resultCardVisible && !isSttTransientBanner) {
                         resultCardVisible = false; resultSheetCard.visibility = View.GONE
@@ -2419,8 +2498,8 @@ class MainActivity : AppCompatActivity() {
             curSavedRes != null && !dialogueFinishedFlag -> {
                 btnCardResult.visibility = View.VISIBLE
                 btnCardResult.text = "결과 ${curSavedRes.score}%"
-                btnCardResult.background = roundedBgInt(if (curSavedRes.score >= 80) t.doneBg else t.surfaceMuted, 9)
-                btnCardResult.setTextColor(if (curSavedRes.score >= 80) t.success else t.textSecondary)
+                btnCardResult.background = roundedBgInt(if (curSavedRes.score >= tikiTakaPassThreshold) t.doneBg else t.surfaceMuted, 9)
+                btnCardResult.setTextColor(if (curSavedRes.score >= tikiTakaPassThreshold) t.success else t.textSecondary)
                 btnCardResult.setOnClickListener {
                     if (pauseTikiTakaAutoAdvance()) {
                         Toast.makeText(this, "자동 넘김을 멈췄습니다. 확인 후 [다음]을 눌러 주세요.", Toast.LENGTH_SHORT).show()
@@ -2887,12 +2966,12 @@ class MainActivity : AppCompatActivity() {
         val list = getActiveList()
         if (list.isEmpty()) return
         val wasFinished = dialogueFinishedFlag
-        stopAllAudio(false); dialogueFinishedFlag = false; resultCardVisible = false
 
         if (!isTikiTakaActiveContext()) {
             val target = currentIndex + delta
             if (target < 0) { Toast.makeText(this, "첫 번째 문장입니다.", Toast.LENGTH_SHORT).show(); return }
             if (target >= list.size) { Toast.makeText(this, "마지막 문장입니다.", Toast.LENGTH_SHORT).show(); return }
+            stopAllAudio(false); dialogueFinishedFlag = false
             currentIndex = target
             saveCurrentResumePosition(false)
             resetFeedbackPanels(); renderPractice()
@@ -2904,6 +2983,7 @@ class MainActivity : AppCompatActivity() {
         val n = list.size
         if (delta < 0) {
             if (wasFinished) {
+                stopAllAudio(false); dialogueFinishedFlag = false
                 var lastMe = n - 1
                 while (lastMe > 0 && isAiPartnerTurn(list[lastMe])) lastMe--
                 currentIndex = lastMe
@@ -2923,6 +3003,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "첫 번째 문장입니다.", Toast.LENGTH_SHORT).show()
                 return
             }
+            stopAllAudio(false); dialogueFinishedFlag = false
             currentIndex = prevMe
             saveCurrentResumePosition(false)
             resetFeedbackPanels(); renderPractice()
@@ -2930,6 +3011,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        if (pendingPassAction == PASS_ACTION_FINISH_DIALOGUE) {
+            executePendingPassAction()
+            return
+        }
         val cur = list[currentIndex]
         val nxt = list.getOrNull(currentIndex + 1)
         val showingPair = !wasFinished && isAiPartnerTurn(cur) && nxt != null && nxt.env == cur.env && nxt.category == cur.category && !isAiPartnerTurn(nxt)
@@ -2938,6 +3023,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "마지막 문장입니다.", Toast.LENGTH_SHORT).show()
             return
         }
+        stopAllAudio(false); dialogueFinishedFlag = false
         currentIndex = nextIdx
         saveCurrentResumePosition(false)
         resetFeedbackPanels(); renderPractice(); startCurrentTikiTakaTurnIfPartner()
@@ -3150,9 +3236,9 @@ class MainActivity : AppCompatActivity() {
         // 4.5. 티키타카 상대방 말하기 전 호흡 간격
         root.addView(sectionTitle("티키타카 상대방 말하기 전 간격"))
         val rgDelay = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rbD0 = RadioButton(this).apply { id = View.generateViewId(); text = "바로"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(2), 0, dp(10), 0) }
-        val rbD1 = RadioButton(this).apply { id = View.generateViewId(); text = "한 호흡 (1.0초)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(2), 0, dp(10), 0) }
-        val rbD2 = RadioButton(this).apply { id = View.generateViewId(); text = "여유 (1.5초)"; setTextColor(t.textPrimary); textSize = 13f }
+        val rbD0 = RadioButton(this).apply { id = View.generateViewId(); text = "바로"; setTextColor(t.textPrimary); textSize = 12.5f; setPadding(dp(2), 0, dp(8), 0) }
+        val rbD1 = RadioButton(this).apply { id = View.generateViewId(); text = "한 호흡(1초)"; setTextColor(t.textPrimary); textSize = 12.5f; setPadding(dp(2), 0, dp(8), 0) }
+        val rbD2 = RadioButton(this).apply { id = View.generateViewId(); text = "여유(1.5초)"; setTextColor(t.textPrimary); textSize = 12.5f }
         rgDelay.addView(rbD0); rgDelay.addView(rbD1); rgDelay.addView(rbD2)
         rgDelay.check(when (partnerSpeakDelayMs) { 0L -> rbD0.id; 1500L -> rbD2.id; else -> rbD1.id })
         rgDelay.setOnCheckedChangeListener { _, checkedId ->
@@ -3161,19 +3247,22 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(rgDelay)
 
-        // 5. 티키타카 통과 기준
-        root.addView(sectionTitle("티키타카 통과 기준"))
+        // 5. 통과 · 완료 기준 (티키타카 통과 및 문장 완료·약점 분류에 동일 적용)
+        root.addView(sectionTitle("통과 · 완료 기준"))
         val rgPass = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val rbP60 = RadioButton(this).apply { id = View.generateViewId(); text = "60%"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(2), 0, dp(12), 0) }
         val rbP70 = RadioButton(this).apply { id = View.generateViewId(); text = "70% (추천)"; setTextColor(t.textPrimary); textSize = 13f; setPadding(dp(2), 0, dp(12), 0) }
         val rbP80 = RadioButton(this).apply { id = View.generateViewId(); text = "80%"; setTextColor(t.textPrimary); textSize = 13f }
         rgPass.addView(rbP60); rgPass.addView(rbP70); rgPass.addView(rbP80)
         rgPass.check(when (tikiTakaPassThreshold) { 60 -> rbP60.id; 80 -> rbP80.id; else -> rbP70.id })
-        rgPass.setOnCheckedChangeListener { _, checkedId ->
-            tikiTakaPassThreshold = when (checkedId) { rbP60.id -> 60; rbP80.id -> 80; else -> 70 }
-            savePrefs()
-        }
         root.addView(rgPass)
+
+        val cbAutoAdvance = CheckBox(this).apply {
+            text = "통과 시 자동으로 다음 대사 넘어가기 (끄면 결과 창 탭 시 이동)"
+            isChecked = tikiTakaAutoAdvance; setTextColor(t.textSecondary); textSize = 12f
+            setOnCheckedChangeListener { _, checked -> tikiTakaAutoAdvance = checked; savePrefs() }
+        }
+        root.addView(cbAutoAdvance)
 
         val cbAutoMic = CheckBox(this).apply {
             text = "상대방 말 끝난 뒤 자동 마이크 켜기 (여유/자동 모드)"
@@ -3184,7 +3273,7 @@ class MainActivity : AppCompatActivity() {
 
         fun applyScoreCheckUiState(enabled: Boolean) {
             val alpha = if (enabled) 1f else 0.45f
-            listOf(rbPtt, rbManual, rbAuto, rbP60, rbP70, rbP80, cbAutoMic).forEach { v ->
+            listOf(rbPtt, rbManual, rbAuto, rbP60, rbP70, rbP80, cbAutoAdvance, cbAutoMic).forEach { v ->
                 v.isEnabled = enabled
                 v.alpha = alpha
             }
@@ -3203,10 +3292,25 @@ class MainActivity : AppCompatActivity() {
 
         // 6. 학습 진행도 & 초기화
         root.addView(sectionTitle("학습 진행도"))
-        root.addView(TextView(this).apply {
-            text = "80% 이상 통과 완료 ${completedSet.size}문장 · 이어하기 저장 ${resumePositions.size}곳"
+        val tvProgressSummary = TextView(this).apply {
+            text = "${tikiTakaPassThreshold}% 이상 통과 완료 ${completedSet.size}문장 · 이어하기 저장 ${resumePositions.size}곳"
             setTextColor(t.textSecondary); textSize = 12f; setPadding(0, 0, 0, dp(8))
-        })
+        }
+        root.addView(tvProgressSummary)
+
+        rgPass.setOnCheckedChangeListener { _, checkedId ->
+            tikiTakaPassThreshold = when (checkedId) { rbP60.id -> 60; rbP80.id -> 80; else -> 70 }
+            syncProgressSetsWithThreshold(persist = false)
+            tvProgressSummary.text = "${tikiTakaPassThreshold}% 이상 통과 완료 ${completedSet.size}문장 · 이어하기 저장 ${resumePositions.size}곳"
+            savePrefs()
+            when (currentScreen) {
+                AppScreen.HOME -> renderHome()
+                AppScreen.SUBCATS -> renderSubcats()
+                AppScreen.FOCUS_LIST -> renderFocusList()
+                AppScreen.PRACTICE -> renderPractice()
+            }
+        }
+
         root.addView(Button(this).apply {
             text = "진행 표시 · 이어하기 초기화"
             setTextColor(t.danger); textSize = 13f; setTypeface(null, Typeface.BOLD); isAllCaps = false
@@ -3219,7 +3323,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 dialogBuilder()
                     .setTitle("진행도 초기화")
-                    .setMessage("완료 표시(80% 이상 통과), 채점 결과, 이어하기 위치를 모두 초기화할까요?\n(북마크와 내 자료 문장은 유지됩니다.)")
+                    .setMessage("완료 표시(${tikiTakaPassThreshold}% 이상 통과), 채점 결과, 이어하기 위치를 모두 초기화할까요?\n(북마크와 내 자료 문장은 유지됩니다.)")
                     .setPositiveButton("초기화") { _, _ ->
                         completedSet.clear()
                         bestScores.clear()
@@ -3738,14 +3842,46 @@ class MainActivity : AppCompatActivity() {
 
     private fun reinitializeTts(notifyUser: Boolean) { stopAllAudio(false); initTtsEngine(notifyUser) }
 
+    // --- Instant Non-Queued Word Pill (replaces delayed/queued Android Toast) ---
+    private fun showWordBadge(label: String, gen: Int) {
+        if (!::tvWordBadge.isInitialized) return
+        wordBadgeHideRunnable?.let { handler.removeCallbacks(it) }; wordBadgeHideRunnable = null
+        val t = uiTheme
+        tvWordBadge.background = roundedBgInt(t.accent, 20)
+        tvWordBadge.setTextColor(t.onAccent)
+        tvWordBadge.text = label
+        tvWordBadge.visibility = View.VISIBLE
+        // Safety fallback timeout in case a TTS engine never triggers onDone
+        hideWordBadgeAfter(2200L, gen)
+    }
+
+    private fun hideWordBadgeAfter(delayMs: Long, expectedGen: Int) {
+        wordBadgeHideRunnable?.let { handler.removeCallbacks(it) }
+        val hideTask = Runnable {
+            if (wordBadgeGen.get() == expectedGen) {
+                wordBadgeHideRunnable = null
+                if (::tvWordBadge.isInitialized) tvWordBadge.visibility = View.GONE
+            }
+        }
+        wordBadgeHideRunnable = hideTask
+        handler.postDelayed(hideTask, delayMs)
+    }
+
+    private fun hideWordBadge() {
+        wordBadgeGen.incrementAndGet()
+        wordBadgeHideRunnable?.let { handler.removeCallbacks(it) }; wordBadgeHideRunnable = null
+        if (::tvWordBadge.isInitialized) tvWordBadge.visibility = View.GONE
+    }
+
     // --- Clickable 1.0x Single Word Pronunciation ---
     private fun speakSingleWordAt1x(rawToken: String, usePartnerVoice: Boolean = false) {
         val cleanWord = rawToken.trim().trim { ch -> !ch.isLetterOrDigit() && ch != '\'' && ch != '-' }
         if (cleanWord.isBlank()) return
         stopAllAudio(false)
+        val gen = wordBadgeGen.incrementAndGet()
         val slot = if (usePartnerVoice) effectivePartnerVoiceSlot() else effectiveExampleVoiceSlot()
-        if (speakTextUnified(cleanWord, slot, 1.0f, "SINGLE_WORD_1X")) {
-            Toast.makeText(this, "\"$cleanWord\" (1.0x)", Toast.LENGTH_SHORT).show()
+        if (speakTextUnified(cleanWord, slot, 1.0f, "SINGLE_WORD_1X:$gen")) {
+            showWordBadge("\"$cleanWord\" (1.0x)", gen)
         }
     }
 
@@ -3785,6 +3921,21 @@ class MainActivity : AppCompatActivity() {
             if ("C|${s.env}|${s.category}" !in validCats) { lastCustomSession = null; changed = true }
         }
         if (changed) savePrefs()
+    }
+
+    private fun syncProgressSetsWithThreshold(persist: Boolean) {
+        if (bestScores.isEmpty()) return
+        var changed = false
+        for ((k, best) in bestScores) {
+            if (best >= tikiTakaPassThreshold) {
+                if (completedSet.add(k)) changed = true
+                if (weakSet.remove(k)) changed = true
+            } else {
+                if (completedSet.remove(k)) changed = true
+                if (weakSet.add(k)) changed = true
+            }
+        }
+        if (changed && persist) savePrefs()
     }
 
     private fun resumeKey(isCustom: Boolean, env: String, category: String): String =
@@ -3902,7 +4053,10 @@ class MainActivity : AppCompatActivity() {
         revealTemp = false
         resultCardVisible = false
         isSttTransientBanner = false
+        pendingPassAction = PASS_ACTION_NONE
+        resultSheetPassedStyle = false
         btnResultPause.visibility = View.GONE
+        btnResultNext.visibility = View.GONE
         resultSheetCard.visibility = View.GONE
         pitchJobCounter.incrementAndGet()
         activePitchGraphView?.setContours(emptyList(), emptyList())
@@ -3913,21 +4067,80 @@ class MainActivity : AppCompatActivity() {
         body: CharSequence,
         headerColor: Int = uiTheme.textPrimary,
         isTransient: Boolean = false,
-        showPause: Boolean = false
+        showPause: Boolean = false,
+        passAction: Int = PASS_ACTION_NONE
     ) {
+        val t = uiTheme
         resultCardVisible = true
         isSttTransientBanner = isTransient
+        pendingPassAction = passAction
         tvResultHeader.text = header
         tvResultHeader.setTextColor(headerColor)
         btnResultPause.visibility = if (showPause) View.VISIBLE else View.GONE
         tvResultBody.text = body
-        tvResultBody.setTextColor(uiTheme.textSecondary)
+        tvResultBody.setTextColor(t.textSecondary)
         tvResultBody.movementMethod = LinkMovementMethod.getInstance()
+
         val curTarget = getActivePracticeTargetItem()
         val hasCurrentRec = !isTransient && curTarget != null &&
             recordedItemKey == itemKey(curTarget) && userWavFile.exists() && userWavFile.length() > 44L
-        resultAudioRow.visibility = if (hasCurrentRec) View.VISIBLE else View.GONE
+        btnResultPlayMine.visibility = if (hasCurrentRec) View.VISIBLE else View.GONE
+        btnResultAbCompare.visibility = if (hasCurrentRec) View.VISIBLE else View.GONE
+
+        val hasNextBtn = (passAction != PASS_ACTION_NONE)
+        btnResultNext.visibility = if (hasNextBtn) View.VISIBLE else View.GONE
+        btnResultNext.text = when (passAction) {
+            PASS_ACTION_FINISH_DIALOGUE -> "대화 완료 →"
+            PASS_ACTION_NEXT_FOCUS -> "다음 문장 →"
+            else -> "다음 대사 →"
+        }
+        resultSheetPassedStyle = hasNextBtn && (headerColor == t.success)
+        val borderColor = when {
+            !hasNextBtn -> t.divider
+            resultSheetPassedStyle -> t.success
+            else -> t.accent
+        }
+        resultSheetCard.background = borderedBg(t.cardBg, borderColor, 14, if (hasNextBtn) 2 else 1)
+        resultAudioRow.visibility = if (hasCurrentRec || hasNextBtn) View.VISIBLE else View.GONE
         resultSheetCard.visibility = View.VISIBLE
+    }
+
+    private fun executePendingPassAction() {
+        val action = pendingPassAction
+        if (action == PASS_ACTION_NONE) return
+        pauseTikiTakaAutoAdvance()
+        pendingPassAction = PASS_ACTION_NONE
+        when (action) {
+            PASS_ACTION_NEXT_TURN -> {
+                val list = getActiveList()
+                val cur = list.getOrNull(currentIndex)
+                val next = list.getOrNull(currentIndex + 1)
+                if (isTikiTakaActiveContext() && cur != null && next != null && next.env == cur.env && next.category == cur.category) {
+                    stopAllAudio(false)
+                    currentIndex += 1
+                    revealTemp = false
+                    resultCardVisible = false
+                    btnResultPause.visibility = View.GONE
+                    saveCurrentResumePosition(false)
+                    renderPractice()
+                    if (isAiPartnerTurn(next)) startCurrentTikiTakaTurnIfPartner()
+                } else {
+                    resultCardVisible = false
+                    resultSheetCard.visibility = View.GONE
+                }
+            }
+            PASS_ACTION_FINISH_DIALOGUE -> {
+                stopAllAudio(false)
+                dialogueFinishedFlag = true
+                resultCardVisible = false
+                btnResultPause.visibility = View.GONE
+                saveCurrentResumePosition(true)
+                renderPractice()
+            }
+            PASS_ACTION_NEXT_FOCUS -> {
+                navigateTurn(1)
+            }
+        }
     }
 
     private fun pauseTikiTakaAutoAdvance(): Boolean {
@@ -3936,8 +4149,8 @@ class MainActivity : AppCompatActivity() {
         tikiTakaAdvanceRunnable = null
         btnResultPause.visibility = View.GONE
         val cur = tvResultHeader.text?.toString().orEmpty()
-        if (cur.contains("다음 대사")) {
-            tvResultHeader.text = cur.replace(" · 다음 대사로 넘어갑니다", " · 자동 넘김 멈춤")
+        if (cur.contains("자동")) {
+            tvResultHeader.text = cur.replace(" · 잠시 후 자동 이동", " · 확인 후 탭하여 이동")
         }
         return true
     }
@@ -3960,13 +4173,15 @@ class MainActivity : AppCompatActivity() {
             builder.setSpan(ForegroundColorSpan(color), start, builder.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (idx < rec.words.lastIndex) builder.append(" ")
         }
-        val doneTag = if (rec.score >= 80) " · 완료 ✓" else " · 80% 미만"
+        val passScore = tikiTakaPassThreshold
+        val doneTag = if (rec.score >= passScore) " · 완료 ✓" else " · ${passScore}% 미만"
         val hdr = "$labelPrefix · 정확도 ${rec.score}%$doneTag"
-        showResultSheet(hdr, builder, if (rec.score >= 80) t.success else t.warning, isTransient = false, showPause = false)
+        showResultSheet(hdr, builder, if (rec.score >= passScore) t.success else t.warning, isTransient = false, showPause = false)
     }
 
     // ==================== UNIFIED AUDIO CLEANUP ====================
     private fun stopPlayback() {
+        hideWordBadge()
         partnerSpeakDelayRunnable?.let { handler.removeCallbacks(it) }; partnerSpeakDelayRunnable = null
         isPartnerWaiting = false
         abCompareRunnable?.let { handler.removeCallbacks(it) }; abCompareRunnable = null
@@ -3982,6 +4197,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopNeuralSttRecorderSilently() {
+        neuralSttStopAtMs = 0L
         isNeuralSttRecording = false
         isNeuralSttAnalyzing = false
         isNeuralSttSession = false
@@ -4153,6 +4369,12 @@ class MainActivity : AppCompatActivity() {
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) { handleUtteranceError(utteranceId) }
             override fun onError(utteranceId: String?, errorCode: Int) { handleUtteranceError(utteranceId) }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                handler.post {
+                    if (isDestroyed || isFinishing || gen != ttsGeneration) return@post
+                    onUnifiedTtsStopped(utteranceId)
+                }
+            }
         })
 
         val shouldTriggerPartner = pendingPartnerSpeak || autoStartPartnerAfterReload
@@ -4334,6 +4556,14 @@ class MainActivity : AppCompatActivity() {
                 synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null
                 runPitchAnalysisInBackground()
             }
+            else -> {
+                if (utteranceId != null && utteranceId.startsWith("SINGLE_WORD_1X:")) {
+                    val doneGen = utteranceId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
+                    if (doneGen != null && doneGen == wordBadgeGen.get()) {
+                        hideWordBadgeAfter(250L, doneGen)
+                    }
+                }
+            }
         }
     }
 
@@ -4345,6 +4575,31 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this@MainActivity, "음성 재생 오류로 자동 반복을 중지했습니다.", Toast.LENGTH_SHORT).show()
             }
             "SYNTH_REF" -> { synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
+            else -> {
+                if (utteranceId != null && utteranceId.startsWith("SINGLE_WORD_1X:")) {
+                    val errGen = utteranceId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
+                    if (errGen != null && errGen == wordBadgeGen.get()) {
+                        hideWordBadge()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onUnifiedTtsStopped(utteranceId: String?) {
+        when {
+            utteranceId == "TIKITAKA_PARTNER" -> {
+                if (isPartnerSpeaking) {
+                    isPartnerSpeaking = false
+                    if (currentScreen == AppScreen.PRACTICE) renderPractice()
+                }
+            }
+            utteranceId != null && utteranceId.startsWith("SINGLE_WORD_1X:") -> {
+                val stoppedGen = utteranceId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
+                if (stoppedGen != null && stoppedGen == wordBadgeGen.get()) {
+                    hideWordBadge()
+                }
+            }
         }
     }
 
@@ -4702,7 +4957,7 @@ class MainActivity : AppCompatActivity() {
 
     // ==================== PUSH-TO-TALK + CONTINUOUS STT ====================
     private fun handlePttPressDown() {
-        if (isPttHolding) return
+        if (isPttHolding || isNeuralSttAnalyzing) return
         pttPressStartMs = System.currentTimeMillis()
         isPttHolding = true
         startSttSession(fromPtt = true)
@@ -4847,6 +5102,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        pendingPassAction = PASS_ACTION_NONE
         stopAllAudio(false)
         isPttHolding = fromPtt
         renderPractice()
@@ -4875,6 +5131,7 @@ class MainActivity : AppCompatActivity() {
         val autoVad = (sttInputMode == STT_MODE_AUTO)
         val targetItemKey = getActivePracticeTargetItem()?.let { itemKey(it) }
         neuralSttAudioRecord = recorder
+        neuralSttStopAtMs = 0L
         isNeuralSttSession = true
         isNeuralSttRecording = true
         isNeuralSttAnalyzing = false
@@ -4891,20 +5148,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         neuralSttThread = Thread {
-            val shortBuf = ShortArray(minBuf / 2)
-            val maxSamples = sampleRate * 45
+            // Smaller read chunks (~64ms) give snappy live meter & accurate tail capture
+            val readChunkSamples = (minBuf / 2).coerceIn(1024, 2048)
+            val shortBuf = ShortArray(readChunkSamples)
+            val maxSamples = sampleRate * 28
             var pcmBuf = ShortArray(sampleRate * 8)
             var totalSamples = 0
-            var peakRms = 0f
+            var noiseFloorRms = 0.008f
             var speechDetected = false
-            var firstSpeechSample = -1
-            var lastSpeechSample = -1
             var lastVoiceMs = System.currentTimeMillis()
             val startMs = lastVoiceMs
             var lastUiMeterMs = 0L
 
             try {
                 while (isNeuralSttRecording && totalSamples < maxSamples) {
+                    val stopAt = neuralSttStopAtMs
+                    if (stopAt > 0L && System.currentTimeMillis() >= stopAt) {
+                        isNeuralSttRecording = false
+                        break
+                    }
                     val read = try { recorder.read(shortBuf, 0, shortBuf.size) } catch (_: Exception) { -1 }
                     if (read <= 0) break
                     val toCopy = min(read, maxSamples - totalSamples)
@@ -4919,26 +5181,27 @@ class MainActivity : AppCompatActivity() {
                         val f = shortBuf[i] / 32768.0
                         sumSq += f * f
                     }
-                    val chunkStart = totalSamples
                     totalSamples += toCopy
 
                     val rms = sqrt(sumSq / toCopy).toFloat()
-                    if (rms > peakRms) peakRms = rms
                     val now = System.currentTimeMillis()
-                    if (rms > 0.020f) {
-                        if (!speechDetected) {
-                            speechDetected = true
-                            firstSpeechSample = chunkStart
-                        }
-                        lastSpeechSample = totalSamples
+                    if (!speechDetected && (now - startMs) < 350L) {
+                        noiseFloorRms = (noiseFloorRms * 0.7f + rms * 0.3f).coerceIn(0.002f, 0.030f)
+                    } else if (rms < noiseFloorRms) {
+                        noiseFloorRms = (noiseFloorRms * 0.85f + rms * 0.15f).coerceIn(0.002f, 0.030f)
+                    }
+                    val vadThresh = max(0.009f, noiseFloorRms * 2.2f)
+                    if (rms > vadThresh) {
+                        speechDetected = true
                         lastVoiceMs = now
                     }
-                    if (now - lastUiMeterMs >= 110L) {
+
+                    if (neuralSttStopAtMs == 0L && now - lastUiMeterMs >= 100L) {
                         lastUiMeterMs = now
-                        val bars = ((rms * 28f).toInt()).coerceIn(0, 5)
+                        val bars = ((rms * 38f).toInt()).coerceIn(0, 5)
                         val meter = "▁▂▄▆█".take(bars.coerceAtLeast(1))
                         handler.post {
-                            if (isSttListening && isNeuralSttRecording && gen == neuralSttGen.get()) {
+                            if (isSttListening && isNeuralSttRecording && !isNeuralSttAnalyzing && gen == neuralSttGen.get()) {
                                 tvDockCaption.setTextColor(uiTheme.success)
                                 tvDockCaption.text = when (sttInputMode) {
                                     STT_MODE_PTT -> "AI 듣는 중 $meter · 손을 떼면 채점"
@@ -4948,7 +5211,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    if (autoVad) {
+                    if (autoVad && neuralSttStopAtMs == 0L) {
                         if (speechDetected && (now - lastVoiceMs) >= 1650L) {
                             isNeuralSttRecording = false
                             break
@@ -4961,6 +5224,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } finally {
                 isNeuralSttRecording = false
+                neuralSttStopAtMs = 0L
                 try { recorder.stop() } catch (_: Exception) {}
                 try { recorder.release() } catch (_: Exception) {}
                 if (neuralSttAudioRecord === recorder) neuralSttAudioRecord = null
@@ -4968,7 +5232,45 @@ class MainActivity : AppCompatActivity() {
 
             if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@Thread
 
-            if (totalSamples < sampleRate / 4 || peakRms < 0.012f) {
+            if (totalSamples < sampleRate / 5) {
+                handler.post {
+                    if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@post
+                    isNeuralSttSession = false; isNeuralSttAnalyzing = false
+                    isSttListening = false; isPttHolding = false; sttFinishRequested = false
+                    updatePracticeDockMicUi()
+                    showResultSheet("음성 없음", "녹음이 너무 짧습니다. 문장을 끝까지 말씀해 보세요.", uiTheme.warning)
+                }
+                return@Thread
+            }
+
+            // 1) Remove DC offset
+            var meanSum = 0.0
+            for (i in 0 until totalSamples) meanSum += pcmBuf[i].toDouble()
+            val meanVal = (meanSum / totalSamples).toFloat()
+            val rawFloats = FloatArray(totalSamples) { idx -> (pcmBuf[idx] - meanVal) / 32768f }
+
+            // 2) Analyze 20ms frames for adaptive silence detection (protects soft voices & unvoiced consonants)
+            val frameLen = 320
+            val frameCount = (totalSamples / frameLen).coerceAtLeast(1)
+            val frameRmsArr = FloatArray(frameCount)
+            var maxFrameRms = 0f
+            var maxAbsAll = 0f
+            for (fIdx in 0 until frameCount) {
+                val off = fIdx * frameLen
+                val end = min(off + frameLen, totalSamples)
+                var sq = 0.0
+                for (k in off until end) {
+                    val v = rawFloats[k]
+                    val av = abs(v)
+                    if (av > maxAbsAll) maxAbsAll = av
+                    sq += v * v
+                }
+                val fRms = sqrt(sq / (end - off)).toFloat()
+                frameRmsArr[fIdx] = fRms
+                if (fRms > maxFrameRms) maxFrameRms = fRms
+            }
+
+            if (maxFrameRms < 0.0035f && maxAbsAll < 0.015f) {
                 handler.post {
                     if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@post
                     isNeuralSttSession = false; isNeuralSttAnalyzing = false
@@ -4979,17 +5281,47 @@ class MainActivity : AppCompatActivity() {
                 return@Thread
             }
 
-            // Trim long leading/trailing silence (keep 200ms padding) for faster, cleaner Whisper decoding
-            val pad = (sampleRate * 0.20f).toInt()
-            val trimStart = if (firstSpeechSample >= 0) (firstSpeechSample - pad).coerceAtLeast(0) else 0
-            val trimEnd = if (lastSpeechSample > trimStart) (lastSpeechSample + pad).coerceAtMost(totalSamples) else totalSamples
+            val sortedRms = frameRmsArr.copyOf().apply { sort() }
+            val estNoiseFloor = sortedRms[(sortedRms.size * 0.20f).toInt().coerceIn(0, sortedRms.lastIndex)]
+            val trimThresh = max(0.005f, max(estNoiseFloor * 1.8f, maxFrameRms * 0.08f))
+            var firstActiveFrame = -1
+            var lastActiveFrame = -1
+            for (fIdx in 0 until frameCount) {
+                if (frameRmsArr[fIdx] >= trimThresh) {
+                    if (firstActiveFrame < 0) firstActiveFrame = fIdx
+                    lastActiveFrame = fIdx
+                }
+            }
+            val padSamples = (sampleRate * 0.40f).toInt()
+            val trimStart = if (firstActiveFrame >= 0) (firstActiveFrame * frameLen - padSamples).coerceAtLeast(0) else 0
+            val trimEnd = if (lastActiveFrame >= firstActiveFrame && firstActiveFrame >= 0) {
+                ((lastActiveFrame + 1) * frameLen + padSamples).coerceAtMost(totalSamples)
+            } else totalSamples
             val outLen = (trimEnd - trimStart).coerceAtLeast(1)
-            val floats = FloatArray(outLen) { idx -> pcmBuf[trimStart + idx] / 32768f }
+
+            // 3) Peak normalize to 0.85 (max 10x gain) so quiet VOICE_RECOGNITION audio feeds Whisper cleanly
+            var trimmedPeak = 0f
+            for (i in trimStart until trimEnd) {
+                val av = abs(rawFloats[i])
+                if (av > trimmedPeak) trimmedPeak = av
+            }
+            val gain = if (trimmedPeak > 0.005f) (0.85f / trimmedPeak).coerceIn(1.0f, 10.0f) else 1.0f
+            val normFloats = FloatArray(outLen) { idx ->
+                (rawFloats[trimStart + idx] * gain).coerceIn(-0.98f, 0.98f)
+            }
 
             try {
-                NeuralSpeechEngine.writeFloatSamplesToWav(floats, sampleRate, userWavFile)
+                NeuralSpeechEngine.writeFloatSamplesToWav(normFloats, sampleRate, userWavFile)
                 recordedItemKey = targetItemKey
             } catch (_: Exception) {}
+
+            // 4) Pad 150ms leading + 350ms trailing silence for crisp Whisper decoding of short phrases
+            val leadSil = (sampleRate * 0.15f).toInt()
+            val tailSil = (sampleRate * 0.35f).toInt()
+            val maxWhisperLen = sampleRate * 29
+            val copyLen = min(normFloats.size, (maxWhisperLen - leadSil - tailSil).coerceAtLeast(1))
+            val whisperInput = FloatArray(leadSil + copyLen + tailSil)
+            System.arraycopy(normFloats, 0, whisperInput, leadSil, copyLen)
 
             isNeuralSttAnalyzing = true
             handler.post {
@@ -4998,7 +5330,7 @@ class MainActivity : AppCompatActivity() {
                 updatePracticeDockMicUi()
             }
 
-            neuralEngine.transcribeAsync(floats, sampleRate) { transcript ->
+            neuralEngine.transcribeAsync(whisperInput, sampleRate) { transcript ->
                 handler.post {
                     if (gen != neuralSttGen.get() || isDestroyed || isFinishing) return@post
                     isNeuralSttSession = false; isNeuralSttAnalyzing = false
@@ -5042,9 +5374,12 @@ class MainActivity : AppCompatActivity() {
     private fun requestSttFinishAndGrade() {
         if (!isSttListening) return
         if (isNeuralSttSession) {
-            if (!isNeuralSttRecording) return // Already analyzing with Whisper
+            if (!isNeuralSttRecording || isNeuralSttAnalyzing) return // Already finishing/analyzing with Whisper
             sttFinishRequested = true; isPttHolding = false
-            isNeuralSttRecording = false
+            if (neuralSttStopAtMs == 0L) {
+                // Capture 260ms tail audio so releasing the button never clips the last word
+                neuralSttStopAtMs = System.currentTimeMillis() + 260L
+            }
             isNeuralSttAnalyzing = true
             updatePracticeDockMicUi()
             return
@@ -5102,11 +5437,15 @@ class MainActivity : AppCompatActivity() {
 
         targetTokens.forEachIndexed { idx, token ->
             val normParts = expandAndNormalize(token).split(Regex("\\s+")).filter { it.isNotBlank() }
+            val normJoined = if (normParts.size >= 2) normParts.joinToString("") else ""
             val tier = when {
                 normParts.isEmpty() -> 2
                 normParts.all { it in topWords } -> 2
+                normJoined.isNotEmpty() && normJoined in topWords -> 2
                 normParts.all { it in allCandidateWords } -> 1
+                normJoined.isNotEmpty() && normJoined in allCandidateWords -> 1
                 normParts.any { p -> isPhoneticallyClose(p, allCandidateWords) } -> 1
+                normJoined.isNotEmpty() && isPhoneticallyClose(normJoined, allCandidateWords) -> 1
                 else -> 0
             }
             when (tier) {
@@ -5131,9 +5470,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val score = if (targetTokens.isNotEmpty()) ((weightedScore / targetTokens.size) * 100.0).toInt().coerceIn(0, 100) else 0
+        val passScore = tikiTakaPassThreshold
         val key = itemKey(item)
-        val clearedWeakItem = weakOnly && score >= 80 && key in weakSet
-        if (score < 80) weakSet.add(key) else { weakSet.remove(key); completedSet.add(key) }
+        val clearedWeakItem = weakOnly && score >= passScore && key in weakSet
+        if (score < passScore) weakSet.add(key) else { weakSet.remove(key); completedSet.add(key) }
         bestScores[key] = max(bestScores[key] ?: 0, score)
 
         val savedRec = SavedGradeResult(score, topSpoken, wordGrades, isPartner, System.currentTimeMillis())
@@ -5152,35 +5492,48 @@ class MainActivity : AppCompatActivity() {
         val headerText: String
         val headerColor: Int
         var willAutoAdvance = false
+        var passAction = PASS_ACTION_NONE
         if (isTikiTakaActiveContext()) {
             val list = getActiveList()
             val next = list.getOrNull(currentIndex + 1)
             val hasNext = next != null && next.env == item.env && next.category == item.category
-            if (score >= tikiTakaPassThreshold) {
-                val doneHint = if (score >= 80) "완료 ✓" else "통과 (완료는 80%↑)"
+            if (score >= passScore) {
                 if (hasNext) {
-                    scheduleTikiTakaNextTurn()
-                    willAutoAdvance = true
-                    headerText = "$doneHint · ${score}% · 다음 대사로 넘어갑니다"
+                    passAction = PASS_ACTION_NEXT_TURN
+                    if (tikiTakaAutoAdvance) {
+                        scheduleTikiTakaNextTurn()
+                        willAutoAdvance = true
+                        headerText = "완료 ✓ · ${score}% · 잠시 후 자동 이동"
+                    } else {
+                        headerText = "완료 ✓ · ${score}% · 확인 후 탭하여 이동"
+                    }
                 } else {
-                    dialogueFinishedFlag = true; saveCurrentResumePosition(true); renderPractice()
-                    headerText = "대화 완료 · ${score}%${if (score >= 80) " ✓" else ""}"
+                    if (tikiTakaAutoAdvance) {
+                        dialogueFinishedFlag = true; saveCurrentResumePosition(true); renderPractice()
+                        headerText = "대화 완료 · ${score}% ✓"
+                    } else {
+                        passAction = PASS_ACTION_FINISH_DIALOGUE
+                        headerText = "대화 완료 · ${score}% ✓ · 탭하여 마무리"
+                    }
                 }
-                headerColor = if (score >= 80) t.success else t.accentText
+                headerColor = t.success
             } else {
-                headerText = "다시 도전 · ${score}% (기준 ${tikiTakaPassThreshold}%)"
+                headerText = "다시 도전 · ${score}% (기준 ${passScore}%)"
                 headerColor = t.warning
             }
         } else {
             val yellowPart = if (yellowCount > 0) " · 주의 $yellowCount" else ""
-            val prefix = if (clearedWeakItem) "약점 해결 · " else if (score >= 80) "완료 ✓ · " else ""
+            val prefix = if (clearedWeakItem) "약점 해결 · " else if (score >= passScore) "완료 ✓ · " else ""
             headerText = "${prefix}정확도 ${score}% (정확 $greenCount$yellowPart / ${targetTokens.size})"
-            headerColor = if (score >= 80) t.success else t.warning
+            headerColor = if (score >= passScore) t.success else t.warning
+            if (score >= passScore && !clearedWeakItem && currentIndex < updatedList.lastIndex) {
+                passAction = PASS_ACTION_NEXT_FOCUS
+            }
         }
 
         val out = SpannableStringBuilder("인식: \"$topSpoken\"\n")
         out.append(builder)
-        showResultSheet(headerText, out, headerColor, isTransient = false, showPause = willAutoAdvance)
+        showResultSheet(headerText, out, headerColor, isTransient = false, showPause = willAutoAdvance, passAction = passAction)
     }
 
     private fun scheduleTikiTakaNextTurn() {
@@ -5188,26 +5541,106 @@ class MainActivity : AppCompatActivity() {
         val task = Runnable {
             tikiTakaAdvanceRunnable = null
             if (currentScreen != AppScreen.PRACTICE || !isTikiTakaActiveContext()) return@Runnable
-            val list = getActiveList()
-            val cur = list.getOrNull(currentIndex) ?: return@Runnable
-            val next = list.getOrNull(currentIndex + 1)
-            if (next != null && next.env == cur.env && next.category == cur.category) {
-                currentIndex += 1; revealTemp = false; resultCardVisible = false
-                btnResultPause.visibility = View.GONE
-                saveCurrentResumePosition(false)
-                renderPractice()
-                if (isAiPartnerTurn(next)) startCurrentTikiTakaTurnIfPartner()
+            if (pendingPassAction == PASS_ACTION_NEXT_TURN) {
+                executePendingPassAction()
             }
         }
-        tikiTakaAdvanceRunnable = task; handler.postDelayed(task, 2400L)
+        tikiTakaAdvanceRunnable = task; handler.postDelayed(task, 3000L)
+    }
+
+    private val homophoneLookup: Map<String, Set<String>> by lazy {
+        val groups = listOf(
+            setOf("to", "too", "two"),
+            setOf("there", "their", "theyre"),
+            setOf("for", "four", "fore"),
+            setOf("know", "no"),
+            setOf("right", "write"),
+            setOf("here", "hear"),
+            setOf("one", "won"),
+            setOf("our", "hour"),
+            setOf("buy", "by", "bye"),
+            setOf("see", "sea"),
+            setOf("be", "bee"),
+            setOf("in", "inn"),
+            setOf("meet", "meat"),
+            setOf("wait", "weight"),
+            setOf("week", "weak"),
+            setOf("break", "brake"),
+            setOf("read", "red"),
+            setOf("wear", "where"),
+            setOf("weather", "whether"),
+            setOf("peace", "piece"),
+            setOf("son", "sun"),
+            setOf("ate", "eight"),
+            setOf("mail", "male"),
+            setOf("made", "maid"),
+            setOf("new", "knew"),
+            setOf("not", "knot"),
+            setOf("pair", "pear"),
+            setOf("plain", "plane"),
+            setOf("road", "rode"),
+            setOf("role", "roll"),
+            setOf("sale", "sail"),
+            setOf("sent", "cent", "scent"),
+            setOf("some", "sum"),
+            setOf("steal", "steel"),
+            setOf("tail", "tale"),
+            setOf("whole", "hole"),
+            setOf("than", "then"),
+            setOf("aloud", "allowed"),
+            setOf("board", "bored"),
+            setOf("coarse", "course"),
+            setOf("fair", "fare"),
+            setOf("flower", "flour"),
+            setOf("night", "knight"),
+            setOf("pause", "paws"),
+            setOf("rain", "reign"),
+            setOf("scene", "seen"),
+            setOf("sight", "site"),
+            setOf("threw", "through"),
+            setOf("waist", "waste"),
+            setOf("way", "weigh"),
+            setOf("check", "cheque"),
+            setOf("would", "wood"),
+            setOf("ok", "okay"),
+            setOf("percent", "percentage"),
+            setOf("color", "colour"),
+            setOf("favor", "favour"),
+            setOf("behavior", "behaviour"),
+            setOf("center", "centre"),
+            setOf("theater", "theatre"),
+            setOf("canceled", "cancelled"),
+            setOf("traveling", "travelling"),
+            setOf("organize", "organise"),
+            setOf("realize", "realise"),
+            setOf("apologize", "apologise"),
+            setOf("recognize", "recognise"),
+            setOf("program", "programme"),
+            setOf("license", "licence"),
+            setOf("practice", "practise"),
+            setOf("gray", "grey")
+        )
+        val map = HashMap<String, Set<String>>(160)
+        for (g in groups) {
+            for (w in g) map[w] = g
+        }
+        map
     }
 
     private fun buildExpandedTokenSet(normalized: String): Set<String> {
         val raw = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
         val out = raw.toMutableSet()
         for (i in raw.indices) {
+            homophoneLookup[raw[i]]?.let { out.addAll(it) }
             val sb = StringBuilder(raw[i])
-            for (len in 2..4) { if (i + len <= raw.size) { sb.append(raw[i + len - 1]); out.add(sb.toString()) } }
+            for (len in 2..4) {
+                if (i + len <= raw.size) {
+                    sb.append(raw[i + len - 1])
+                    val joined = sb.toString()
+                    out.add(joined)
+                    homophoneLookup[joined]?.let { out.addAll(it) }
+                }
+            }
         }
         return out
     }
@@ -5223,7 +5656,11 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    private fun consonantSkeleton(w: String): String = w.replace(Regex("[aeiouy]"), "")
+    private fun consonantSkeleton(w: String): String = w
+        .replace("ph", "f")
+        .replace("ck", "k")
+        .replace("c", "k")
+        .replace(Regex("[aeiouy]"), "")
 
     private fun levenshtein(a: String, b: String): Int {
         val s1 = if (a.length <= b.length) a else b; val s2 = if (a.length <= b.length) b else a
@@ -5250,11 +5687,17 @@ class MainActivity : AppCompatActivity() {
             "isn't" to "is not", "aren't" to "are not", "wasn't" to "was not", "weren't" to "were not",
             "can't" to "can not", "cannot" to "can not", "won't" to "will not",
             "wouldn't" to "would not", "couldn't" to "could not", "shouldn't" to "should not",
-            "haven't" to "have not", "hasn't" to "has not",
+            "haven't" to "have not", "hasn't" to "has not", "hadn't" to "had not",
+            "mustn't" to "must not", "mightn't" to "might not", "needn't" to "need not",
             "i'll" to "i will", "we'll" to "we will", "you'll" to "you will", "they'll" to "they will",
             "he'll" to "he will", "she'll" to "she will", "it'll" to "it will", "that'll" to "that will",
-            "i've" to "i have", "we've" to "we have", "you've" to "you have", "they've" to "they have",
+            "there'll" to "there will", "who'll" to "who will", "what'll" to "what will",
+            "i've" to "i have", "we've" to "we have", "you've" to "you have", "they've" to "they have", "who've" to "who have",
+            "i'd" to "i would", "you'd" to "you would", "he'd" to "he would", "she'd" to "she would",
+            "we'd" to "we would", "they'd" to "they would", "it'd" to "it would", "who'd" to "who would",
+            "when's" to "when is", "why's" to "why is", "how'd" to "how did", "what'd" to "what did",
             "could've" to "could have", "would've" to "would have", "should've" to "should have",
+            "gonna" to "going to", "wanna" to "want to", "gotta" to "got to",
             "o'clock" to "oclock"
         )
         for ((k, v) in contractions) text = Regex("\\b${Regex.escape(k)}\\b").replace(text, v)
@@ -5270,6 +5713,7 @@ class MainActivity : AppCompatActivity() {
             "asil" to "asil", "uds" to "uds", "dtc" to "dtc", "crc" to "crc", "sbom" to "sbom", "tara" to "tara"
         )
         for ((k, v) in techAliases) text = Regex("\\b${Regex.escape(k)}\\b").replace(text, v)
+        text = text.replace("%", " percent ").replace("&", " and ")
         text = Regex("(\\d{1,2}):(\\d{2})").replace(text) { m ->
             val h = numberToWords(m.groupValues[1].toIntOrNull() ?: 0)
             val minVal = m.groupValues[2].toIntOrNull() ?: 0
@@ -5278,7 +5722,10 @@ class MainActivity : AppCompatActivity() {
         text = Regex("\\$(\\d+)\\.(\\d{2})").replace(text) { m ->
             "${numberToWords(m.groupValues[1].toIntOrNull() ?: 0)} ${numberToWords(m.groupValues[2].toIntOrNull() ?: 0)}"
         }
-        text = Regex("\\b\\d{1,2}\\b").replace(text) { m -> numberToWords(m.value.toIntOrNull() ?: 0) }
+        text = Regex("\\$(\\d+)").replace(text) { m ->
+            "${numberToWords(m.groupValues[1].toIntOrNull() ?: 0)} dollars"
+        }
+        text = Regex("\\b\\d{1,3}\\b").replace(text) { m -> numberToWords(m.value.toIntOrNull() ?: 0) }
         return text.replace("'", "").replace("-", " ").replace(Regex("[^a-z0-9\\s]"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
@@ -5291,6 +5738,7 @@ class MainActivity : AppCompatActivity() {
         return when {
             n < 0 -> ""; n < 20 -> ones[n]
             n < 100 -> { val t = tens[n / 10]; val r = n % 10; if (r == 0) t else "$t ${ones[r]}" }
+            n < 1000 -> { val h = "${ones[n / 100]} hundred"; val r = n % 100; if (r == 0) h else "$h ${numberToWords(r)}" }
             else -> n.toString()
         }
     }
@@ -6095,6 +6543,7 @@ class MainActivity : AppCompatActivity() {
         tikiTakaPassThreshold = p.getInt("tikiTakaPassThreshold", 70).coerceIn(60, 80)
         val rawDelay = p.getLong("partnerSpeakDelayMs", 1000L)
         partnerSpeakDelayMs = if (rawDelay in setOf(0L, 1000L, 1500L)) rawDelay else 1000L
+        tikiTakaAutoAdvance = p.getBoolean("tikiTakaAutoAdvance", false)
         autoMicAfterPartner = p.getBoolean("autoMicAfterPartner", false)
         isLargeFont = p.getBoolean("isLargeFont", false)
         speechRate = p.getFloat("speechRate", 1.0f)
@@ -6172,6 +6621,7 @@ class MainActivity : AppCompatActivity() {
             .putInt("sttInputMode", sttInputMode)
             .putInt("tikiTakaPassThreshold", tikiTakaPassThreshold)
             .putLong("partnerSpeakDelayMs", partnerSpeakDelayMs)
+            .putBoolean("tikiTakaAutoAdvance", tikiTakaAutoAdvance)
             .remove("useNeuralTts")
             .remove("neuralVoice3Sid")
             .remove("neuralVoice4Sid")

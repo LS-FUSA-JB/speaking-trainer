@@ -1,4 +1,4 @@
-name: Build Release APK (v2.1 Whisper STT + System TTS)
+name: Build Release APK (v2.1.1 Whisper STT + System TTS)
 
 on:
   push:
@@ -84,7 +84,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${{ github.workspace }}/release.jks"
             echo "key_mode=permanent" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=SpeakingTrainer-v2.1-release" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=SpeakingTrainer-v2.1.1-release" >> "$GITHUB_OUTPUT"
             echo "Using permanent GitHub Secrets release keystore."
           else
             keytool -genkeypair -v \
@@ -95,7 +95,7 @@ jobs:
               -keypass "TempRelease123!" \
               -dname "CN=JB, OU=SpeakingTrainer, O=JB, L=Seoul, ST=Seoul, C=KR"
             echo "key_mode=temporary" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=SpeakingTrainer-v2.1-release-TEMPKEY" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=SpeakingTrainer-v2.1.1-release-TEMPKEY" >> "$GITHUB_OUTPUT"
             echo "::warning::GitHub Secrets가 미등록 상태여서 임시 키로 서명된 배포용 APK를 빌드합니다."
           fi
 
@@ -109,8 +109,8 @@ jobs:
         run: |
           gradle assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SpeakingTrainer-v2.1-release.apk
-          ls -lh dist/SpeakingTrainer-v2.1-release.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SpeakingTrainer-v2.1.1-release.apk
+          ls -lh dist/SpeakingTrainer-v2.1.1-release.apk
 
       - name: Cleanup Keystore
         if: always()
@@ -120,4 +120,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.ks.outputs.artifact_name }}
-          path: dist/SpeakingTrainer-v2.1-release.apk
+          path: dist/SpeakingTrainer-v2.1.1-release.apk
