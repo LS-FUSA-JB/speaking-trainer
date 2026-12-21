@@ -1,4 +1,4 @@
-name: Build Release APK (Neural Offline v2.0)
+name: Build Release APK (v2.1 Whisper STT + System TTS)
 
 on:
   push:
@@ -25,22 +25,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Cache Sherpa-ONNX AAR and Offline Models
+      - name: Cache Sherpa-ONNX AAR and Whisper Model
         id: cache-neural
         uses: actions/cache@v4
         with:
           path: |
             app/libs/sherpa-onnx.aar
-            app/src/main/assets/models
-          key: neural-assets-whisper-base-en-kokoro-int8-v019-v3
+            app/src/main/assets/models/whisper
+          key: neural-assets-whisper-base-en-v21
 
-      - name: Download Sherpa-ONNX AAR and Offline Models (Whisper + Kokoro)
+      - name: Download Sherpa-ONNX AAR and Whisper Model (base.en int8)
         if: steps.cache-neural.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p app/libs app/src/main/assets/models/whisper app/src/main/assets/models/kokoro /tmp/neural_dl
+          rm -rf app/src/main/assets/models/kokoro
+          mkdir -p app/libs app/src/main/assets/models/whisper /tmp/neural_dl
 
           echo "=== 1. Resolving latest Sherpa-ONNX Android AAR ==="
           AAR_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
@@ -50,37 +51,26 @@ jobs:
           ls -lh app/libs/sherpa-onnx.aar
 
           echo "=== 2. Downloading Whisper base.en (int8) ==="
-          curl -fSL -o /tmp/neural_dl/whisper.tar.bz2             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2"
+          curl -fSL -o /tmp/neural_dl/whisper.tar.bz2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2"
           tar -xjf /tmp/neural_dl/whisper.tar.bz2 -C /tmp/neural_dl
           cp /tmp/neural_dl/sherpa-onnx-whisper-base.en/base.en-encoder.int8.onnx app/src/main/assets/models/whisper/encoder.int8.onnx
           cp /tmp/neural_dl/sherpa-onnx-whisper-base.en/base.en-decoder.int8.onnx app/src/main/assets/models/whisper/decoder.int8.onnx
           cp /tmp/neural_dl/sherpa-onnx-whisper-base.en/base.en-tokens.txt app/src/main/assets/models/whisper/tokens.txt
-
-          echo "=== 3. Downloading Kokoro-82M English (int8) ==="
-          curl -fSL -o /tmp/neural_dl/kokoro.tar.bz2             "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2"
-          tar -xjf /tmp/neural_dl/kokoro.tar.bz2 -C /tmp/neural_dl
-          cp /tmp/neural_dl/kokoro-int8-en-v0_19/model.int8.onnx app/src/main/assets/models/kokoro/model.int8.onnx
-          cp /tmp/neural_dl/kokoro-int8-en-v0_19/voices.bin app/src/main/assets/models/kokoro/voices.bin
-          cp /tmp/neural_dl/kokoro-int8-en-v0_19/tokens.txt app/src/main/assets/models/kokoro/tokens.txt
-          cp -r /tmp/neural_dl/kokoro-int8-en-v0_19/espeak-ng-data app/src/main/assets/models/kokoro/espeak-ng-data
           rm -rf /tmp/neural_dl
 
-      - name: Verify Bundled Neural Assets and AAR Classes
+      - name: Verify Bundled Whisper Assets and AAR Classes
         run: |
           set -euo pipefail
+          rm -rf app/src/main/assets/models/kokoro
           test -s app/libs/sherpa-onnx.aar
           test -s app/src/main/assets/models/whisper/encoder.int8.onnx
           test -s app/src/main/assets/models/whisper/decoder.int8.onnx
           test -s app/src/main/assets/models/whisper/tokens.txt
-          test -s app/src/main/assets/models/kokoro/model.int8.onnx
-          test -s app/src/main/assets/models/kokoro/voices.bin
-          test -s app/src/main/assets/models/kokoro/tokens.txt
-          test -s app/src/main/assets/models/kokoro/espeak-ng-data/phontab
           ls -lh app/libs/sherpa-onnx.aar
           ls -lh app/src/main/assets/models/whisper
-          ls -lh app/src/main/assets/models/kokoro
           unzip -p app/libs/sherpa-onnx.aar classes.jar > /tmp/sherpa_classes.jar
-          jar tf /tmp/sherpa_classes.jar | grep -E "OfflineRecognizer|OfflineTtsKokoroModelConfig"
+          jar tf /tmp/sherpa_classes.jar | grep -E "OfflineRecognizer|OfflineWhisperModelConfig"
           rm -f /tmp/sherpa_classes.jar
 
       - name: Prepare Release Keystore
@@ -94,12 +84,18 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${{ github.workspace }}/release.jks"
             echo "key_mode=permanent" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=SpeakingTrainer-v2.0-Neural-release" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=SpeakingTrainer-v2.1-release" >> "$GITHUB_OUTPUT"
             echo "Using permanent GitHub Secrets release keystore."
           else
-            keytool -genkeypair -v               -keystore "${{ github.workspace }}/release.jks"               -keyalg RSA -keysize 2048 -validity 10000               -alias speaklab               -storepass "TempRelease123!"               -keypass "TempRelease123!"               -dname "CN=JB, OU=SpeakingTrainer, O=JB, L=Seoul, ST=Seoul, C=KR"
+            keytool -genkeypair -v \
+              -keystore "${{ github.workspace }}/release.jks" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias speaklab \
+              -storepass "TempRelease123!" \
+              -keypass "TempRelease123!" \
+              -dname "CN=JB, OU=SpeakingTrainer, O=JB, L=Seoul, ST=Seoul, C=KR"
             echo "key_mode=temporary" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=SpeakingTrainer-v2.0-Neural-release-TEMPKEY" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=SpeakingTrainer-v2.1-release-TEMPKEY" >> "$GITHUB_OUTPUT"
             echo "::warning::GitHub Secrets가 미등록 상태여서 임시 키로 서명된 배포용 APK를 빌드합니다."
           fi
 
@@ -113,8 +109,8 @@ jobs:
         run: |
           gradle assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/SpeakingTrainer-v2.0-Neural-release.apk
-          ls -lh dist/SpeakingTrainer-v2.0-Neural-release.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/SpeakingTrainer-v2.1-release.apk
+          ls -lh dist/SpeakingTrainer-v2.1-release.apk
 
       - name: Cleanup Keystore
         if: always()
@@ -124,4 +120,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.ks.outputs.artifact_name }}
-          path: dist/SpeakingTrainer-v2.0-Neural-release.apk
+          path: dist/SpeakingTrainer-v2.1-release.apk
