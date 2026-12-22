@@ -12,6 +12,7 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
 
@@ -65,14 +66,14 @@ class NeuralSpeechEngine(private val appContext: Context) {
     private val sttExecutor = Executors.newSingleThreadExecutor()
 
     @Volatile private var recognizer: OfflineRecognizer? = null
-    @Volatile private var released = false
+    private val released = AtomicBoolean(false)
 
     @Volatile var isInitializing = false
         private set
     @Volatile var sttError: String? = null
         private set
 
-    fun isSttReady(): Boolean = recognizer != null && !released
+    fun isSttReady(): Boolean = recognizer != null && !released.get()
 
     fun statusSummaryText(): String {
         if (isInitializing) return "Whisper AI 인식 엔진 준비 중..."
@@ -84,14 +85,18 @@ class NeuralSpeechEngine(private val appContext: Context) {
     }
 
     fun initAsync(onStatusChanged: () -> Unit) {
-        if (released || isInitializing) return
+        if (released.get() || isInitializing) return
         isInitializing = true
-        initExecutor.execute {
-            cleanupLegacyTtsFiles()
-            val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-            initWhisperLocked(threads)
+        try {
+            initExecutor.execute {
+                cleanupLegacyTtsFiles()
+                val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+                initWhisperLocked(threads)
+                isInitializing = false
+                if (!released.get()) onStatusChanged()
+            }
+        } catch (_: Exception) {
             isInitializing = false
-            if (!released) onStatusChanged()
         }
     }
 
@@ -115,7 +120,7 @@ class NeuralSpeechEngine(private val appContext: Context) {
     }
 
     private fun initWhisperLocked(threads: Int) {
-        if (released || recognizer != null) return
+        if (released.get() || recognizer != null) return
         val assets = appContext.assets
         val encAsset = "$WHISPER_DIR/encoder.int8.onnx"
         val decAsset = "$WHISPER_DIR/decoder.int8.onnx"
@@ -133,7 +138,7 @@ class NeuralSpeechEngine(private val appContext: Context) {
                         decoder = decAsset,
                         language = "en",
                         task = "transcribe",
-                        tailPaddings = 1000
+                        tailPaddings = -1
                     ),
                     tokens = tokAsset,
                     numThreads = threads,
@@ -143,7 +148,7 @@ class NeuralSpeechEngine(private val appContext: Context) {
                 decodingMethod = "greedy_search"
             )
             val engine = OfflineRecognizer(assetManager = assets, config = config)
-            if (released) {
+            if (released.get()) {
                 engine.release()
                 return
             }
@@ -160,29 +165,33 @@ class NeuralSpeechEngine(private val appContext: Context) {
         onResult: (String) -> Unit
     ) {
         val engine = recognizer
-        if (released || engine == null || samples.size < sampleRate / 5) {
+        if (released.get() || engine == null || samples.size < sampleRate / 5) {
             onResult("")
             return
         }
-        sttExecutor.execute {
-            if (released) {
-                onResult("")
-                return@execute
-            }
-            try {
-                val curEngine = recognizer ?: run { onResult(""); return@execute }
-                val stream = curEngine.createStream()
-                try {
-                    stream.acceptWaveform(samples, sampleRate)
-                    curEngine.decode(stream)
-                    val raw = curEngine.getResult(stream).text
-                    onResult(cleanWhisperTranscript(raw))
-                } finally {
-                    try { stream.release() } catch (_: Exception) {}
+        try {
+            sttExecutor.execute {
+                if (released.get()) {
+                    onResult("")
+                    return@execute
                 }
-            } catch (_: Throwable) {
-                onResult("")
+                try {
+                    val curEngine = recognizer ?: run { onResult(""); return@execute }
+                    val stream = curEngine.createStream()
+                    try {
+                        stream.acceptWaveform(samples, sampleRate)
+                        curEngine.decode(stream)
+                        val raw = curEngine.getResult(stream).text
+                        onResult(cleanWhisperTranscript(raw))
+                    } finally {
+                        try { stream.release() } catch (_: Exception) {}
+                    }
+                } catch (_: Throwable) {
+                    onResult("")
+                }
             }
+        } catch (_: Exception) {
+            onResult("")
         }
     }
 
@@ -203,9 +212,14 @@ class NeuralSpeechEngine(private val appContext: Context) {
     }
 
     fun release() {
-        released = true
+        if (!released.compareAndSet(false, true)) return
         initExecutor.shutdownNow()
-        sttExecutor.execute {
+        try {
+            sttExecutor.execute {
+                try { recognizer?.release() } catch (_: Exception) {}
+                recognizer = null
+            }
+        } catch (_: Exception) {
             try { recognizer?.release() } catch (_: Exception) {}
             recognizer = null
         }
