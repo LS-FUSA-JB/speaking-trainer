@@ -423,6 +423,7 @@ class MainActivity : AppCompatActivity() {
     private var synthTimeoutRunnable: Runnable? = null
     private var wordBadgeHideRunnable: Runnable? = null
     private val wordBadgeGen = AtomicInteger(0)
+    private val ttsUtteranceGen = AtomicInteger(0)
     private var lastBackPressMs = 0L
 
     // ==================== ROOT SCREEN CONTAINERS ====================
@@ -626,7 +627,7 @@ class MainActivity : AppCompatActivity() {
         val isCustomItem = selectedIsCustom || customItems.any { it === item }
         if (isCustomItem && !customSetHasDialogue(item.env, item.category)) return false
         val origIsPartner = item.speaker.equals("Partner", ignoreCase = true)
-        return if (isTikiTakaActiveContext() && isRoleSwapped) !origIsPartner else origIsPartner
+        return if (currentScreen == AppScreen.PRACTICE && isTikiTakaVisualActive() && isRoleSwapped) !origIsPartner else origIsPartner
     }
 
     private fun isNeuralSttActive(): Boolean =
@@ -1013,8 +1014,10 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.5f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
                 if (isListenAll) stopAutoLoops() else startListenAll(fromStart = false)
             }
@@ -1024,8 +1027,10 @@ class MainActivity : AppCompatActivity() {
             textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
+            maxLines = 1
+            minWidth = dp(52)
             setPadding(dp(10), dp(9), dp(10), dp(9))
-            layoutParams = LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener {
                 speechRate = when (speechRate) { 1.0f -> 0.8f; 0.8f -> 1.2f; else -> 1.0f }
                 text = "${speechRate}x"
@@ -1037,12 +1042,15 @@ class MainActivity : AppCompatActivity() {
             textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(9), dp(10), dp(9))
-            layoutParams = LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT)
+            maxLines = 1
+            isSingleLine = true
+            minWidth = dp(64)
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setOnClickListener {
                 listenAllLoop = !listenAllLoop
                 savePrefs()
-                renderFocusList()
+                updateFocusListenLoopButtonUi()
             }
         }
         focusListenBar.addView(btnFocusListenAll)
@@ -2173,42 +2181,44 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // 1-tap Listen All for entire environment/group (대분류 전체 듣기)
-        val listenAllGroupBtn = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(12), dp(15), dp(12))
-            background = borderedBg(t.accentSoft, t.accent, 13, 1)
-            setOnClickListener {
-                enterCategory(
-                    isCustom = browsingIsCustom,
-                    env = browsingEnv,
-                    category = "전체",
-                    useTikiTaka = false,
-                    openFocusListFirst = true,
-                    restartFromZero = true,
-                    preserveTikiMode = true
-                )
-                startListenAll(fromStart = true)
+        // 기본 상황별 회화에서만 대분류 전체 듣기 노출 (내 자료는 각 날짜/소분류별 전체듣기 버튼 사용)
+        if (!browsingIsCustom) {
+            val listenAllGroupBtn = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(15), dp(12), dp(15), dp(12))
+                background = borderedBg(t.accentSoft, t.accent, 13, 1)
+                setOnClickListener {
+                    enterCategory(
+                        isCustom = false,
+                        env = browsingEnv,
+                        category = "전체",
+                        useTikiTaka = false,
+                        openFocusListFirst = true,
+                        restartFromZero = true,
+                        preserveTikiMode = true
+                    )
+                    startListenAll(fromStart = true)
+                }
             }
+            listenAllGroupBtn.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_speaker)
+                setColorFilter(t.accent)
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+            })
+            listenAllGroupBtn.addView(space(9))
+            listenAllGroupBtn.addView(TextView(this).apply {
+                text = "$browsingEnv 전체 듣기 (상대방 + 내 말 · ${itemsInEnv.size}문장)"
+                setTextColor(t.accentText); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            listenAllGroupBtn.addView(TextView(this).apply {
+                text = "▶ 재생"
+                setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
+            })
+            subcatBody.addView(listenAllGroupBtn)
+            subcatBody.addView(spaceV(12))
         }
-        listenAllGroupBtn.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_speaker)
-            setColorFilter(t.accent)
-            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
-        })
-        listenAllGroupBtn.addView(space(9))
-        listenAllGroupBtn.addView(TextView(this).apply {
-            text = "$browsingEnv 전체 듣기 (상대방 + 내 말 · ${itemsInEnv.size}문장)"
-            setTextColor(t.accentText); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        listenAllGroupBtn.addView(TextView(this).apply {
-            text = "▶ 재생"
-            setTextColor(t.accentText); textSize = 12f; setTypeface(null, Typeface.BOLD)
-        })
-        subcatBody.addView(listenAllGroupBtn)
-        subcatBody.addView(spaceV(12))
 
         cats.forEach { cat ->
             val catItems = itemsInEnv.filter { it.category == cat }
@@ -2219,7 +2229,7 @@ class MainActivity : AppCompatActivity() {
             val pct = if (prog.total > 0) ((prog.done * 100f) / prog.total).toInt() else 0
             val preview = catItems.firstOrNull()?.en.orEmpty()
             val resumeHint = if (savedResumeIdx > 0) "이어하기 ${savedResumeIdx + 1}/${catItems.size} · " else ""
-            val row = makeCleanCard(16, 15).apply {
+            val row = makeCleanCard(14, 13).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 when {
@@ -2234,40 +2244,86 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-            col.addView(TextView(this).apply {
-                text = cat; setTextColor(t.textPrimary); textSize = 15.5f; setTypeface(null, Typeface.BOLD)
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(TextView(this).apply {
+                text = cat; setTextColor(t.textPrimary); textSize = 15f; setTypeface(null, Typeface.BOLD)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
+            titleRow.addView(space(6))
+            when {
+                prog.status == "done" -> titleRow.addView(TextView(this).apply {
+                    text = "✓ 완료"; setTextColor(t.success); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                    setPadding(dp(7), dp(2), dp(7), dp(2)); background = roundedBgInt(t.successSoft, 20)
+                })
+                prog.status == "progress" -> titleRow.addView(TextView(this).apply {
+                    text = "${prog.done}/${prog.total}"; setTextColor(t.accentText); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                    setPadding(dp(7), dp(2), dp(7), dp(2)); background = roundedBgInt(t.accentSoft, 20)
+                })
+                savedResumeIdx > 0 -> titleRow.addView(TextView(this).apply {
+                    text = "이어하기"; setTextColor(t.accentText); textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+                    setPadding(dp(7), dp(2), dp(7), dp(2)); background = roundedBgInt(t.accentSoft, 20)
+                })
+                else -> titleRow.addView(TextView(this).apply {
+                    text = "${catItems.size}"; setTextColor(t.textTertiary); textSize = 11.5f; setPadding(dp(2), 0, dp(2), 0)
+                })
+            }
+            col.addView(titleRow)
+
             val subLine = resumeHint + (if (browsingIsCustom && catCanTiki) "대화형 · $preview" else preview)
             col.addView(TextView(this).apply {
-                text = subLine; setTextColor(t.textSecondary); textSize = 12.5f
+                text = subLine; setTextColor(t.textSecondary); textSize = 12f
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0)
             })
             if (prog.done > 0) col.addView(makeMiniProgressBar(pct, prog.status == "done", 7))
             row.addView(col)
             row.addView(space(8))
-            when {
-                prog.status == "done" -> row.addView(TextView(this).apply {
-                    text = "✓ 완료"; setTextColor(t.success); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                    setPadding(dp(9), dp(4), dp(9), dp(4)); background = roundedBgInt(t.successSoft, 20)
-                })
-                prog.status == "progress" -> row.addView(TextView(this).apply {
-                    text = "${prog.done}/${prog.total}"; setTextColor(t.accentText); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
-                    setPadding(dp(9), dp(4), dp(9), dp(4)); background = roundedBgInt(t.accentSoft, 20)
-                })
-                savedResumeIdx > 0 -> row.addView(TextView(this).apply {
-                    text = "이어하기"; setTextColor(t.accentText); textSize = 11f; setTypeface(null, Typeface.BOLD)
-                    setPadding(dp(9), dp(4), dp(9), dp(4)); background = roundedBgInt(t.accentSoft, 20)
-                })
-                else -> row.addView(TextView(this).apply {
-                    text = "${catItems.size}"; setTextColor(t.textTertiary); textSize = 12.5f; setPadding(dp(4), 0, dp(4), 0)
-                })
+
+            // 소분류(그날 대화) 하나만 1탭으로 상대방+내 말 전체듣기
+            val btnListenCat = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                contentDescription = "$cat 전체 듣기"
+                setPadding(dp(7), dp(6), dp(8), dp(6))
+                background = roundedBgInt(t.accentSoft, 10)
+                isClickable = true
+                setOnClickListener {
+                    enterCategory(
+                        isCustom = browsingIsCustom,
+                        env = browsingEnv,
+                        category = cat,
+                        useTikiTaka = false,
+                        openFocusListFirst = true,
+                        restartFromZero = true,
+                        preserveTikiMode = true
+                    )
+                    startListenAll(fromStart = true)
+                }
             }
+            btnListenCat.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_speaker)
+                setColorFilter(t.accent)
+                layoutParams = LinearLayout.LayoutParams(dp(14), dp(14))
+            })
+            btnListenCat.addView(space(3))
+            btnListenCat.addView(TextView(this).apply {
+                text = "전체듣기"
+                setTextColor(t.accentText); textSize = 11f; setTypeface(null, Typeface.BOLD)
+                maxLines = 1; isSingleLine = true
+            })
+            row.addView(btnListenCat)
+
             if (browsingIsCustom) {
-                row.addView(makeIconBtn(R.drawable.ic_trash, 34, t.textTertiary) { confirmDeleteCustomSubCategory(browsingEnv, cat) })
+                row.addView(space(2))
+                row.addView(makeIconBtn(R.drawable.ic_trash, 32, t.textTertiary) { confirmDeleteCustomSubCategory(browsingEnv, cat) })
             }
+            row.addView(space(2))
             row.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_next); setColorFilter(t.textTertiary)
-                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
             })
             subcatBody.addView(row)
             subcatBody.addView(spaceV(10))
@@ -2275,6 +2331,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ==================== SCREEN 3: FULL-SCREEN BILINGUAL FOCUS LIST ====================
+    private fun updateFocusListenLoopButtonUi() {
+        val t = uiTheme
+        btnFocusListenLoop.text = if (listenAllLoop) "반복 ON" else "반복"
+        btnFocusListenLoop.background = if (listenAllLoop) borderedBg(t.accentSoft, t.accent, 12, 1) else roundedBgInt(t.surfaceMuted, 12)
+        btnFocusListenLoop.setTextColor(if (listenAllLoop) t.accentText else t.textSecondary)
+    }
+
     private fun renderFocusList() {
         val t = uiTheme
         val list = getActiveList()
@@ -2304,16 +2367,14 @@ class MainActivity : AppCompatActivity() {
             btnFocusListenAll.background = roundedBgInt(t.danger, 12)
             btnFocusListenAll.setTextColor(Color.WHITE)
         } else {
-            btnFocusListenAll.text = "▶ 전체 듣기 (상대방 + 내 말)"
+            btnFocusListenAll.text = "▶ 전체 듣기 (${list.size}문장)"
             btnFocusListenAll.background = roundedBgInt(t.accent, 12)
             btnFocusListenAll.setTextColor(t.onAccent)
         }
         btnFocusListenSpeed.text = "${speechRate}x"
         btnFocusListenSpeed.background = roundedBgInt(t.surfaceMuted, 12)
         btnFocusListenSpeed.setTextColor(t.textPrimary)
-        btnFocusListenLoop.text = if (listenAllLoop) "반복 켜짐" else "반복"
-        btnFocusListenLoop.background = if (listenAllLoop) borderedBg(t.accentSoft, t.accent, 12, 1) else roundedBgInt(t.surfaceMuted, 12)
-        btnFocusListenLoop.setTextColor(if (listenAllLoop) t.accentText else t.textSecondary)
+        updateFocusListenLoopButtonUi()
 
         focusBody.removeAllViews()
         if (list.isEmpty()) {
@@ -4396,6 +4457,7 @@ class MainActivity : AppCompatActivity() {
 
     // ==================== UNIFIED AUDIO CLEANUP ====================
     private fun stopPlayback() {
+        ttsUtteranceGen.incrementAndGet()
         hideWordBadge()
         partnerSpeakDelayRunnable?.let { handler.removeCallbacks(it) }; partnerSpeakDelayRunnable = null
         isPartnerWaiting = false
@@ -4714,8 +4776,21 @@ class MainActivity : AppCompatActivity() {
         tts?.setPitch(pitch); tts?.setSpeechRate(rate)
     }
 
+    private fun resolveManagedUtteranceBase(utteranceId: String?): String? {
+        if (utteranceId == null) return null
+        if (utteranceId.startsWith("SINGLE_WORD_1X:") || utteranceId == "SYNTH_REF") return utteranceId
+        val sep = utteranceId.lastIndexOf(':')
+        if (sep > 0) {
+            val gen = utteranceId.substring(sep + 1).toIntOrNull() ?: return null
+            if (gen != ttsUtteranceGen.get()) return null
+            return utteranceId.substring(0, sep)
+        }
+        return utteranceId
+    }
+
     private fun onUnifiedTtsDone(utteranceId: String?) {
-        when (utteranceId) {
+        val baseId = resolveManagedUtteranceBase(utteranceId) ?: return
+        when (baseId) {
             "LISTEN_ALL_ITEM" -> {
                 if (isListenAll) {
                     val list = getActiveList()
@@ -4725,6 +4800,7 @@ class MainActivity : AppCompatActivity() {
                     if (nextIdx >= list.size && !listenAllLoop) {
                         isListenAll = false
                         listenAllRunnable = null
+                        currentIndex = 0
                         savePrefs()
                         if (currentScreen == AppScreen.FOCUS_LIST) renderFocusList()
                         else if (currentScreen == AppScreen.PRACTICE) renderPractice()
@@ -4735,9 +4811,10 @@ class MainActivity : AppCompatActivity() {
                     val nextItem = list.getOrNull(targetIdx)
                     // Partner→Me reply: crisp 650ms beat; Me→next Partner exchange: natural 1.0s breath
                     val pauseMs = if (curItem != null && nextItem != null && !isAiPartnerTurn(curItem) && isAiPartnerTurn(nextItem)) 1000L else 650L
+                    val expectedGen = ttsUtteranceGen.get()
                     val nextTask = Runnable {
                         listenAllRunnable = null
-                        if (!isListenAll || isDestroyed || isFinishing) return@Runnable
+                        if (!isListenAll || expectedGen != ttsUtteranceGen.get() || isDestroyed || isFinishing) return@Runnable
                         val curList = getActiveList()
                         if (curList.isEmpty()) { stopAutoLoops(); return@Runnable }
                         currentIndex = if (currentIndex + 1 < curList.size) currentIndex + 1 else 0
@@ -4764,8 +4841,9 @@ class MainActivity : AppCompatActivity() {
                     val item = getActiveList().getOrNull(currentIndex)
                     val pauseMs = ((item?.en?.split(Regex("\\s+"))?.size ?: 6) * 430L + 1400L).coerceIn(2200L, 6500L)
                     tvDockCaption.text = "따라 말해 보세요..."
+                    val expectedGen = ttsUtteranceGen.get()
                     val nextTask = Runnable {
-                        if (isHandsFree) {
+                        if (isHandsFree && expectedGen == ttsUtteranceGen.get() && !isDestroyed && !isFinishing) {
                             val list = getActiveList()
                             if (list.isNotEmpty()) {
                                 currentIndex = (currentIndex + 1) % list.size
@@ -4810,8 +4888,8 @@ class MainActivity : AppCompatActivity() {
                 runPitchAnalysisInBackground()
             }
             else -> {
-                if (utteranceId != null && utteranceId.startsWith("SINGLE_WORD_1X:")) {
-                    val doneGen = utteranceId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
+                if (baseId.startsWith("SINGLE_WORD_1X:")) {
+                    val doneGen = baseId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
                     if (doneGen != null && doneGen == wordBadgeGen.get()) {
                         hideWordBadgeAfter(250L, doneGen)
                     }
@@ -4821,7 +4899,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onUnifiedTtsError(utteranceId: String?) {
-        when (utteranceId) {
+        val baseId = resolveManagedUtteranceBase(utteranceId) ?: return
+        when (baseId) {
             "TIKITAKA_PARTNER" -> { isPartnerSpeaking = false; renderPractice() }
             "LISTEN_ALL_ITEM", "SHADOW_ITEM", "HANDSFREE_ITEM" -> {
                 stopAutoLoops()
@@ -4829,8 +4908,8 @@ class MainActivity : AppCompatActivity() {
             }
             "SYNTH_REF" -> { synthTimeoutRunnable?.let { handler.removeCallbacks(it) }; synthTimeoutRunnable = null; runPitchAnalysisInBackground() }
             else -> {
-                if (utteranceId != null && utteranceId.startsWith("SINGLE_WORD_1X:")) {
-                    val errGen = utteranceId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
+                if (baseId.startsWith("SINGLE_WORD_1X:")) {
+                    val errGen = baseId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
                     if (errGen != null && errGen == wordBadgeGen.get()) {
                         hideWordBadge()
                     }
@@ -4840,15 +4919,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onUnifiedTtsStopped(utteranceId: String?) {
+        val baseId = resolveManagedUtteranceBase(utteranceId) ?: return
         when {
-            utteranceId == "TIKITAKA_PARTNER" -> {
+            baseId == "TIKITAKA_PARTNER" -> {
                 if (isPartnerSpeaking) {
                     isPartnerSpeaking = false
                     if (currentScreen == AppScreen.PRACTICE) renderPractice()
                 }
             }
-            utteranceId != null && utteranceId.startsWith("SINGLE_WORD_1X:") -> {
-                val stoppedGen = utteranceId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
+            baseId.startsWith("SINGLE_WORD_1X:") -> {
+                val stoppedGen = baseId.removePrefix("SINGLE_WORD_1X:").toIntOrNull()
                 if (stoppedGen != null && stoppedGen == wordBadgeGen.get()) {
                     hideWordBadge()
                 }
@@ -4881,9 +4961,11 @@ class MainActivity : AppCompatActivity() {
         if (!ensureEnglishTtsReadyOrPrompt()) return false
         applyVoiceSlot(slot, rate)
         val ttsText = prepareTextForTts(text)
-        val res = tts?.speak(ttsText, TextToSpeech.QUEUE_FLUSH, null, utteranceId) ?: TextToSpeech.ERROR
+        val isManaged = utteranceId in setOf("LISTEN_ALL_ITEM", "SHADOW_ITEM", "HANDSFREE_ITEM", "TIKITAKA_PARTNER", "AB_COMPARE")
+        val taggedId = if (isManaged) "$utteranceId:${ttsUtteranceGen.incrementAndGet()}" else utteranceId
+        val res = tts?.speak(ttsText, TextToSpeech.QUEUE_FLUSH, null, taggedId) ?: TextToSpeech.ERROR
         if (res != TextToSpeech.SUCCESS) {
-            onUnifiedTtsError(utteranceId)
+            onUnifiedTtsError(taggedId)
             Toast.makeText(this, "음성 재생에 실패했습니다. 기기 TTS 설정을 확인해 주세요.", Toast.LENGTH_SHORT).show()
             return false
         }
@@ -4936,7 +5018,7 @@ class MainActivity : AppCompatActivity() {
         stopAllAudio(false)
         resetFeedbackPanels()
         dialogueFinishedFlag = false
-        if (fromStart || wasFinished || currentIndex !in list.indices) currentIndex = 0
+        if (fromStart || wasFinished || currentIndex !in list.indices || (list.size > 1 && currentIndex >= list.lastIndex)) currentIndex = 0
         isListenAll = true
         if (currentScreen == AppScreen.FOCUS_LIST) renderFocusList()
         else if (currentScreen == AppScreen.PRACTICE) renderPractice()
@@ -4958,6 +5040,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopAutoLoops() {
         val wasRunning = isListenAll || isShadowing || isHandsFree
+        ttsUtteranceGen.incrementAndGet()
         isListenAll = false; isShadowing = false; isHandsFree = false
         listenAllRunnable?.let { handler.removeCallbacks(it) }; listenAllRunnable = null
         handsFreeRunnable?.let { handler.removeCallbacks(it) }; handsFreeRunnable = null
